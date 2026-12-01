@@ -17,6 +17,7 @@ import {
   Lock,
   MagicStick,
   Memo,
+  Notebook,
   Monitor,
   Scissor,
   Search,
@@ -185,6 +186,10 @@ const quotaStatus = computed(() => {
       <el-menu-item index="/chat">
         <el-icon><ChatDotRound /></el-icon>
         <span>传输助手</span>
+      </el-menu-item>
+      <el-menu-item index="/notes">
+        <el-icon><Notebook /></el-icon>
+        <span>便签</span>
       </el-menu-item>
       <el-menu-item index="/shares">
         <el-icon><Share /></el-icon>

@@ -1,0 +1,39 @@
+# ---- DeskNote 便签(doc/39 八) ----
+
+# 便签文件夹里的文件(和 images 子文件夹),新改的在前;sha256 用来判断便签内容要不要重新读
+query DeskNoteFiles($parentId: ID, $cursor: String) {
+  children(parentId: $parentId, cursor: $cursor, order: UPDATED_AT, desc: true) {
+    items {
+      id
+      parentId
+      name
+      kind
+      size
+      sha256
+      updatedAt
+      preview {
+        kind
+        thumbUrl
+      }
+    }
+    nextCursor
+  }
+}
+
+# 按路径找便签文件夹(/DeskNote)
+query DeskNoteFolder($path: String!) {
+  nodesByPaths(paths: [$path]) {
+    id
+    kind
+    path
+  }
+}
+
+# 便签所在文件夹的路径:在文件里打开便签时,快速添加、新建要知道它在哪
+query DeskNoteNodePath($id: ID!) {
+  node(id: $id) {
+    id
+    parentId
+    path
+  }
+}

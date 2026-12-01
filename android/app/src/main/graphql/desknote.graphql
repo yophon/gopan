@@ -1,0 +1,33 @@
+# DeskNote 便签(doc/39 八):便签文件夹里的文件、按路径找文件夹、新建一张便签
+
+query DeskNoteFiles($parentId: ID, $cursor: String) {
+  children(parentId: $parentId, cursor: $cursor, order: UPDATED_AT, desc: true) {
+    items {
+      id
+      parentId
+      name
+      kind
+      size
+      sha256
+      updatedAt
+      preview {
+        kind
+        thumbUrl
+      }
+    }
+    nextCursor
+  }
+}
+
+query DeskNoteFolder($path: String!) {
+  nodesByPaths(paths: [$path]) {
+    id
+    kind
+  }
+}
+
+mutation CreateDeskNote($parentId: ID, $name: String!, $content: String) {
+  createTextFile(parentId: $parentId, name: $name, content: $content) {
+    id
+  }
+}

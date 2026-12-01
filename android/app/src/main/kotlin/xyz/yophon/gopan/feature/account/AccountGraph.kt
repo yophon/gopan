@@ -7,6 +7,8 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import androidx.navigation.toRoute
+import xyz.yophon.gopan.feature.desknote.DeskNotesScreen
 import xyz.yophon.gopan.core.ui.nav.Routes
 import xyz.yophon.gopan.feature.account.security.AgentScreen
 import xyz.yophon.gopan.feature.account.security.AppPasswordsScreen
@@ -44,6 +46,7 @@ fun NavGraphBuilder.accountGraph(navController: NavController, onOpenPreview: (n
                 onOpenNotifications = { entry.ifResumed { navController.navigate(Routes.Notifications) { launchSingleTop = true } } },
                 onOpenFeeds = { entry.ifResumed { navController.navigate(Routes.Feeds) } },
                 onOpenClips = { entry.ifResumed { navController.navigate(Routes.Clips) } },
+                onOpenNotes = { entry.ifResumed { navController.navigate(Routes.DeskNotes()) } },
                 onOpenActivity = { entry.ifResumed { navController.navigate(Routes.Activity()) } },
                 onOpenSpace = { entry.ifResumed { navController.navigate(Routes.Space) { launchSingleTop = true } } },
                 onOpenOffline = { entry.ifResumed { navController.navigate(Routes.Offline) { launchSingleTop = true } } },
@@ -101,6 +104,14 @@ fun NavGraphBuilder.accountGraph(navController: NavController, onOpenPreview: (n
         composable<Routes.Licenses> { entry -> LicensesScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
         // 订阅与剪藏(doc/23 四、五)
         feedsAndClipsDestinations(navController, onOpenPreview)
+        // DeskNote 便签总览(doc/39 八):点开一张走根导航的预览(清单)
+        composable<Routes.DeskNotes> { entry ->
+            DeskNotesScreen(
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+                onOpen = { id -> entry.ifResumed { onOpenPreview(id) } },
+                focusQuickAdd = entry.toRoute<Routes.DeskNotes>().quickAdd,
+            )
+        }
     }
 }
 

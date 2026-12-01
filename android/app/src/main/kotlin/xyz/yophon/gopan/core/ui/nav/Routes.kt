@@ -159,6 +159,10 @@ object Routes {
     @Serializable
     data object Clips
 
+    /** DeskNote 便签总览(doc/39 八):「我的」进来;长按图标的「快速添加便签」带 [quickAdd],光标直接进快速添加 */
+    @Serializable
+    data class DeskNotes(val quickAdd: Boolean = false)
+
     /**
      * 剪藏的阅读页:渲染那篇 .md([nodeId]);[clipId] 为空时按节点查是哪篇剪藏(系统分享剪藏后点「打开」)。
      * [title] 只是数据回来前的顶栏

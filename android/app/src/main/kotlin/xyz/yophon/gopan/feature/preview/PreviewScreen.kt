@@ -299,6 +299,7 @@ private fun PreviewBody(onBack: () -> Unit, viewModel: PreviewViewModel, session
                     onChromeVisible = { if (!pane) chromeVisible = it },
                     onOpenPdfPage = { doc, page -> pdfZoom = PdfZoomRequest(doc, page) },
                     onPlayNext = playNext,
+                    onClose = onBack,
                 )
             }
         }
@@ -360,6 +361,7 @@ private fun PreviewPageHost(
     onChromeVisible: (Boolean) -> Unit,
     onOpenPdfPage: (PdfDocument, Int) -> Unit,
     onPlayNext: (UpNext) -> Unit,
+    onClose: () -> Unit,
 ) {
     val page = remember(item.nodeId) { viewModel.page(item.nodeId) }
     DisposableEffect(page) {
@@ -399,7 +401,8 @@ private fun PreviewPageHost(
         )
         is PreviewContent.Text -> TextPage(c, onLoadMore = page::loadMoreText)
         PreviewContent.Markdown -> MarkdownPreviewPage(item.nodeId)
-        PreviewContent.DeskNote -> DeskNotePage(item.nodeId, state.info?.parentId)
+        // 整张便签删掉了:关掉预览(doc/39 八)
+        PreviewContent.DeskNote -> DeskNotePage(item.nodeId, state.info?.parentId, onDeleted = onClose)
         PreviewContent.OfficeConverting -> OfficeConvertingPage()
         PreviewContent.OfficeUnavailable -> MessagePanel(
             Icons.Outlined.Description,

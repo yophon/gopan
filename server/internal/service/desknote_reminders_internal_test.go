@@ -28,6 +28,21 @@ func TestParseDeskNoteReminders(t *testing.T) {
 	}
 }
 
+func TestParseDeskNoteReminderImages(t *testing.T) {
+	loc := time.FixedZone("CST", 8*3600)
+	_, list, ok := parseDeskNoteReminders(`{"title":"T","items":[
+		{"text":"","image":"0123456789abcdef.png","remind":"2026-11-19 09:00"},
+		{"text":"","image":"ffffffffffffffff.jpg","remind":"2026-11-19 10:00"},
+		{"text":"收据","image":"0123456789abcdef.png","remind":"2026-11-19 11:00"}
+	]}`, loc)
+	if !ok || len(list) != 3 || list[0].Key != "[图片] 0123456789abcdef.png" || list[1].Key != "[图片] ffffffffffffffff.jpg" || list[2].Key != "收据" {
+		t.Fatalf("只有图片的条目按文件名认:%v %+v", ok, list)
+	}
+	if reminderBody(list[0].Key) != "[图片]" || reminderBody("收据") != "收据" {
+		t.Fatalf("推送正文")
+	}
+}
+
 func TestNextRepeat(t *testing.T) {
 	loc := time.FixedZone("CST", 8*3600)
 	thu := time.Date(2026, 11, 19, 9, 0, 0, 0, loc) // 周四

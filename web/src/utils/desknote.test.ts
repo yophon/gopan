@@ -5,13 +5,21 @@ import {
   changeTouchesFolder,
   createDeskNoteSync,
   deskNoteColors,
+  deskNoteFont,
+  deskNoteImageError,
+  deskNoteImageName,
+  deskNoteMatches,
   formatRemind,
+  invertDeskNoteOp,
   isDeskNoteName,
   isDue,
+  newDeskNote,
+  newDeskNoteId,
   parseDeskNote,
   serializeDeskNote,
   splitLinks,
   type DeskNote,
+  type DeskNoteOp,
 } from './desknote'
 
 const sample = `{
@@ -209,6 +217,118 @@ describe('createDeskNoteSync', () => {
     expect(r.note.items.map((i) => i.text)).toEqual(['交周报'])
     expect(r.sync.view?.items.map((i) => i.text)).toEqual(['交周报'])
     expect(r.notices).toHaveLength(1)
+  })
+
+  it('撤销、重做也写回', async () => {
+    const r = fakeRemote(note())
+    await r.sync.load()
+    expect(r.sync.canUndo).toBe(false)
+    void r.sync.run({ kind: 'remove', index: 0, text: '买牛奶' })
+    await r.sync.settled()
+    expect(r.note.items.map((i) => i.text)).toEqual(['交周报'])
+    expect(r.sync.undo()).toBe(true)
+    await r.sync.settled()
+    expect(r.note.items.map((i) => i.text)).toEqual(['买牛奶', '交周报'])
+    expect(r.sync.canRedo).toBe(true)
+    expect(r.sync.redo()).toBe(true)
+    await r.sync.settled()
+    expect(r.note.items.map((i) => i.text)).toEqual(['交周报'])
+    // 做了新的一步,重做清空
+    expect(r.sync.undo()).toBe(true)
+    void r.sync.run({ kind: 'title', title: '新标题' })
+    await r.sync.settled()
+    expect(r.sync.canRedo).toBe(false)
+    expect(r.note.title).toBe('新标题')
+  })
+
+  it('撤销时那一条已经在桌面端改没了:提示,不乱改', async () => {
+    const r = fakeRemote(note())
+    await r.sync.load()
+    await r.sync.run({ kind: 'toggle', index: 0, text: '买牛奶', done: true })
+    r.edit((n) => n.items.splice(0, 1))
+    await r.sync.load()
+    expect(r.sync.undo()).toBe(false)
+    expect(r.notices).toHaveLength(1)
+    expect(r.note.items.map((i) => i.text)).toEqual(['交周报'])
+  })
+})
+
+describe('排序、外观、图片、撤销(doc/39 八)', () => {
+  it('挪到别的位置', () => {
+    const n = applyDeskNoteOp(note(), { kind: 'move', index: 1, text: '交周报', to: 0 })!
+    expect(n.items.map((i) => i.text)).toEqual(['交周报', '买牛奶'])
+    // 原位置对不上时按文字找
+    const m = applyDeskNoteOp(n, { kind: 'move', index: 0, text: '买牛奶', to: 5 })!
+    expect(m.items.map((i) => i.text)).toEqual(['交周报', '买牛奶'])
+  })
+
+  it('改外观只动给了的几项,其余字段原样', () => {
+    const n = applyDeskNoteOp(note(), { kind: 'style', style: { bgColor: '#112233', fontSize: 18 } })!
+    expect(n.style).toEqual({ opacity: 0.9, fontSize: 18, textColor: '#C9D1D9', bgColor: '#112233', checkboxes: true })
+    expect(n.future).toEqual({ keep: 1 })
+    expect(deskNoteFont(n)).toEqual({ size: 18, weight: 400 })
+    // 撤销:没设过的项去掉
+    const back = invertDeskNoteOp(note(), { kind: 'style', style: { fontWeight: 700 } })!
+    expect(back).toEqual({ kind: 'style', style: { fontWeight: null } })
+    const w = applyDeskNoteOp(applyDeskNoteOp(note(), { kind: 'style', style: { fontWeight: 700 } })!, back)!
+    expect(w.style).toEqual(note().style)
+  })
+
+  it('图片条目:文字可以为空,清空说明不删图', () => {
+    const n = applyDeskNoteOp(note(), { kind: 'add', text: '', image: '0123456789abcdef.png' })!
+    expect(n.items[2]).toEqual({ text: '', done: false, image: '0123456789abcdef.png' })
+    expect(parseDeskNote(serializeDeskNote(n))).not.toBeNull()
+    const e = applyDeskNoteOp(n, { kind: 'edit', index: 2, text: '', image: '0123456789abcdef.png', newText: '收据' })!
+    expect(e.items[2].text).toBe('收据')
+    const c = applyDeskNoteOp(e, { kind: 'edit', index: 2, text: '收据', image: '0123456789abcdef.png', newText: ' ' })!
+    expect(c.items[2]).toEqual({ text: '', done: false, image: '0123456789abcdef.png' })
+    // 两条都只有图:按图认
+    const two = applyDeskNoteOp(n, { kind: 'add', text: '', image: 'ffffffffffffffff.jpg' })!
+    const r = applyDeskNoteOp(two, { kind: 'remove', index: 0, text: '', image: 'ffffffffffffffff.jpg' })!
+    expect(r.items.map((i) => i.image ?? i.text)).toEqual(['买牛奶', '交周报', '0123456789abcdef.png'])
+  })
+
+  it('每一步都能撤回原样', () => {
+    const base = applyDeskNoteOp(note(), { kind: 'add', text: '', image: '0123456789abcdef.png' })!
+    const ops: DeskNoteOp[] = [
+      { kind: 'toggle', index: 0, text: '买牛奶', done: true },
+      { kind: 'edit', index: 0, text: '买牛奶', newText: '买酸奶' },
+      { kind: 'edit', index: 0, text: '买牛奶', newText: '' },
+      { kind: 'remove', index: 1, text: '交周报' },
+      { kind: 'add', text: '新的' },
+      { kind: 'insert', index: 1, item: { text: '插进来', done: true } },
+      { kind: 'move', index: 0, text: '买牛奶', to: 2 },
+      { kind: 'title', title: '改了' },
+      { kind: 'remind', index: 0, text: '买牛奶', remind: '2026-12-01 09:00', repeat: 'daily' },
+      { kind: 'remind', index: 1, text: '交周报', remind: null, repeat: '' },
+      { kind: 'style', style: { checkboxes: false, textColor: '#FFFFFF' } },
+      { kind: 'edit', index: 2, text: '', image: '0123456789abcdef.png', newText: '说明' },
+    ]
+    for (const op of ops) {
+      const back = invertDeskNoteOp(base, op)
+      expect(back, op.kind).not.toBeNull()
+      const after = applyDeskNoteOp(base, op)!
+      const restored = applyDeskNoteOp(after, back!)!
+      expect(restored, `${op.kind} ${JSON.stringify(op)}`).toEqual(base)
+    }
+  })
+
+  it('新便签:id 和桌面端同一个规则,外观照着最近那张', () => {
+    expect(newDeskNoteId(new Date(2026, 10, 30, 9, 5, 7), () => 0.5)).toBe('20261130-090507-800000')
+    const n = newDeskNote('新便签', note())
+    expect(n.items).toEqual([])
+    expect(n.style?.bgColor).toBe('#34424D')
+    expect(n.style?.fontSize).toBe(15)
+    expect(newDeskNote().style?.checkboxes).toBe(true)
+  })
+
+  it('搜索、图片文件名与格式', () => {
+    expect(deskNoteMatches(note(), '周报')).toBe(true)
+    expect(deskNoteMatches(note(), 'todo')).toBe(true)
+    expect(deskNoteMatches(note(), '没有')).toBe(false)
+    expect(deskNoteImageName('ABCDEF0123456789FFFF', 'image/jpeg')).toBe('abcdef0123456789.jpg')
+    expect(deskNoteImageError({ type: 'image/svg+xml', size: 10 })).not.toBeNull()
+    expect(deskNoteImageError({ type: 'image/png', size: 10 })).toBeNull()
   })
 })
 

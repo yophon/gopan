@@ -2870,6 +2870,28 @@ export type CollectMyUploadsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type CollectMyUploadsQuery = { __typename?: 'Query', collectMyUploads: Array<{ __typename?: 'CollectUpload', name: string, size: number, createdAt: string }> };
 
+export type DeskNoteFilesQueryVariables = Exact<{
+  parentId?: InputMaybe<Scalars['ID']['input']>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type DeskNoteFilesQuery = { __typename?: 'Query', children: { __typename?: 'NodePage', nextCursor?: string | null, items: Array<{ __typename?: 'Node', id: string, parentId?: string | null, name: string, kind: NodeKind, size?: number | null, sha256?: string | null, updatedAt: string, preview: { __typename?: 'PreviewInfo', kind: PreviewKind, thumbUrl?: string | null } }> } };
+
+export type DeskNoteFolderQueryVariables = Exact<{
+  path: Scalars['String']['input'];
+}>;
+
+
+export type DeskNoteFolderQuery = { __typename?: 'Query', nodesByPaths: Array<{ __typename?: 'Node', id: string, kind: NodeKind, path?: string | null }> };
+
+export type DeskNoteNodePathQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeskNoteNodePathQuery = { __typename?: 'Query', node: { __typename?: 'Node', id: string, parentId?: string | null, path?: string | null } };
+
 export type FeedFieldsFragment = { __typename?: 'Feed', id: string, kind: FeedKind, url: string, title: string, siteUrl: string, folderPath?: string | null, mode: FeedMode, includeWords: string, excludeWords: string, assetPattern: string, prerelease: boolean, keepLast: number, intervalMinutes: number, enabled: boolean, lastCheckedAt?: string | null, lastOkAt?: string | null, lastError?: string | null, failCount: number, nextCheckAt: string, createdAt: string, itemCount: number, newCount: number, latestAt?: string | null, folder?: { __typename?: 'Node', id: string, parentId?: string | null, name: string } | null };
 
 export type FeedItemFieldsFragment = { __typename?: 'FeedItem', id: string, title: string, url: string, enclosureUrl: string, enclosureType: string, enclosureSize?: number | null, publishedAt?: string | null, state: FeedItemState, error?: string | null, jobId?: string | null, createdAt: string, node?: { __typename?: 'Node', id: string, parentId?: string | null, name: string, kind: NodeKind } | null };
@@ -5306,6 +5328,44 @@ export const CollectMyUploadsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<CollectMyUploadsQuery, CollectMyUploadsQueryVariables>;
+export const DeskNoteFilesDocument = new TypedDocumentString(`
+    query DeskNoteFiles($parentId: ID, $cursor: String) {
+  children(parentId: $parentId, cursor: $cursor, order: UPDATED_AT, desc: true) {
+    items {
+      id
+      parentId
+      name
+      kind
+      size
+      sha256
+      updatedAt
+      preview {
+        kind
+        thumbUrl
+      }
+    }
+    nextCursor
+  }
+}
+    `) as unknown as TypedDocumentString<DeskNoteFilesQuery, DeskNoteFilesQueryVariables>;
+export const DeskNoteFolderDocument = new TypedDocumentString(`
+    query DeskNoteFolder($path: String!) {
+  nodesByPaths(paths: [$path]) {
+    id
+    kind
+    path
+  }
+}
+    `) as unknown as TypedDocumentString<DeskNoteFolderQuery, DeskNoteFolderQueryVariables>;
+export const DeskNoteNodePathDocument = new TypedDocumentString(`
+    query DeskNoteNodePath($id: ID!) {
+  node(id: $id) {
+    id
+    parentId
+    path
+  }
+}
+    `) as unknown as TypedDocumentString<DeskNoteNodePathQuery, DeskNoteNodePathQueryVariables>;
 export const FeedsDocument = new TypedDocumentString(`
     query Feeds {
   feeds {

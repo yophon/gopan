@@ -178,7 +178,7 @@ class IncomingShareStore @Inject constructor(
  * 应用内导航请求(通知点按、系统分享、桌面快捷方式与小组件):主界面收集后跳转并清空。OPEN_JOBS = 传输列表并停在「后台任务」栏;
  * OPEN_NOTIFICATIONS = 站内通知列表(系统通知栏里的站内通知点按);OPEN_SEARCH = 搜索页(长按图标的快捷方式)
  */
-enum class NavRequest { OPEN_CHAT, OPEN_TRANSFERS, OPEN_JOBS, OPEN_NOTIFICATIONS, OPEN_SEARCH }
+enum class NavRequest { OPEN_CHAT, OPEN_TRANSFERS, OPEN_JOBS, OPEN_NOTIFICATIONS, OPEN_SEARCH, OPEN_NOTES }
 
 @Singleton
 class AppNavRequests @Inject constructor() {

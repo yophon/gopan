@@ -58,7 +58,7 @@ const (
 
 // 便签里的一条提醒
 type deskNoteRemind struct {
-	Key    string // 条目文字
+	Key    string // 条目文字;只有图片没有文字的条目是「[图片] 文件名」(doc/39 八)
 	At     time.Time
 	Repeat string
 }
@@ -71,6 +71,7 @@ type deskNoteFile struct {
 		Remind   string  `json:"remind"`
 		Reminded bool    `json:"reminded"`
 		Repeat   string  `json:"repeat"`
+		Image    string  `json:"image"`
 	} `json:"items"`
 }
 
@@ -95,7 +96,11 @@ func parseDeskNoteReminders(content string, loc *time.Location) (title string, o
 	}
 	seen := map[string]bool{}
 	for _, it := range f.Items {
-		if it.Remind == "" || seen[*it.Text] {
+		key := *it.Text
+		if strings.TrimSpace(key) == "" && it.Image != "" {
+			key = imageKeyPrefix + it.Image
+		}
+		if it.Remind == "" || seen[key] {
 			continue
 		}
 		rep := it.Repeat
@@ -110,10 +115,24 @@ func parseDeskNoteReminders(content string, loc *time.Location) (title string, o
 		if err != nil {
 			continue
 		}
-		seen[*it.Text] = true
-		out = append(out, deskNoteRemind{Key: *it.Text, At: at, Repeat: rep})
+		seen[key] = true
+		out = append(out, deskNoteRemind{Key: key, At: at, Repeat: rep})
 	}
 	return f.Title, out, true
+}
+
+// 只有图片的条目:提醒的键用文件名,推送正文只写「[图片]」
+const imageKeyPrefix = "[图片] "
+
+// reminderBody 推送正文:条目文字,太长截断
+func reminderBody(key string) string {
+	if strings.HasPrefix(key, imageKeyPrefix) {
+		return "[图片]"
+	}
+	if utf8.RuneCountInString(key) > 100 {
+		return string([]rune(key)[:100]) + "…"
+	}
+	return key
 }
 
 // nextRepeat 和桌面端的 NextRepeat 一样:t 之后、晚于 after 的下一次,时刻不变(按 loc 的日历算)。
@@ -192,10 +211,7 @@ func (d *DeskNoteReminders) FireDue(ctx context.Context) error {
 		if now.Sub(x.at) > desknoteMaxLate || d.notify == nil {
 			continue
 		}
-		body := x.key
-		if utf8.RuneCountInString(body) > 100 {
-			body = string([]rune(body)[:100]) + "…"
-		}
+		body := reminderBody(x.key)
 		t := &Target{Kind: TgNode, ID: x.node.String()}
 		if x.parent != nil {
 			t.ParentID = x.parent.String()

@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
             OPEN_CLIP -> intent.getStringExtra(EXTRA_NODE_ID)?.let(clipOpens::post)
             OPEN_CHAT -> navRequests.post(NavRequest.OPEN_CHAT)
             OPEN_SEARCH -> navRequests.post(NavRequest.OPEN_SEARCH)
+            OPEN_NOTES -> navRequests.post(NavRequest.OPEN_NOTES)
             OPEN_FOLDER -> intent.getStringExtra(EXTRA_NODE_ID)?.let(navRequests::postFolder)
         }
     }
@@ -121,6 +122,9 @@ class MainActivity : ComponentActivity() {
         /** 快捷方式 / 小组件:传输助手、搜索、桌面上的文件夹(带 EXTRA_NODE_ID) */
         const val OPEN_CHAT = "chat"
         const val OPEN_SEARCH = "search"
+
+        /** 长按图标的「快速添加便签」(doc/39 八):便签总览,光标在快速添加里 */
+        const val OPEN_NOTES = "notes"
         const val OPEN_FOLDER = "folder"
 
         /** OPEN_CLIP 带的那篇剪藏(.md 的节点 id);OPEN_FOLDER 带的文件夹 id */

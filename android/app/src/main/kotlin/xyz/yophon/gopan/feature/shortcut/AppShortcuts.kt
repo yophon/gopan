@@ -10,7 +10,7 @@ import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.data.Node
 
 /**
- * 桌面入口:长按 App 图标出现的「上传文件」「传输助手」「搜索」,以及文件夹「添加到桌面」。
+ * 桌面入口:长按 App 图标出现的「上传文件」「传输助手」「搜索」「便签」,以及文件夹「添加到桌面」。
  * 长按的几项在启动时用代码发布(不写静态 shortcuts.xml:那里要写死包名,开发版带后缀的包名就对不上)。
  */
 object AppShortcuts {
@@ -35,6 +35,14 @@ object AppShortcuts {
                 .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_search))
                 .setIntent(open(context, MainActivity.OPEN_SEARCH))
                 .setRank(2)
+                .build(),
+            // 快速添加便签(doc/39 八),对应桌面端的快速添加快捷键
+            ShortcutInfoCompat.Builder(context, "desknote")
+                .setShortLabel(context.getString(R.string.shortcut_desknote))
+                .setLongLabel(context.getString(R.string.shortcut_desknote_long))
+                .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_note))
+                .setIntent(open(context, MainActivity.OPEN_NOTES))
+                .setRank(3)
                 .build(),
         )
         runCatching { ShortcutManagerCompat.setDynamicShortcuts(context, list) }

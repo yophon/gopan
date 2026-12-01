@@ -7,14 +7,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
+import kotlin.random.Random
 
 /**
  * DeskNote 便签(doc/39):Windows 桌面便签把每张便签存成同步文件夹里的一个 json,和网页端 utils/desknote.ts 一一对应。
@@ -22,10 +26,18 @@ import java.time.temporal.ChronoUnit
  *   { "title": "ToDo", "items": [{ "text": "…", "done": false, "remind": "2026-11-19 15:00", "reminded": false }],
  *     "style": { "textColor": "#C9D1D9", "bgColor": "#34424D", "checkboxes": true, … } }
  *
- * 整份留着原始 json([raw]),写回时只动 title 和 items,别的字段(包括不认识的)原样留着。
+ * 整份留着原始 json([raw]),写回时只动 title、items 和 style 里改到的那几项,别的字段(包括不认识的)原样留着。
+ * 图片(doc/39 八):条目可以带 image,是便签所在文件夹下 images/ 里的文件名(内容 sha256 前 16 位 + 扩展名),带图的条目文字可以为空。
  */
 @Immutable
-data class DeskNoteItem(val text: String, val done: Boolean, val remind: String?, val reminded: Boolean, val repeat: String? = null) {
+data class DeskNoteItem(
+    val text: String,
+    val done: Boolean,
+    val remind: String?,
+    val reminded: Boolean,
+    val repeat: String? = null,
+    val image: String? = null,
+) {
     /** 提醒到点了还没做:桌面端到点会把 reminded 置 true。重复的到点就顺延,不算 */
     val due: Boolean get() = remind != null && reminded && !done && repeat == null
 }
@@ -43,31 +55,76 @@ data class DeskNote(val raw: JsonObject) {
                 remind = o.str("remind")?.takeIf { it.isNotBlank() },
                 reminded = o.bool("reminded"),
                 repeat = o.str("repeat")?.takeIf { it in DeskNotes.REPEATS },
+                image = o.str("image")?.takeIf { it.isNotBlank() },
             )
         }
 
-    private val style: JsonObject? get() = raw["style"] as? JsonObject
+    val style: JsonObject? get() = raw["style"] as? JsonObject
 
     /** 0xRRGGBB;没设或格式不对时用桌面端的默认值 */
     val bgColor: Long get() = style?.str("bgColor").hexColor() ?: 0x34424D
     val textColor: Long get() = style?.str("textColor").hexColor() ?: 0xA9B1B7
     val checkboxes: Boolean get() = (style?.get("checkboxes") as? JsonPrimitive)?.booleanOrNull != false
+
+    /** 字号 / 粗细:没设或不合理时用桌面端的默认值(范围和桌面端一致) */
+    val fontSize: Double get() = ((style?.get("fontSize") as? JsonPrimitive)?.doubleOrNull ?: 14.5).coerceIn(8.0, 60.0)
+    val fontWeight: Int get() = ((style?.get("fontWeight") as? JsonPrimitive)?.doubleOrNull ?: 400.0).toInt().coerceIn(100, 900)
 }
 
-/** 一步操作。带上操作时看到的文字,重放到别处改过的新内容上时据此找回同一条 */
+/**
+ * 一步操作。带上操作时看到的文字(和图片),重放到别处改过的新内容上时据此找回同一条。
+ * image 只在那一条带图时给:只有图、没有文字的条目靠它认。
+ */
 sealed interface DeskNoteOp {
-    data class Toggle(val index: Int, val text: String, val done: Boolean) : DeskNoteOp
-    data class Edit(val index: Int, val text: String, val newText: String) : DeskNoteOp
-    data class Remove(val index: Int, val text: String) : DeskNoteOp
-    data class Add(val text: String) : DeskNoteOp
+    data class Toggle(val index: Int, val text: String, val done: Boolean, val image: String? = null) : DeskNoteOp
+    data class Edit(val index: Int, val text: String, val newText: String, val image: String? = null) : DeskNoteOp
+    data class Remove(val index: Int, val text: String, val image: String? = null) : DeskNoteOp
+
+    /** 加在最后;[image] 给了就是一条图片 */
+    data class Add(val text: String, val image: String? = null) : DeskNoteOp
+
+    /** 放回一整条(撤销删除用),index 超出就放最后 */
+    data class Insert(val index: Int, val item: JsonObject) : DeskNoteOp
+
+    /** 挪到第 [to] 条(挪完以后它所在的位置) */
+    data class Move(val index: Int, val text: String, val to: Int, val image: String? = null) : DeskNoteOp
     data class Title(val title: String) : DeskNoteOp
-    /** 设提醒(remind 是「2026-11-19 15:00」这样的本地时间,repeat 是 daily / weekdays / weekly 或 null)或移除(remind 为 null) */
-    data class Remind(val index: Int, val text: String, val remind: String?, val repeat: String?) : DeskNoteOp
+
+    /**
+     * 设提醒(remind 是「2026-11-19 15:00」这样的本地时间,repeat 是 daily / weekdays / weekly 或 null)或移除(remind 为 null)。
+     * [reminded] 只在撤销时给(放回原来的「已提醒」),平时设提醒一律从未提醒开始
+     */
+    data class Remind(
+        val index: Int,
+        val text: String,
+        val remind: String?,
+        val repeat: String?,
+        val image: String? = null,
+        val reminded: Boolean? = null,
+    ) : DeskNoteOp
+
+    /** 改外观:给了的几项写进 style,值为 JsonNull 的去掉(撤销用),别的不动 */
+    data class Style(val patch: Map<String, JsonElement>) : DeskNoteOp
 }
 
 object DeskNotes {
     /** 重复:每天 / 工作日(周一到周五)/ 每周;到点后桌面端和服务器都会顺延到下一次 */
     val REPEATS = setOf("daily", "weekdays", "weekly")
+
+    /** 便签图片放在便签所在文件夹下的这个子文件夹 */
+    const val IMAGE_DIR = "images"
+
+    /** 便签文件夹默认路径,和桌面端同步设置的默认值一样 */
+    const val DEFAULT_FOLDER = "/DeskNote"
+
+    /** 便签图片能收的格式(桌面端用 WIC 解码,这几种都认)和大小上限 */
+    val IMAGE_TYPES = mapOf("image/png" to "png", "image/jpeg" to "jpg", "image/gif" to "gif", "image/webp" to "webp", "image/bmp" to "bmp")
+    const val IMAGE_MAX_BYTES = 20L * 1024 * 1024
+
+    /** 外观预设,和桌面端右键菜单「外观」里的色块一样 */
+    val TEXT_COLORS = listOf(0xA9B1B7L, 0xF5F5F5L, 0x222222L, 0xF2C94CL, 0xF08A3CL, 0xE55B5BL, 0x6CC27AL, 0x5BA8E5L)
+    val BG_COLORS = listOf(0x34424DL, 0x1E1E1EL, 0xFAFAFAL, 0xFFF1A8L, 0xD4F0D0L, 0xD2E6F8L, 0xF9D9E3L, 0x233B33L)
+    val WEIGHTS = listOf(300, 400, 600, 700)
 
     @OptIn(ExperimentalSerializationApi::class)
     private val pretty = Json {
@@ -100,28 +157,45 @@ object DeskNotes {
             }
             is DeskNoteOp.Add -> {
                 val t = op.text.trim()
-                if (t.isNotEmpty()) items += JsonObject(mapOf("text" to JsonPrimitive(t), "done" to JsonPrimitive(false)))
+                if (t.isNotEmpty() || op.image != null) {
+                    items += JsonObject(
+                        mapOf("text" to JsonPrimitive(t), "done" to JsonPrimitive(false)) +
+                            (op.image?.let { mapOf("image" to JsonPrimitive(it)) } ?: emptyMap()),
+                    )
+                }
                 return withItems()
             }
+            is DeskNoteOp.Insert -> items.add(op.index.coerceIn(0, items.size), op.item)
+            is DeskNoteOp.Style -> {
+                val style = (note.raw["style"] as? JsonObject).orEmpty().toMutableMap()
+                for ((k, v) in op.patch) if (v is JsonNull) style.remove(k) else style[k] = v
+                return DeskNote(JsonObject(note.raw + ("style" to JsonObject(style))))
+            }
             is DeskNoteOp.Toggle -> {
-                val i = locate(items, op.index, op.text).takeIf { it >= 0 } ?: return null
+                val i = locate(items, op.index, op.text, op.image).takeIf { it >= 0 } ?: return null
                 items[i] = JsonObject(items[i] + ("done" to JsonPrimitive(op.done)))
             }
             is DeskNoteOp.Remove -> {
-                val i = locate(items, op.index, op.text).takeIf { it >= 0 } ?: return null
+                val i = locate(items, op.index, op.text, op.image).takeIf { it >= 0 } ?: return null
                 items.removeAt(i)
             }
+            is DeskNoteOp.Move -> {
+                val i = locate(items, op.index, op.text, op.image).takeIf { it >= 0 } ?: return null
+                val it = items.removeAt(i)
+                items.add(op.to.coerceIn(0, items.size), it)
+            }
             is DeskNoteOp.Edit -> {
-                val i = locate(items, op.index, op.text).takeIf { it >= 0 } ?: return null
+                val i = locate(items, op.index, op.text, op.image).takeIf { it >= 0 } ?: return null
                 val t = op.newText.trim()
-                // 清空文字 = 删掉这一条,和桌面端一样
-                if (t.isEmpty()) items.removeAt(i) else items[i] = JsonObject(items[i] + ("text" to JsonPrimitive(t)))
+                // 清空文字 = 删掉这一条,和桌面端一样;带图的只是去掉说明文字
+                if (t.isEmpty() && items[i].str("image") == null) items.removeAt(i)
+                else items[i] = JsonObject(items[i] + ("text" to JsonPrimitive(t)))
             }
             is DeskNoteOp.Remind -> {
-                val i = locate(items, op.index, op.text).takeIf { it >= 0 } ?: return null
+                val i = locate(items, op.index, op.text, op.image).takeIf { it >= 0 } ?: return null
                 val rest = items[i] - "remind" - "reminded" - "repeat"
                 items[i] = if (op.remind == null) JsonObject(rest) else JsonObject(
-                    rest + mapOf("remind" to JsonPrimitive(op.remind), "reminded" to JsonPrimitive(false)) +
+                    rest + mapOf("remind" to JsonPrimitive(op.remind), "reminded" to JsonPrimitive(op.reminded ?: false)) +
                         (op.repeat?.takeIf { it in REPEATS }?.let { mapOf("repeat" to JsonPrimitive(it)) } ?: emptyMap()),
                 )
             }
@@ -129,11 +203,92 @@ object DeskNotes {
         return withItems()
     }
 
-    /** 先看原位置是不是那一条,不是就按文字找第一条;找不到返回 -1 */
-    private fun locate(items: List<JsonObject>, index: Int, text: String): Int {
-        if (index in items.indices && items[index].str("text") == text) return index
-        return items.indexOfFirst { it.str("text") == text }
+    /**
+     * 撤销用:在 [before] 上做 [op] 之前,算出能把它做回去的那一步。做不了(找不到那一条)返回 null。
+     * 撤销也是普通的一步操作,照样排队写回、冲突时重放。
+     */
+    fun invert(before: DeskNote, op: DeskNoteOp): DeskNoteOp? {
+        val items = (before.raw["items"] as? JsonArray).orEmpty().map { it as JsonObject }
+        when (op) {
+            is DeskNoteOp.Title -> return DeskNoteOp.Title(before.title)
+            is DeskNoteOp.Add -> {
+                val t = op.text.trim()
+                if (t.isEmpty() && op.image == null) return null
+                return DeskNoteOp.Remove(items.size, t, op.image)
+            }
+            is DeskNoteOp.Insert -> return DeskNoteOp.Remove(op.index.coerceIn(0, items.size), op.item.str("text").orEmpty(), op.item.str("image"))
+            is DeskNoteOp.Style -> return DeskNoteOp.Style(op.patch.keys.associateWith { k -> before.style?.get(k) ?: JsonNull })
+            else -> Unit
+        }
+        val (index, text, image) = when (op) {
+            is DeskNoteOp.Toggle -> Triple(op.index, op.text, op.image)
+            is DeskNoteOp.Edit -> Triple(op.index, op.text, op.image)
+            is DeskNoteOp.Remove -> Triple(op.index, op.text, op.image)
+            is DeskNoteOp.Move -> Triple(op.index, op.text, op.image)
+            is DeskNoteOp.Remind -> Triple(op.index, op.text, op.image)
+            else -> return null
+        }
+        val i = locate(items, index, text, image).takeIf { it >= 0 } ?: return null
+        val it = items[i]
+        val img = it.str("image")
+        return when (op) {
+            is DeskNoteOp.Toggle -> DeskNoteOp.Toggle(i, text, it.bool("done"), img)
+            is DeskNoteOp.Remove -> DeskNoteOp.Insert(i, it)
+            is DeskNoteOp.Move -> DeskNoteOp.Move(op.to.coerceIn(0, items.size - 1), text, i, img)
+            is DeskNoteOp.Remind -> DeskNoteOp.Remind(
+                i, text, it.str("remind"), it.str("repeat")?.takeIf { r -> r in REPEATS }, img,
+                reminded = if (it.str("remind") != null) it.bool("reminded") else null,
+            )
+            is DeskNoteOp.Edit -> {
+                val t = op.newText.trim()
+                if (t.isEmpty() && img == null) DeskNoteOp.Insert(i, it) else DeskNoteOp.Edit(i, t, text, img)
+            }
+            else -> null
+        }
     }
+
+    /** 先看原位置是不是那一条,不是就按文字(和图片)找第一条;找不到返回 -1 */
+    private fun locate(items: List<JsonObject>, index: Int, text: String, image: String?): Int {
+        fun same(o: JsonObject) = o.str("text") == text && o.str("image").orEmpty() == image.orEmpty()
+        if (index in items.indices && same(items[index])) return index
+        return items.indexOfFirst(::same)
+    }
+
+    /** 新便签的 id(也是文件名去掉 .json),和桌面端同一个规则:20261130-153045-a1b2c3 */
+    fun newId(now: LocalDateTime = LocalDateTime.now(), random: Random = Random.Default): String =
+        "%04d%02d%02d-%02d%02d%02d-%06x".format(
+            now.year, now.monthValue, now.dayOfMonth, now.hour, now.minute, now.second, random.nextInt(0x1000000),
+        )
+
+    /** 新便签的内容:外观照着 [like](通常是最近改过的那张)来,和桌面端「新建便签」一样 */
+    fun newNote(title: String = "新便签", like: DeskNote? = null): DeskNote {
+        val style = DEFAULT_STYLE + like?.style.orEmpty()
+        return DeskNote(JsonObject(mapOf("title" to JsonPrimitive(title), "items" to JsonArray(emptyList()), "style" to JsonObject(style))))
+    }
+
+    /** 桌面端新便签的默认外观 */
+    private val DEFAULT_STYLE: Map<String, JsonElement> = mapOf(
+        "opacity" to JsonPrimitive(0.85),
+        "fontSize" to JsonPrimitive(14.5),
+        "fontWeight" to JsonPrimitive(400),
+        "textColor" to JsonPrimitive("#A9B1B7"),
+        "bgColor" to JsonPrimitive("#34424D"),
+        "shadow" to JsonPrimitive(false),
+        "checkboxes" to JsonPrimitive(true),
+    )
+
+    /** 搜便签:标题或任何一条的文字里有关键词(不分大小写) */
+    fun matches(note: DeskNote, q: String): Boolean {
+        val k = q.trim()
+        if (k.isEmpty()) return true
+        return note.title.contains(k, ignoreCase = true) || note.items.any { it.text.contains(k, ignoreCase = true) }
+    }
+
+    /** 图片文件名:内容 sha256(十六进制)的前 16 位 + 扩展名 */
+    fun imageName(sha256Hex: String, mime: String): String = "${sha256Hex.take(16).lowercase()}.${IMAGE_TYPES[mime.lowercase()] ?: "png"}"
+
+    /** 颜色写成桌面端的样子:#RRGGBB(大写) */
+    fun colorString(rgb: Long): String = "#%06X".format(rgb and 0xFFFFFF)
 
     /** 提醒时间的说法,和桌面端一致:今天 → 「15:00」,明天 → 「明天 15:00」,其余 → 「11月21日 15:00」(跨年带年份) */
     fun formatRemind(remind: String?, now: LocalDateTime = LocalDateTime.now(), repeat: String? = null): String {
@@ -234,6 +389,45 @@ class DeskNoteSync(
 
     private companion object {
         const val MAX_ATTEMPTS = 3
+    }
+}
+
+/**
+ * 撤销 / 重做的栈:放的是「做回去的那一步」。[record] 在做一步之前算好它的逆操作;
+ * 撤销、重做本身也是普通的一步操作(由调用方交给 [DeskNoteSync] 存)。
+ */
+class DeskNoteUndo {
+    private val undo = ArrayDeque<DeskNoteOp>()
+    private val redo = ArrayDeque<DeskNoteOp>()
+
+    val canUndo: Boolean get() = undo.isNotEmpty()
+    val canRedo: Boolean get() = redo.isNotEmpty()
+
+    /** 用户做了一步(不是撤销 / 重做) */
+    fun record(before: DeskNote, op: DeskNoteOp) {
+        push(undo, DeskNotes.invert(before, op))
+        redo.clear()
+    }
+
+    /** 取出要撤销的那一步,并把「再做回来」记到重做栈;没有返回 null */
+    fun popUndo(current: DeskNote): DeskNoteOp? = step(undo, redo, current)
+
+    fun popRedo(current: DeskNote): DeskNoteOp? = step(redo, undo, current)
+
+    private fun step(from: ArrayDeque<DeskNoteOp>, to: ArrayDeque<DeskNoteOp>, current: DeskNote): DeskNoteOp? {
+        val op = from.removeLastOrNull() ?: return null
+        push(to, DeskNotes.invert(current, op))
+        return op
+    }
+
+    private fun push(stack: ArrayDeque<DeskNoteOp>, op: DeskNoteOp?) {
+        if (op == null) return
+        stack.addLast(op)
+        if (stack.size > MAX) stack.removeFirst()
+    }
+
+    private companion object {
+        const val MAX = 100
     }
 }
 

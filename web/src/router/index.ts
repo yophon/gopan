@@ -51,6 +51,12 @@ const router = createRouter({
           component: () => import('@/views/ChatView.vue'),
         },
         {
+          // DeskNote 便签总览(doc/39 八)
+          path: 'notes',
+          name: 'notes',
+          component: () => import('@/views/NotesView.vue'),
+        },
+        {
           path: 'devices',
           name: 'devices',
           component: () => import('@/views/DevicesView.vue'),

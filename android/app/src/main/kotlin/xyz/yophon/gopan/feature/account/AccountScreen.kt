@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.RssFeed
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Devices
@@ -158,6 +159,7 @@ fun AccountScreen(
     onOpenSpace: () -> Unit = {},
     onOpenFeeds: () -> Unit = {},
     onOpenClips: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
     onOpenOffline: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
     viewModel: AccountViewModel = hiltViewModel(),
@@ -219,6 +221,7 @@ fun AccountScreen(
         onOpenSpace = onOpenSpace,
         onOpenFeeds = onOpenFeeds,
         onOpenClips = onOpenClips,
+        onOpenNotes = onOpenNotes,
         onOpenOffline = onOpenOffline,
         onOpenAssistant = onOpenAssistant,
     )
@@ -257,6 +260,7 @@ internal fun AccountContent(
     onOpenSpace: () -> Unit = {},
     onOpenFeeds: () -> Unit = {},
     onOpenClips: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
     onOpenOffline: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
 ) {
@@ -334,6 +338,7 @@ internal fun AccountContent(
                     onOpenSpace = onOpenSpace,
                     onOpenFeeds = onOpenFeeds,
                     onOpenClips = onOpenClips,
+                    onOpenNotes = onOpenNotes,
                     onOpenOffline = onOpenOffline,
                     onOpenAssistant = onOpenAssistant,
                 )
@@ -428,6 +433,7 @@ private fun AccountList(
     onOpenSpace: () -> Unit = {},
     onOpenFeeds: () -> Unit = {},
     onOpenClips: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
     onOpenOffline: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
 ) {
@@ -528,6 +534,16 @@ private fun AccountList(
                     supporting = stringResource(R.string.clips_entry_hint),
                     onClick = onOpenClips,
                     modifier = Modifier.testTag("account_clips"),
+                )
+            }
+            // DeskNote 便签(doc/39 八)
+            item("notes") {
+                SettingItem(
+                    icon = Icons.AutoMirrored.Outlined.StickyNote2,
+                    title = stringResource(R.string.desknotes_title),
+                    supporting = stringResource(R.string.desknotes_entry_hint),
+                    onClick = onOpenNotes,
+                    modifier = Modifier.testTag("account_notes"),
                 )
             }
 

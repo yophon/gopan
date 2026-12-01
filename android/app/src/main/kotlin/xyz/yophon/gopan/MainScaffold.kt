@@ -207,6 +207,10 @@ fun MainScaffold(onOpenPreview: (nodeId: String) -> Unit, viewModel: MainScaffol
                 navController.navigate(Routes.Search()) { launchSingleTop = true }
                 viewModel.consume(r)
             }
+            NavRequest.OPEN_NOTES -> {
+                navController.navigate(Routes.DeskNotes(quickAdd = true)) { launchSingleTop = true }
+                viewModel.consume(r)
+            }
             null -> Unit
         }
     }

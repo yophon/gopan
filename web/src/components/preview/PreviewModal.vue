@@ -456,9 +456,17 @@ watch(deskRaw, (raw) => {
 })
 
 function onDeskNoteSaved() {
-  for (const key of ['children', 'nodeDetail', 'fileVersions', 'activities', 'recent', 'starred']) {
+  for (const key of ['children', 'nodeDetail', 'fileVersions', 'activities', 'recent', 'starred', 'desknotes']) {
     void queryClient.invalidateQueries({ queryKey: [key] })
   }
+}
+
+// 在清单里删掉了整张便签:关掉预览,列表(文件、便签总览)刷新
+function onDeskNoteDeleted() {
+  for (const key of ['children', 'trash', 'recent', 'starred', 'desknotes']) {
+    void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+  closePreview()
 }
 
 // ---------- 下载 ----------
@@ -784,7 +792,13 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
 
           <!-- DeskNote 便签:清单 -->
           <div v-else-if="isDeskNote && !deskRaw && node" class="preview-desknote">
-            <DeskNoteViewer :node-id="node.id" :parent-id="node.parentId ?? null" @saved="onDeskNoteSaved" />
+            <DeskNoteViewer
+              :key="node.id"
+              :node-id="node.id"
+              :parent-id="node.parentId ?? null"
+              @saved="onDeskNoteSaved"
+              @deleted="onDeskNoteDeleted"
+            />
           </div>
 
           <!-- TEXT -->

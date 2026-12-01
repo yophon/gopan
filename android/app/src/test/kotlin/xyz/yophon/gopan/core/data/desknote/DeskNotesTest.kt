@@ -167,4 +167,101 @@ class DeskNotesTest {
         assertEquals(false, DeskNoteItem("x", false, "2026-11-19 09:00", true, "daily").due)
         assertEquals(true, DeskNoteItem("x", false, "2026-11-19 09:00", true).due)
     }
+
+    // ---- doc/39 八:排序、外观、图片、撤销、新建 ----
+
+    @Test
+    fun `挪位置 原位置对不上时按文字找`() {
+        val n = DeskNotes.apply(note(), DeskNoteOp.Move(1, "交周报", 0))!!
+        assertThat(n.items.map { it.text }).containsExactly("交周报", "买牛奶").inOrder()
+        val m = DeskNotes.apply(n, DeskNoteOp.Move(0, "买牛奶", 5))!!
+        assertThat(m.items.map { it.text }).containsExactly("交周报", "买牛奶").inOrder()
+    }
+
+    @Test
+    fun `改外观只动给了的几项 撤销时没设过的去掉`() {
+        val n = DeskNotes.apply(note(), DeskNoteOp.Style(mapOf("bgColor" to JsonPrimitive("#112233"), "fontSize" to JsonPrimitive(18))))!!
+        assertThat(n.bgColor).isEqualTo(0x112233L)
+        assertThat(n.fontSize).isEqualTo(18.0)
+        assertThat(n.raw["future"]).isNotNull()
+        assertThat((n.style!!["opacity"] as JsonPrimitive).content).isEqualTo("0.9")
+        val op = DeskNoteOp.Style(mapOf("fontWeight" to JsonPrimitive(700)))
+        val back = DeskNotes.invert(note(), op)!!
+        assertThat(DeskNotes.apply(DeskNotes.apply(note(), op)!!, back)!!.raw).isEqualTo(note().raw)
+    }
+
+    @Test
+    fun `图片条目 文字可以为空 清空说明不删图 按图认`() {
+        val n = DeskNotes.apply(note(), DeskNoteOp.Add("", "0123456789abcdef.png"))!!
+        assertThat(n.items.last().image).isEqualTo("0123456789abcdef.png")
+        assertThat(DeskNotes.parse(DeskNotes.serialize(n))).isNotNull()
+        val e = DeskNotes.apply(n, DeskNoteOp.Edit(2, "", "收据", "0123456789abcdef.png"))!!
+        assertThat(e.items[2].text).isEqualTo("收据")
+        val c = DeskNotes.apply(e, DeskNoteOp.Edit(2, "收据", " ", "0123456789abcdef.png"))!!
+        assertThat(c.items).hasSize(3)
+        assertThat(c.items[2].text).isEmpty()
+        val two = DeskNotes.apply(n, DeskNoteOp.Add("", "ffffffffffffffff.jpg"))!!
+        val r = DeskNotes.apply(two, DeskNoteOp.Remove(0, "", "ffffffffffffffff.jpg"))!!
+        assertThat(r.items.map { it.image ?: it.text }).containsExactly("买牛奶", "交周报", "0123456789abcdef.png").inOrder()
+    }
+
+    @Test
+    fun `每一步都能撤回原样`() {
+        val base = DeskNotes.apply(note(), DeskNoteOp.Add("", "0123456789abcdef.png"))!!
+        val ops = listOf(
+            DeskNoteOp.Toggle(0, "买牛奶", true),
+            DeskNoteOp.Edit(0, "买牛奶", "买酸奶"),
+            DeskNoteOp.Edit(0, "买牛奶", ""),
+            DeskNoteOp.Remove(1, "交周报"),
+            DeskNoteOp.Add("新的"),
+            DeskNoteOp.Insert(1, JsonObject(mapOf("text" to JsonPrimitive("插进来"), "done" to JsonPrimitive(true)))),
+            DeskNoteOp.Move(0, "买牛奶", 2),
+            DeskNoteOp.Title("改了"),
+            DeskNoteOp.Remind(0, "买牛奶", "2026-12-01 09:00", "daily"),
+            DeskNoteOp.Remind(1, "交周报", null, null),
+            DeskNoteOp.Style(mapOf("checkboxes" to JsonPrimitive(false), "textColor" to JsonPrimitive("#FFFFFF"))),
+            DeskNoteOp.Edit(2, "", "说明", "0123456789abcdef.png"),
+        )
+        for (op in ops) {
+            val back = DeskNotes.invert(base, op)
+            assertThat(back).isNotNull()
+            val restored = DeskNotes.apply(DeskNotes.apply(base, op)!!, back!!)!!
+            assertEquals("$op", Json.parseToJsonElement(DeskNotes.serialize(base)), Json.parseToJsonElement(DeskNotes.serialize(restored)))
+        }
+    }
+
+    @Test
+    fun `撤销栈 撤销再重做 新的一步清空重做`() {
+        val u = DeskNoteUndo()
+        var n = note()
+        val op = DeskNoteOp.Remove(0, "买牛奶")
+        u.record(n, op)
+        n = DeskNotes.apply(n, op)!!
+        assertThat(u.canUndo).isTrue()
+        val undo = u.popUndo(n)!!
+        n = DeskNotes.apply(n, undo)!!
+        assertThat(n.items.map { it.text }).containsExactly("买牛奶", "交周报").inOrder()
+        assertThat(u.canRedo).isTrue()
+        val redo = u.popRedo(n)!!
+        n = DeskNotes.apply(n, redo)!!
+        assertThat(n.items.map { it.text }).containsExactly("交周报")
+        u.popUndo(n)!!.let { n = DeskNotes.apply(n, it)!! }
+        u.record(n, DeskNoteOp.Title("x"))
+        assertThat(u.canRedo).isFalse()
+    }
+
+    @Test
+    fun `新便签 id 规则和外观 搜索 图片文件名`() {
+        val id = DeskNotes.newId(LocalDateTime.of(2026, 11, 30, 9, 5, 7), kotlin.random.Random(1))
+        assertThat(id).matches("20261130-090507-[0-9a-f]{6}")
+        val n = DeskNotes.newNote("新便签", note())
+        assertThat(n.items).isEmpty()
+        assertThat(n.textColor).isEqualTo(0xC9D1D9L)
+        assertThat(DeskNotes.newNote().checkboxes).isTrue()
+        assertThat(DeskNotes.matches(note(), "周报")).isTrue()
+        assertThat(DeskNotes.matches(note(), "todo")).isTrue()
+        assertThat(DeskNotes.matches(note(), "没有")).isFalse()
+        assertThat(DeskNotes.imageName("ABCDEF0123456789FFFF", "image/jpeg")).isEqualTo("abcdef0123456789.jpg")
+        assertThat(DeskNotes.colorString(0xd2e6f8)).isEqualTo("#D2E6F8")
+    }
 }
