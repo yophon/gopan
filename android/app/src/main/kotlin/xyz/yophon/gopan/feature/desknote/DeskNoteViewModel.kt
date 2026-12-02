@@ -9,6 +9,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.data.desknote.DeskNote
+import xyz.yophon.gopan.core.data.desknote.DeskNoteEntry
 import xyz.yophon.gopan.core.data.desknote.DeskNoteImage
 import xyz.yophon.gopan.core.data.desknote.DeskNoteOp
 import xyz.yophon.gopan.core.data.desknote.DeskNoteSaveResult
@@ -53,10 +55,14 @@ data class DeskNoteUiState(
     val uploading: Int = 0,
     /** 整张删掉了:预览页关掉 */
     val deleted: Boolean = false,
+    /** 同文件夹的便签:便签 id → 便签(链接显示对方现在的标题、点了打开它,doc/39 九);没读过是 null */
+    val links: Map<String, DeskNoteEntry>? = null,
+    /** 正在转成便签 */
+    val converting: Boolean = false,
 )
 
-/** 删掉一条后给的「撤销」提示;[show] = false 是收起(又做了别的操作,再撤就不是那次删除了) */
-data class DeskNoteUndoHint(val id: Long, val show: Boolean = true)
+/** 删掉一条后给的「撤销」提示;[show] = false 是收起(又做了别的操作,再撤就不是那次删除了);[count] 连子项一共删了几条 */
+data class DeskNoteUndoHint(val id: Long, val show: Boolean = true, val count: Int = 1)
 
 /**
  * DeskNote 便签(doc/39):预览页里把便签 json 画成清单,勾选、改、删、加、排序、提醒、外观、图片都直接写回,能撤销 / 重做。
@@ -117,6 +123,7 @@ class DeskNoteViewModel @AssistedInject constructor(
                         else s.copy(loading = false, loadError = null, note = if (s.pending == 0) sync.server else s.note)
                     }
                     maybeLoadImages()
+                    maybeLoadLinks()
                 }
                 .onFailure { e ->
                     if (!quiet) _state.update { it.copy(loading = false, loadError = UiText.Plain(e.message ?: "")) }
@@ -136,7 +143,8 @@ class DeskNoteViewModel @AssistedInject constructor(
         if (DeskNotes.apply(current, op) == null) return
         undo.record(current, op)
         apply(op)
-        _undoHints.trySend(DeskNoteUndoHint(System.nanoTime(), show = op is DeskNoteOp.Remove))
+        val removed = if (op is DeskNoteOp.Remove) DeskNotes.subtreeEnd(current.items, op.index) - op.index else 0
+        _undoHints.trySend(DeskNoteUndoHint(System.nanoTime(), show = op is DeskNoteOp.Remove, count = removed.coerceAtLeast(1)))
     }
 
     fun undo() {
@@ -218,6 +226,56 @@ class DeskNoteViewModel @AssistedInject constructor(
         return gopanResult { notes.imageUrl(img.id) }.getOrNull()
     }
 
+    // ---------- 便签链接、转成便签(doc/39 九) ----------
+
+    private var linksJob: Job? = null
+    private var linksLoadedAt = 0L
+
+    /** 有链接才去读同文件夹的别的便签(内容按 sha256 缓存,只读变了的);最多 5 秒一次,[force] 是选链接时现读 */
+    fun maybeLoadLinks(force: Boolean = false) {
+        val s = _state.value
+        if (!force && s.links == null && s.note?.items?.none { it.note != null } != false) return
+        val now = System.currentTimeMillis()
+        if (!force && s.links != null && now - linksLoadedAt < LINKS_RELOAD_MS) return
+        if (linksJob?.isActive == true) return
+        linksJob = viewModelScope.launch { loadLinks() }
+    }
+
+    private suspend fun loadLinks(): Map<String, DeskNoteEntry>? {
+        linksLoadedAt = System.currentTimeMillis()
+        return gopanResult { notes.loadNotes(parentId) }.getOrNull()
+            ?.associateBy { it.file.noteId }
+            ?.also { m -> _state.update { it.copy(links = m) } }
+    }
+
+    /** 点了链接:找到那张便签(没找到先重读一次);还是没有(删掉了)返回 null */
+    suspend fun linkTarget(id: String): DeskNoteEntry? = _state.value.links?.get(id) ?: loadLinks()?.get(id)
+
+    /** 转成便签:这一条(第一行)当标题、子项升到顶层,新建一张便签;原处换成指向它的链接 */
+    fun convert(i: Int) {
+        val s = _state.value
+        val n = s.note ?: return
+        val item = n.items.getOrNull(i) ?: return
+        val (title, kids) = DeskNotes.convertParts(n, i) ?: return
+        if (s.converting) return
+        _state.update { it.copy(converting = true) }
+        viewModelScope.launch {
+            gopanResult { notes.createWith(parentId, n, title, kids) }
+                .onSuccess { made ->
+                    // 建的时候又改过:按文字找回这一条
+                    val cur = _state.value.note
+                    val its = cur?.items.orEmpty()
+                    val j = if (its.getOrNull(i) == item) i else its.indexOfFirst { it.text == item.text && it.image == item.image && it.note == item.note }
+                    val op = if (cur != null && j >= 0) DeskNotes.convertOp(cur, j, made.file.noteId, title) else null
+                    _state.update { it.copy(links = it.links.orEmpty() + (made.file.noteId to made)) }
+                    if (op != null) run(op)
+                    _messages.trySend(UiText.Res(R.string.desknote_converted, title))
+                }
+                .onFailure { e -> _messages.trySend(e.message?.takeIf { it.isNotBlank() }?.let { UiText.Plain(it) } ?: UiText.Res(R.string.desknote_convert_failed)) }
+            _state.update { it.copy(converting = false) }
+        }
+    }
+
     // ---------- 删除整张 ----------
 
     fun deleteNote() {
@@ -237,5 +295,6 @@ class DeskNoteViewModel @AssistedInject constructor(
         const val EDIT_CONFLICT = "EDIT_CONFLICT"
         const val LIVE_DEBOUNCE_MS = 300L
         const val IMAGES_RELOAD_MS = 5000L
+        const val LINKS_RELOAD_MS = 5000L
     }
 }

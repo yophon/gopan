@@ -53,7 +53,31 @@
     <string name="desknote_delete_note">删除便签</string>
     <string name="desknote_delete_note_confirm">删除便签「%1$s」?电脑上的 DeskNote 同步时也会删掉它(进 DeskNote 的回收站);网盘回收站里也能恢复。</string>
     <string name="desknote_note_deleted">已删除</string>
-    <string name="desknote_drag">按住拖动排序</string>
+    <string name="desknote_drag">按住上下拖换位置,左右拖改缩进</string>
+    <!-- doc/39 九:子项和便签链接 -->
+    <string name="desknote_removed_tree">已删除 %1$d 条(连子项)</string>
+    <string name="desknote_delete_tree">删除这一条(连子项)</string>
+    <string name="desknote_fold">收起子项</string>
+    <string name="desknote_unfold">展开子项</string>
+    <string name="desknote_child">添加子项</string>
+    <string name="desknote_child_hint">子项,回车接着加下一条</string>
+    <string name="desknote_add_child_hint">添加子项</string>
+    <string name="desknote_indent">缩进</string>
+    <string name="desknote_outdent">取消缩进</string>
+    <string name="desknote_close">关闭</string>
+    <string name="desknote_add_link">添加便签链接</string>
+    <string name="desknote_link_to">链接到便签…</string>
+    <string name="desknote_link_pick">链接到便签</string>
+    <string name="desknote_link_none">没有别的便签</string>
+    <string name="desknote_link_open">打开这张便签</string>
+    <string name="desknote_unlink">取消链接(改成普通文字)</string>
+    <string name="desknote_link_dead_suffix">%1$s(找不到了)</string>
+    <string name="desknote_link_dead_title">找不到这张便签</string>
+    <string name="desknote_link_dead">「%1$s」可能已经删掉了。把这一条改成普通文字?</string>
+    <string name="desknote_link_to_text">改成普通文字</string>
+    <string name="desknote_convert">转成便签</string>
+    <string name="desknote_converted">已转成便签「%1$s」</string>
+    <string name="desknote_convert_failed">没转成</string>
     <!-- 便签总览 -->
     <string name="desknotes_title">便签</string>
     <string name="desknotes_entry_hint">电脑上 DeskNote 的便签,一览、搜索、新建</string>

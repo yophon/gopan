@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
@@ -118,6 +119,8 @@ fun DeskNotesScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var folderOpen by rememberSaveable { mutableStateOf(false) }
     val shown = state.entries.filter { DeskNotes.matches(it.note, query) }
+    // 便签 id → 标题:条目链接显示对方现在的标题
+    val titles = remember(state.entries) { state.entries.associate { it.file.noteId to it.note.title } }
 
     val topBarScroll = rememberSubPageScroll()
     Scaffold(
@@ -184,7 +187,7 @@ fun DeskNotesScreen(
                         verticalItemSpacing = 10.dp,
                         modifier = Modifier.fillMaxSize().testTag("desknotes_grid"),
                     ) {
-                        items(shown, key = { it.file.id }) { e -> NoteCard(e, onClick = { onOpen(e.file.id) }) }
+                        items(shown, key = { it.file.id }) { e -> NoteCard(e, titles, onClick = { onOpen(e.file.id) }) }
                     }
                 }
             }
@@ -236,13 +239,15 @@ private fun QuickAddRow(state: DeskNotesUiState, focus: Boolean, onTarget: (Stri
 }
 
 @Composable
-private fun NoteCard(e: DeskNoteEntry, onClick: () -> Unit) {
+private fun NoteCard(e: DeskNoteEntry, titles: Map<String, String>, onClick: () -> Unit) {
     val note = e.note
     val bg = Color(0xFF000000 or note.bgColor)
     val fg = Color(0xFF000000 or note.textColor)
     val dim = fg.copy(alpha = 0.55f)
     val weight = FontWeight(note.fontWeight)
-    val items = note.items
+    val items = remember(note) { note.items }
+    // 收起来的子项不显示;子项缩进,链接显示对方现在的标题(doc/39 九)
+    val peek = remember(note) { DeskNotes.visible(items).take(PEEK) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -256,9 +261,11 @@ private fun NoteCard(e: DeskNoteEntry, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(note.title, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        for (it in items.take(PEEK)) {
+        for (i in peek) {
+            val it = items[i]
             val done = note.checkboxes && it.done
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val link = it.note?.let { id -> titles[id] ?: it.text }
+            Row(Modifier.padding(start = (it.level * 12).dp), verticalAlignment = Alignment.CenterVertically) {
                 if (note.checkboxes) {
                     Box(
                         Modifier.size(11.dp).clip(RoundedCornerShape(3.dp))
@@ -268,24 +275,36 @@ private fun NoteCard(e: DeskNoteEntry, onClick: () -> Unit) {
                     Box(Modifier.padding(horizontal = 3.dp).size(4.dp).clip(CircleShape).background(dim))
                 }
                 Spacer(Modifier.size(7.dp))
-                if (it.image != null) Icon(Icons.Outlined.Image, null, tint = dim, modifier = Modifier.size(13.dp).padding(end = 2.dp))
+                if (link != null) {
+                    Icon(Icons.Outlined.Link, null, tint = dim, modifier = Modifier.size(13.dp).padding(end = 2.dp))
+                } else if (it.image != null) {
+                    Icon(Icons.Outlined.Image, null, tint = dim, modifier = Modifier.size(13.dp).padding(end = 2.dp))
+                }
                 Text(
-                    it.text.ifEmpty { if (it.image != null) stringResource(R.string.desknote_image) else "" },
+                    link ?: it.text.ifEmpty { if (it.image != null) stringResource(R.string.desknote_image) else "" },
                     color = if (done) fg.copy(alpha = 0.45f) else fg,
                     fontSize = 13.sp,
                     fontWeight = weight,
-                    textDecoration = if (done) TextDecoration.LineThrough else null,
+                    textDecoration = when {
+                        link != null && done -> TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+                        link != null -> TextDecoration.Underline
+                        done -> TextDecoration.LineThrough
+                        else -> null
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                DeskNotes.foldBadge(items, i, note.checkboxes)?.let { (label, due) ->
+                    Text(label, color = if (due) Color(0xFFE55B5B) else dim, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp))
+                }
                 if (it.remind != null) {
                     Icon(Icons.Outlined.Notifications, null, tint = if (it.due) Color(0xFFE55B5B) else dim, modifier = Modifier.size(12.dp))
                 }
             }
         }
         when {
-            items.size > PEEK -> Text(stringResource(R.string.desknotes_more_items, items.size - PEEK), color = dim, fontSize = 11.sp)
+            items.size > peek.size -> Text(stringResource(R.string.desknotes_more_items, items.size - peek.size), color = dim, fontSize = 11.sp)
             items.isEmpty() -> Text(stringResource(R.string.desknotes_blank), color = dim, fontSize = 12.sp)
         }
     }

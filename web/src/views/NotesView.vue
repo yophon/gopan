@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage } from 'element-plus'
-import { Bell, Picture, Plus, Search, Setting } from '@element-plus/icons-vue'
+import { Bell, Link, Picture, Plus, Search, Setting } from '@element-plus/icons-vue'
 
 import { onRealtimeChange } from '@/api/realtime'
 import { errorText } from '@/api/errors'
@@ -18,7 +18,21 @@ import {
   resolveFolder,
   type DeskNoteEntry,
 } from '@/composables/desknotes'
-import { changeTouchesFolder, deskNoteColors, deskNoteFont, deskNoteMatches, formatRemind, isDue, isRepeat } from '@/utils/desknote'
+import {
+  changeTouchesFolder,
+  deskNoteColors,
+  deskNoteFont,
+  deskNoteMatches,
+  foldBadge,
+  formatRemind,
+  isDue,
+  isRepeat,
+  itemLevel,
+  linkOf,
+  visibleItems,
+  type DeskNote,
+  type DeskNoteItem,
+} from '@/utils/desknote'
 
 /**
  * 便签总览(doc/39 八):便签文件夹里所有的 DeskNote 便签,像桌面端「便签管理」一样一览、搜索;
@@ -62,10 +76,27 @@ function open(e: DeskNoteEntry) {
   openPreview(ids, ids.indexOf(e.node.id))
 }
 
-/** 卡片上露几条:没做完的在前,和桌面上一眼看到的差不多 */
+/** 卡片上露几条,和桌面上一眼看到的差不多:收起来的子项不露 */
 const PEEK = 8
 function peek(e: DeskNoteEntry) {
-  return e.note.items.slice(0, PEEK)
+  const n: DeskNote = e.note
+  const checks = n.style?.checkboxes !== false
+  return visibleItems(n.items)
+    .slice(0, PEEK)
+    .map((i) => ({ i, it: n.items[i], level: itemLevel(n.items[i]), badge: foldBadge(n.items, i, checks) }))
+}
+
+/** 便签 id(文件名去掉 .json)→ 标题:链接显示那张便签现在的标题 */
+const titles = computed(() => {
+  const m = new Map<string, string>()
+  for (const e of entries.value) m.set(e.node.name.replace(/\.json$/i, ''), e.note.title)
+  return m
+})
+
+function itemText(it: DeskNoteItem): string {
+  const id = linkOf(it)
+  if (id) return titles.value.get(id) ?? it.text
+  return it.text || (it.image ? '图片' : '')
 }
 
 // ---------- 新建 ----------
@@ -202,19 +233,26 @@ function imageCount(e: DeskNoteEntry) {
       >
         <div class="card-title">{{ e.note.title }}</div>
         <ul class="card-items">
-          <li v-for="(it, i) in peek(e)" :key="i" :class="{ done: it.done && e.note.style?.checkboxes !== false }">
+          <li
+            v-for="{ i, it, level, badge } in peek(e)"
+            :key="i"
+            :class="{ done: it.done && e.note.style?.checkboxes !== false, link: !!linkOf(it) }"
+            :style="level ? { paddingLeft: `${level * 20}px` } : undefined"
+          >
             <span v-if="e.note.style?.checkboxes !== false" class="box" :class="{ on: it.done }" />
             <span v-else class="dot" />
             <span class="txt">
-              <el-icon v-if="it.image" class="img-icon"><Picture /></el-icon>{{ it.text || (it.image ? '图片' : '') }}
+              <el-icon v-if="linkOf(it)" class="img-icon"><Link /></el-icon>
+              <el-icon v-else-if="it.image" class="img-icon"><Picture /></el-icon>{{ itemText(it) }}
             </span>
+            <span v-if="badge" class="chip" :class="{ due: badge.due }">{{ badge.text }}</span>
             <span v-if="it.remind" class="chip" :class="{ due: isDue(it) }">
               <el-icon :size="11"><Bell /></el-icon>{{ formatRemind(it.remind, undefined, isRepeat(it.repeat) ? it.repeat : undefined) }}
             </span>
           </li>
         </ul>
         <div class="card-foot">
-          <span v-if="e.note.items.length > PEEK">还有 {{ e.note.items.length - PEEK }} 条</span>
+          <span v-if="e.note.items.length > peek(e).length">还有 {{ e.note.items.length - peek(e).length }} 条</span>
           <span v-else-if="!e.note.items.length">空便签</span>
           <span v-if="imageCount(e)" class="foot-img"><el-icon><Picture /></el-icon>{{ imageCount(e) }}</span>
         </div>
@@ -383,6 +421,11 @@ function imageCount(e: DeskNoteEntry) {
 li.done .txt {
   opacity: 0.45;
   text-decoration: line-through;
+}
+li.link .txt {
+  text-decoration: underline;
+  text-decoration-color: var(--dn-dim);
+  text-underline-offset: 3px;
 }
 .chip {
   flex: none;

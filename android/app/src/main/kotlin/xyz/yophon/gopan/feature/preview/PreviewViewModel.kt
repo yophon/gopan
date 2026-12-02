@@ -280,6 +280,21 @@ class PreviewViewModel @Inject constructor(
         return UpNext(next, playlist)
     }
 
+    /**
+     * 便签里点了链接(doc/39 九):那张便签在这一批里就返回它的位置,不在就插到 [afterId] 后面再返回。
+     * 不换批(generation 不变),翻页器和别的页都留着。
+     */
+    fun include(item: PreviewItem, afterId: String?): Int {
+        val s = _session.value
+        val at = s.items.indexOfFirst { it.nodeId == item.nodeId }
+        if (at >= 0) return at
+        val pos = s.items.indexOfFirst { it.nodeId == afterId } + 1
+        val list = s.items.toMutableList().apply { add(pos, item) }
+        _session.value = s.copy(items = list)
+        sessions.openItems(list)
+        return pos
+    }
+
     /** 下一集不在当前翻页列表里:换成同文件夹的视频列表,从下一集开始 */
     fun openPlaylist(upNext: UpNext) {
         sessions.open(upNext.playlist)

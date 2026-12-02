@@ -214,7 +214,7 @@ class DeskNotesTest {
             DeskNoteOp.Edit(0, "买牛奶", ""),
             DeskNoteOp.Remove(1, "交周报"),
             DeskNoteOp.Add("新的"),
-            DeskNoteOp.Insert(1, JsonObject(mapOf("text" to JsonPrimitive("插进来"), "done" to JsonPrimitive(true)))),
+            DeskNoteOp.Insert(1, listOf(JsonObject(mapOf("text" to JsonPrimitive("插进来"), "done" to JsonPrimitive(true))))),
             DeskNoteOp.Move(0, "买牛奶", 2),
             DeskNoteOp.Title("改了"),
             DeskNoteOp.Remind(0, "买牛奶", "2026-12-01 09:00", "daily"),
@@ -263,5 +263,147 @@ class DeskNotesTest {
         assertThat(DeskNotes.matches(note(), "没有")).isFalse()
         assertThat(DeskNotes.imageName("ABCDEF0123456789FFFF", "image/jpeg")).isEqualTo("abcdef0123456789.jpg")
         assertThat(DeskNotes.colorString(0xd2e6f8)).isEqualTo("#D2E6F8")
+    }
+
+    // ---------- 子项与便签链接(doc/39 九),和网页端 desknote.test.ts 同一组用例 ----------
+
+    private fun tree() = DeskNotes.parse(
+        """{"title":"树","items":[{"text":"父A","done":false},{"text":"子A1","done":false,"level":1},""" +
+            """{"text":"子A2","done":true,"level":1},{"text":"兄B","done":false}],"style":{"checkboxes":true}}""",
+    )!!
+
+    private fun lv(n: DeskNote) = n.items.joinToString(",") { "${it.text}:${it.level}" }
+
+    private fun json(n: DeskNote) = Json.parseToJsonElement(DeskNotes.serialize(n))
+
+    /** 做一步再撤销,要回到原样 */
+    private fun roundTrip(n: DeskNote, op: DeskNoteOp): DeskNote {
+        val after = DeskNotes.apply(n, op)!!
+        val back = DeskNotes.invert(n, op)
+        assertThat(back).isNotNull()
+        assertEquals("$op", json(n), json(DeskNotes.apply(after, back!!)!!))
+        return after
+    }
+
+    @Test
+    fun `读进来时理顺层级 没子项的 fold 去掉 链接 id 不像样就去掉`() {
+        val n = DeskNotes.parse(
+            """{"title":"t","items":[{"text":"a","level":2,"fold":true},{"text":"b","level":2},""" +
+                """{"text":"c","level":9,"note":"../x"},{"text":"d","level":0,"fold":false,"note":"20261202-090000-aaaaaa"}]}""",
+        )!!
+        assertThat(lv(n)).isEqualTo("a:0,b:1,c:2,d:0")
+        assertThat(n.items[0].fold).isTrue()
+        val raw = (n.raw["items"] as JsonArray).map { it as JsonObject }
+        assertThat(raw[3].keys).containsNoneOf("fold", "level")
+        assertThat(raw[2].keys).doesNotContain("note")
+        assertThat(n.items[3].note).isEqualTo("20261202-090000-aaaaaa")
+    }
+
+    @Test
+    fun `子项范围 收起后显示哪几条 角标`() {
+        val n = tree()
+        assertThat(DeskNotes.subtreeEnd(n.items, 0)).isEqualTo(3)
+        assertThat(DeskNotes.subtreeEnd(n.items, 1)).isEqualTo(2)
+        val f = roundTrip(n, DeskNoteOp.Fold(0, "父A", true))
+        assertThat(DeskNotes.visible(f.items)).containsExactly(0, 3).inOrder()
+        assertThat(DeskNotes.foldBadge(f.items, 0, true)).isEqualTo("1/2" to false)
+        assertThat(DeskNotes.foldBadge(f.items, 0, false)?.first).isEqualTo("+2")
+        assertThat(DeskNotes.apply(n, DeskNoteOp.Fold(3, "兄B", true))!!.items[3].fold).isFalse()
+    }
+
+    @Test
+    fun `勾父项连子项 删父项连子项 清空文字也是 都能撤销`() {
+        val n = tree()
+        val t = roundTrip(n, DeskNoteOp.Toggle(0, "父A", true))
+        assertThat(t.items.map { it.done }).containsExactly(true, true, true, false).inOrder()
+        assertThat(lv(roundTrip(n, DeskNoteOp.Remove(0, "父A")))).isEqualTo("兄B:0")
+        assertThat(lv(roundTrip(n, DeskNoteOp.Edit(0, "父A", " ")))).isEqualTo("兄B:0")
+    }
+
+    @Test
+    fun `缩进 取消缩进连子项 取消缩进后同级的后一条成了子项 撤销照样回来`() {
+        val n = tree()
+        assertThat(DeskNotes.canShift(n.items, 1, 1)).isFalse()
+        assertThat(DeskNotes.canShift(n.items, 0, -1)).isFalse()
+        assertThat(lv(roundTrip(n, DeskNoteOp.Shift(2, "子A2", 1)))).isEqualTo("父A:0,子A1:1,子A2:2,兄B:0")
+        assertThat(lv(roundTrip(n, DeskNoteOp.Shift(1, "子A1", -1)))).isEqualTo("父A:0,子A1:0,子A2:1,兄B:0")
+        val folded = DeskNotes.apply(n, DeskNoteOp.Fold(0, "父A", true))!!
+        val c = DeskNotes.apply(folded, DeskNoteOp.Shift(3, "兄B", 1))!!
+        assertThat(lv(c)).isEqualTo("父A:0,子A1:1,子A2:1,兄B:1")
+        assertThat(c.items[0].fold).isFalse()
+        val no = DeskNoteOp.Shift(1, "子A1", 1)
+        assertEquals(json(n), json(DeskNotes.apply(n, no)!!))
+        assertThat(DeskNotes.invert(n, no)).isNull()
+    }
+
+    @Test
+    fun `挪动连子项 不抢后面那条当子项 能改层级 撤销回原处`() {
+        val n = tree()
+        assertThat(lv(roundTrip(n, DeskNoteOp.Move(3, "兄B", 0)))).isEqualTo("兄B:0,父A:0,子A1:1,子A2:1")
+        assertThat(lv(roundTrip(n, DeskNoteOp.Move(0, "父A", 1)))).isEqualTo("兄B:0,父A:0,子A1:1,子A2:1")
+        assertThat(DeskNotes.moveLevel(n.items, 3, 1, 0)).isEqualTo(1)
+        assertThat(lv(roundTrip(n, DeskNoteOp.Move(3, "兄B", 1, level = 0)))).isEqualTo("父A:0,兄B:1,子A1:1,子A2:1")
+        val d = roundTrip(n, DeskNoteOp.Move(0, "父A", 1, level = 1))
+        assertThat(lv(d)).isEqualTo("兄B:0,父A:1,子A1:2,子A2:2")
+        assertThat(DeskNotes.moveLevel(d.items, 1, 1, 2)).isEqualTo(1)
+        // 三层的一块放不下的位置:拖动时跳过;真放了会压平,撤销照原样放回
+        val m = DeskNotes.apply(DeskNotes.apply(n, DeskNoteOp.Shift(2, "子A2", 1))!!, DeskNoteOp.Add("兄B的子项", level = 1))!!
+        assertThat(lv(m)).isEqualTo("父A:0,子A1:1,子A2:2,兄B:0,兄B的子项:1")
+        assertThat(DeskNotes.moveFits(m.items, 0, 1)).isFalse()
+        assertThat(DeskNotes.moveFits(m.items, 0, 2)).isTrue()
+        assertThat(lv(roundTrip(m, DeskNoteOp.Move(0, "父A", 1)))).isEqualTo("兄B:0,父A:1,子A1:2,子A2:2,兄B的子项:1")
+    }
+
+    @Test
+    fun `末尾加子项 添加子项加在子项最后 最深一级不能再加`() {
+        val n = tree()
+        assertThat(lv(DeskNotes.apply(n, DeskNoteOp.Add("兄B的子项", level = 2))!!)).endsWith("兄B:0,兄B的子项:1")
+        val folded = DeskNotes.apply(n, DeskNoteOp.Fold(0, "父A", true))!!
+        val a = DeskNotes.apply(folded, DeskNoteOp.Child(0, "父A", " 子A3 "))!!
+        assertThat(lv(a)).isEqualTo("父A:0,子A1:1,子A2:1,子A3:1,兄B:0")
+        assertThat(a.items[0].fold).isFalse()
+        assertThat(lv(DeskNotes.apply(a, DeskNotes.invert(folded, DeskNoteOp.Child(0, "父A", "子A3"))!!)!!)).isEqualTo(lv(n))
+        val deep = DeskNotes.apply(n, DeskNoteOp.Shift(2, "子A2", 1))!!
+        val op = DeskNoteOp.Child(2, "子A2", "太深")
+        assertEquals(json(deep), json(DeskNotes.apply(deep, op)!!))
+        assertThat(DeskNotes.invert(deep, op)).isNull()
+    }
+
+    @Test
+    fun `链接 加一条 按 id 认 取消链接留下文字 都能撤销`() {
+        val n = tree()
+        val a = roundTrip(n, DeskNoteOp.Add("购物", note = "20261202-090100-bbbbbb"))
+        assertThat(a.items[4].note).isEqualTo("20261202-090100-bbbbbb")
+        val two = DeskNotes.apply(a, DeskNoteOp.Add("购物", note = "20261202-090200-cccccc"))!!
+        val t = DeskNotes.apply(two, DeskNoteOp.Toggle(9, "购物", true, note = "20261202-090200-cccccc"))!!
+        assertThat(t.items.map { it.done }).containsExactly(false, false, true, false, false, true).inOrder()
+        val img = DeskNotes.apply(n, DeskNoteOp.Add("图", "0123456789abcdef.png"))!!
+        val l = roundTrip(img, DeskNoteOp.Link(4, "图", "20261202-090100-bbbbbb", "购物", image = "0123456789abcdef.png", clearImage = true))
+        assertThat(l.items[4].copy()).isEqualTo(DeskNoteItem("购物", false, null, false, note = "20261202-090100-bbbbbb"))
+        val u = roundTrip(l, DeskNoteOp.Link(4, "购物", null, "购物清单", note = "20261202-090100-bbbbbb"))
+        assertThat(u.items[4]).isEqualTo(DeskNoteItem("购物清单", false, null, false))
+        assertThat(DeskNotes.apply(n, DeskNoteOp.Add("x", note = "../../etc"))!!.items[4].note).isNull()
+    }
+
+    @Test
+    fun `转成便签 标题是第一行 子项升到顶层 原处换成链接 撤销回来`() {
+        val n = DeskNotes.apply(tree(), DeskNoteOp.Shift(2, "子A2", 1))!!
+        val (title, kids) = DeskNotes.convertParts(n, 0)!!
+        assertThat(title).isEqualTo("父A")
+        assertThat(DeskNotes.newNote(title, n, kids).items.map { "${it.text}:${it.level}" }).containsExactly("子A1:0", "子A2:1").inOrder()
+        val c = roundTrip(n, DeskNotes.convertOp(n, 0, "20261202-100000-dddddd", title)!!)
+        assertThat(lv(c)).isEqualTo("父A:0,兄B:0")
+        assertThat(c.items[0].note).isEqualTo("20261202-100000-dddddd")
+        assertThat(DeskNotes.convertParts(c, 0)).isNull()
+    }
+
+    @Test
+    fun `写回 level 0 和 fold false 不写 不认识的字段留着`() {
+        val n = DeskNotes.parse("""{"title":"t","items":[{"text":"a","color":"red"},{"text":"b","level":1,"x":1}],"tags":["y"]}""")!!
+        val r = DeskNotes.apply(n, DeskNoteOp.Shift(1, "b", -1))!!
+        assertEquals(
+            Json.parseToJsonElement("""{"title":"t","items":[{"text":"a","color":"red"},{"text":"b","x":1}],"tags":["y"]}"""),
+            json(r),
+        )
     }
 }

@@ -83,6 +83,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.prefs.ThemeMode
@@ -217,6 +218,14 @@ private fun PreviewBody(onBack: () -> Unit, viewModel: PreviewViewModel, session
         val index = items.indexOfFirst { it.nodeId == upNext.next.id }
         if (index >= 0) scope.launch { pagerState.animateScrollToPage(index) } else viewModel.openPlaylist(upNext)
     }
+    // 便签里点了链接:翻到那张便签,不在这一批里就插到当前这页后面(doc/39 九)
+    val openNote: (PreviewItem) -> Unit = { target ->
+        val index = viewModel.include(target, items.getOrNull(pagerState.settledPage)?.nodeId)
+        scope.launch {
+            snapshotFlow { pagerState.pageCount }.first { it > index }
+            pagerState.animateScrollToPage(index)
+        }
+    }
 
     val currentIndex = pagerState.currentPage.coerceIn(0, items.lastIndex)
     val currentItem = items[currentIndex]
@@ -299,6 +308,7 @@ private fun PreviewBody(onBack: () -> Unit, viewModel: PreviewViewModel, session
                     onChromeVisible = { if (!pane) chromeVisible = it },
                     onOpenPdfPage = { doc, page -> pdfZoom = PdfZoomRequest(doc, page) },
                     onPlayNext = playNext,
+                    onOpenNote = openNote,
                     onClose = onBack,
                 )
             }
@@ -361,6 +371,7 @@ private fun PreviewPageHost(
     onChromeVisible: (Boolean) -> Unit,
     onOpenPdfPage: (PdfDocument, Int) -> Unit,
     onPlayNext: (UpNext) -> Unit,
+    onOpenNote: (PreviewItem) -> Unit,
     onClose: () -> Unit,
 ) {
     val page = remember(item.nodeId) { viewModel.page(item.nodeId) }
@@ -402,7 +413,7 @@ private fun PreviewPageHost(
         is PreviewContent.Text -> TextPage(c, onLoadMore = page::loadMoreText)
         PreviewContent.Markdown -> MarkdownPreviewPage(item.nodeId)
         // 整张便签删掉了:关掉预览(doc/39 八)
-        PreviewContent.DeskNote -> DeskNotePage(item.nodeId, state.info?.parentId, onDeleted = onClose)
+        PreviewContent.DeskNote -> DeskNotePage(item.nodeId, state.info?.parentId, onDeleted = onClose, onOpenNote = onOpenNote)
         PreviewContent.OfficeConverting -> OfficeConvertingPage()
         PreviewContent.OfficeUnavailable -> MessagePanel(
             Icons.Outlined.Description,

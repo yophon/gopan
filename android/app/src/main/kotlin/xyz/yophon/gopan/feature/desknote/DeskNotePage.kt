@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,18 +38,28 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.automirrored.outlined.FormatIndentDecrease
+import androidx.compose.material.icons.automirrored.outlined.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.UnfoldLess
+import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -69,8 +81,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -83,7 +97,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -91,6 +108,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -102,7 +120,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -118,24 +138,85 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.data.desknote.DeskNote
+import xyz.yophon.gopan.core.data.desknote.DeskNoteEntry
 import xyz.yophon.gopan.core.data.desknote.DeskNoteImage
 import xyz.yophon.gopan.core.data.desknote.DeskNoteItem
 import xyz.yophon.gopan.core.data.desknote.DeskNoteOp
 import xyz.yophon.gopan.core.data.desknote.DeskNotes
 import xyz.yophon.gopan.feature.drive.resolve
+import xyz.yophon.gopan.feature.preview.PreviewItem
 import xyz.yophon.gopan.feature.preview.bottomBarSpace
 import xyz.yophon.gopan.feature.preview.topBarSpace
 import java.time.LocalDateTime
+import kotlin.math.roundToInt
 
 private const val TITLE = -1
+
+/** 选链接时:加一条新的链接(不是给哪一条设链接) */
+private const val LINK_END = -2
 private val DueColor = Color(0xFFE55B5B)
+
+/** 每缩进一级往右挪多少;左右拖动改层级也按它算 */
+private val IND = 22.dp
+
+/** 有子项的便签:勾选框左边留出放折叠箭头的地方 */
+private val LEAD = 24.dp
 
 /** 手机上的字号:桌面端默认 14.5 对应这里 16sp */
 private fun bodySize(note: DeskNote) = (note.fontSize * 16 / 14.5).sp
 
+/** 条目上的操作(点击和「更多」菜单) */
+private enum class ItemCmd { Toggle, Edit, Delete, Remind, Fold, Child, Indent, Outdent, Link, Open, Unlink, Convert }
+
+/** 一行要画的东西(doc/39 九:层级、子项、链接) */
+@Immutable
+private data class ItemRowModel(
+    val index: Int,
+    val item: DeskNoteItem,
+    /** 有子项 */
+    val kids: Boolean,
+    /** 收起时右边的角标和是否标红 */
+    val badge: Pair<String, Boolean>?,
+    /** 链接显示的文字:对方现在的标题,找不到用存着的;不是链接是 null */
+    val linkText: String?,
+    /** 链接的便签找不到了(删掉了) */
+    val dead: Boolean,
+    val canIndent: Boolean,
+    val canOutdent: Boolean,
+    val canChild: Boolean,
+    val convertible: Boolean,
+)
+
+/** 拖动中:[from]、[count] 是拖着的这一块,[to] 放下后它在第几条,[k] 它排在别的行里的第几个,[level] 放下后的层级 */
+private class DragState {
+    var from by mutableIntStateOf(-1)
+    var count = 1
+    var to by mutableIntStateOf(-1)
+    var k by mutableIntStateOf(0)
+    var dy by mutableFloatStateOf(0f)
+    var dx = 0f
+    var level by mutableIntStateOf(0)
+    var level0 = 0
+    var height = 0f
+    var headMid = 0f
+
+    /** 原来在这一块上面的有几行 */
+    var above = 0
+
+    /** 不在这一块里的显示出来的行:条目序号和中线 */
+    var others: List<Pair<Int, Float>> = emptyList()
+    var order: Map<Int, Int> = emptyMap()
+}
+
 /** 预览页里的便签清单(doc/39):用便签自己的底色、字色、字号画成一张卡片 */
 @Composable
-fun DeskNotePage(nodeId: String, parentId: String?, onDeleted: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun DeskNotePage(
+    nodeId: String,
+    parentId: String?,
+    onDeleted: () -> Unit = {},
+    onOpenNote: (PreviewItem) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val viewModel = hiltViewModel<DeskNoteViewModel, DeskNoteViewModel.Factory>(key = "desknote-$nodeId") { it.create(nodeId, parentId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -146,10 +227,17 @@ fun DeskNotePage(nodeId: String, parentId: String?, onDeleted: () -> Unit = {}, 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     val onDeletedNow by rememberUpdatedState(onDeleted)
     LaunchedEffect(state.deleted) { if (state.deleted) onDeletedNow() }
+    val onOpenNoteNow by rememberUpdatedState(onOpenNote)
 
     // 删掉一条后底部出现「撤销」,5 秒后收起
-    var undoHint by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(viewModel) { viewModel.undoHints.collect { undoHint = if (it.show) it.id else null } }
+    var undoHint by remember { mutableStateOf<DeskNoteUndoHint?>(null) }
+    var removedCount by remember { mutableIntStateOf(1) }
+    LaunchedEffect(viewModel) {
+        viewModel.undoHints.collect {
+            undoHint = if (it.show) it else null
+            if (it.show) removedCount = it.count
+        }
+    }
     LaunchedEffect(undoHint) {
         if (undoHint != null) {
             delay(UNDO_HINT_MS)
@@ -160,11 +248,24 @@ fun DeskNotePage(nodeId: String, parentId: String?, onDeleted: () -> Unit = {}, 
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { viewModel.addImages(it) }
     var viewerUrl by remember { mutableStateOf<String?>(null) }
 
+    // 点了链接:翻到那张便签;找不到(删掉了)问要不要改成普通文字
+    var deadLink by remember { mutableStateOf<String?>(null) }
+    val openLink: (Int) -> Unit = { i ->
+        val id = state.note?.items?.getOrNull(i)?.note
+        if (id != null) {
+            scope.launch {
+                val t = viewModel.linkTarget(id)
+                if (t != null) onOpenNoteNow(PreviewItem(t.file.id, t.file.name, null)) else deadLink = id
+            }
+        }
+    }
+
     val note = state.note
     Box(modifier.fillMaxSize().testTag("preview_desknote"), contentAlignment = Alignment.TopCenter) {
         when {
             note != null -> DeskNoteCard(
                 note = note,
+                selfId = nodeId,
                 ui = state,
                 onOp = viewModel::run,
                 onUndo = viewModel::undo,
@@ -173,6 +274,9 @@ fun DeskNotePage(nodeId: String, parentId: String?, onDeleted: () -> Unit = {}, 
                 onDeleteNote = viewModel::deleteNote,
                 onOpenImage = { name -> scope.launch { viewerUrl = viewModel.imageUrl(name) } },
                 fullUrl = viewModel::imageUrl,
+                onOpenLink = openLink,
+                onLoadLinks = { viewModel.maybeLoadLinks(force = true) },
+                onConvert = viewModel::convert,
             )
             state.loadError != null -> Column(Modifier.padding(top = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(state.loadError?.resolve().orEmpty().ifEmpty { stringResource(R.string.desknote_load_failed) })
@@ -188,7 +292,10 @@ fun DeskNotePage(nodeId: String, parentId: String?, onDeleted: () -> Unit = {}, 
         ) {
             Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.inverseSurface, shadowElevation = 4.dp) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.desknote_removed), color = MaterialTheme.colorScheme.inverseOnSurface)
+                    Text(
+                        if (removedCount > 1) stringResource(R.string.desknote_removed_tree, removedCount) else stringResource(R.string.desknote_removed),
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                    )
                     TextButton(onClick = { undoHint = null; viewModel.undo() }, modifier = Modifier.testTag("desknote_undo_hint")) {
                         Text(stringResource(R.string.desknote_undo), color = MaterialTheme.colorScheme.inversePrimary)
                     }
@@ -197,11 +304,30 @@ fun DeskNotePage(nodeId: String, parentId: String?, onDeleted: () -> Unit = {}, 
         }
     }
     viewerUrl?.let { url -> ImageViewer(url, onDismiss = { viewerUrl = null }) }
+
+    val dead = deadLink
+    val deadAt = state.note?.items?.indexOfFirst { it.note == dead } ?: -1
+    val deadItem = state.note?.items?.getOrNull(deadAt)
+    if (dead != null && deadItem != null) {
+        AlertDialog(
+            onDismissRequest = { deadLink = null },
+            title = { Text(stringResource(R.string.desknote_link_dead_title)) },
+            text = { Text(stringResource(R.string.desknote_link_dead, deadItem.text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deadLink = null
+                    viewModel.run(DeskNoteOp.Link(deadAt, deadItem.text, null, deadItem.text, deadItem.image, dead))
+                }) { Text(stringResource(R.string.desknote_link_to_text)) }
+            },
+            dismissButton = { TextButton(onClick = { deadLink = null }) { Text(stringResource(R.string.desknote_cancel)) } },
+        )
+    }
 }
 
 @Composable
 private fun DeskNoteCard(
     note: DeskNote,
+    selfId: String,
     ui: DeskNoteUiState,
     onOp: (DeskNoteOp) -> Unit,
     onUndo: () -> Unit,
@@ -210,50 +336,140 @@ private fun DeskNoteCard(
     onDeleteNote: () -> Unit,
     onOpenImage: (String) -> Unit,
     fullUrl: suspend (String) -> String?,
+    onOpenLink: (Int) -> Unit,
+    onLoadLinks: () -> Unit,
+    onConvert: (Int) -> Unit,
 ) {
     val bg = Color(0xFF000000 or note.bgColor)
     val fg = Color(0xFF000000 or note.textColor)
     val dim = fg.copy(alpha = 0.55f)
     val faint = fg.copy(alpha = 0.12f)
-    val items = note.items
+    val items = remember(note) { note.items }
+    // 收起来的父项下面的子项不显示;有缩进的便签勾选框左边留出折叠箭头的位置
+    val tree = items.any { it.level > 0 }
+    val deadSuffix = stringResource(R.string.desknote_link_dead_suffix)
+    val rows = remember(note, ui.links, deadSuffix) {
+        DeskNotes.visible(items).map { i ->
+            val it = items[i]
+            val target = it.note?.let { id -> ui.links?.get(id) }
+            val dead = it.note != null && ui.links != null && target == null
+            ItemRowModel(
+                index = i,
+                item = it,
+                kids = DeskNotes.hasChildren(items, i),
+                badge = DeskNotes.foldBadge(items, i, note.checkboxes),
+                linkText = it.note?.let { _ -> if (dead) deadSuffix.format(it.text) else target?.note?.title ?: it.text },
+                dead = dead,
+                canIndent = DeskNotes.canShift(items, i, 1),
+                canOutdent = DeskNotes.canShift(items, i, -1),
+                canChild = it.level < DeskNotes.MAX_LEVEL,
+                convertible = it.note == null && DeskNotes.convertParts(note, i) != null,
+            )
+        }
+    }
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     var reminding by rememberSaveable { mutableStateOf<Int?>(null) }
+    var childFor by rememberSaveable { mutableStateOf<Int?>(null) }
+    var linkFor by rememberSaveable { mutableStateOf<Int?>(null) }
     var looking by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
 
-    // ---- 拖动排序:按住左边的把手上下拖,别的条目让位 ----
+    // 末尾新加的这条缩进几级:最多比最后一条深一级
+    var newLevel by rememberSaveable { mutableIntStateOf(0) }
+    val newLevelMax = items.lastOrNull()?.let { minOf(it.level + 1, DeskNotes.MAX_LEVEL) } ?: 0
+    val addLevel = newLevel.coerceAtMost(newLevelMax)
+
+    // ---- 拖动:按住左边的把手上下拖换位置(连子项一起),左右拖改缩进;别的行让位 ----
     val heights = remember { mutableStateMapOf<Int, Int>() }
-    var dragFrom by remember { mutableIntStateOf(-1) }
-    var dragDy by remember { mutableFloatStateOf(0f) }
-    fun dragTarget(): Int {
-        if (dragFrom < 0) return -1
-        val tops = FloatArray(items.size)
-        var acc = 0f
-        for (j in items.indices) {
-            tops[j] = acc
-            acc += heights[j] ?: 0
-        }
-        val center = tops[dragFrom] + (heights[dragFrom] ?: 0) / 2f + dragDy
-        var to = 0
-        for (j in items.indices) if (j != dragFrom && tops[j] + (heights[j] ?: 0) / 2f < center) to++
-        return to
-    }
+    val indPx = with(LocalDensity.current) { IND.toPx() }
+    val drag = remember { DragState() }
     val currentItems by rememberUpdatedState(items)
+    val currentRows by rememberUpdatedState(rows)
     val currentOnOp by rememberUpdatedState(onOp)
-    fun endDrag() {
-        val from = dragFrom
-        val to = dragTarget()
-        dragFrom = -1
-        dragDy = 0f
+    fun startDrag(i: Int) {
+        val its = currentItems
+        if (i !in its.indices) return
+        val end = DeskNotes.subtreeEnd(its, i)
+        var acc = 0f
+        var h = 0f
+        val others = mutableListOf<Pair<Int, Float>>()
+        for (r in currentRows) {
+            val j = r.index
+            val hj = (heights[j] ?: 0).toFloat()
+            if (j in i until end) {
+                if (j == i) drag.headMid = acc + hj / 2
+                h += hj
+            } else {
+                others += j to acc + hj / 2
+            }
+            acc += hj
+        }
+        drag.others = others
+        drag.order = others.withIndex().associate { (k, r) -> r.first to k }
+        drag.above = others.count { it.first < i }
+        drag.height = h
+        drag.count = end - i
+        drag.to = i
+        drag.k = drag.above
+        drag.dy = 0f
+        drag.dx = 0f
+        drag.level0 = its[i].level
+        drag.level = drag.level0
+        drag.from = i
+    }
+    fun moveDrag(dx: Float, dy: Float) {
+        if (drag.from < 0) return
+        val its = currentItems
+        drag.dy += dy
+        drag.dx += dx
+        val y = drag.headMid + drag.dy
+        val k = drag.others.count { it.second < y }
+        val next = drag.others.getOrNull(k)
+        val to = if (next != null) (if (next.first > drag.from) next.first - drag.count else next.first) else its.size - drag.count
+        // 放不下的位置(三层的一块放进别人的子项中间)跳过,停在上一个能放的地方
+        if (DeskNotes.moveFits(its, drag.from, to)) {
+            drag.k = k
+            drag.to = to
+        }
+        drag.level = DeskNotes.moveLevel(its, drag.from, drag.to, drag.level0 + (drag.dx / indPx).roundToInt())
+    }
+    fun endDrag(commit: Boolean) {
+        val from = drag.from
+        drag.from = -1
+        drag.dy = 0f
         val it = currentItems.getOrNull(from) ?: return
-        if (to >= 0 && to != from) currentOnOp(DeskNoteOp.Move(from, it.text, to, it.image))
+        if (commit && (drag.to != from || drag.level != drag.level0)) {
+            currentOnOp(DeskNoteOp.Move(from, it.text, drag.to, it.image, it.note, level = drag.level))
+        }
+    }
+
+    fun command(r: ItemRowModel, cmd: ItemCmd) {
+        val i = r.index
+        val it = r.item
+        when (cmd) {
+            ItemCmd.Toggle -> onOp(DeskNoteOp.Toggle(i, it.text, !it.done, it.image, it.note))
+            ItemCmd.Edit -> editing = i
+            ItemCmd.Delete -> onOp(DeskNoteOp.Remove(i, it.text, it.image, it.note))
+            ItemCmd.Remind -> reminding = i
+            ItemCmd.Fold -> onOp(DeskNoteOp.Fold(i, it.text, !it.fold, it.image, it.note))
+            ItemCmd.Child -> childFor = i
+            ItemCmd.Indent -> onOp(DeskNoteOp.Shift(i, it.text, 1, it.image, it.note))
+            ItemCmd.Outdent -> onOp(DeskNoteOp.Shift(i, it.text, -1, it.image, it.note))
+            ItemCmd.Link -> {
+                linkFor = i
+                onLoadLinks()
+            }
+            ItemCmd.Open -> onOpenLink(i)
+            ItemCmd.Unlink -> onOp(DeskNoteOp.Link(i, it.text, null, if (r.dead) it.text else r.linkText ?: it.text, it.image, it.note))
+            ItemCmd.Convert -> onConvert(i)
+        }
     }
 
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState(), enabled = dragFrom < 0)
+            .verticalScroll(rememberScrollState(), enabled = drag.from < 0)
             .imePadding()
             .padding(start = 12.dp, end = 12.dp, top = topBarSpace() + 8.dp, bottom = bottomBarSpace() + 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -300,6 +516,12 @@ private fun DeskNoteCard(
                             onClick = { menuOpen = false; onAddImage() },
                         )
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.desknote_add_link)) },
+                            leadingIcon = { Icon(Icons.Outlined.Link, null) },
+                            onClick = { menuOpen = false; linkFor = LINK_END; onLoadLinks() },
+                            modifier = Modifier.testTag("desknote_add_link"),
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.desknote_delete_note), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
                             onClick = { menuOpen = false; confirmDelete = true },
@@ -312,45 +534,64 @@ private fun DeskNoteCard(
             if (items.isEmpty()) {
                 Text(stringResource(R.string.desknote_empty), color = dim, fontSize = 15.sp, modifier = Modifier.padding(start = 36.dp, top = 6.dp, bottom = 6.dp))
             }
-            val target = dragTarget()
-            val dragH = (heights[dragFrom] ?: 0).toFloat()
-            items.forEachIndexed { i, it ->
-                val shift = when {
-                    dragFrom < 0 -> 0f
-                    i == dragFrom -> dragDy
-                    dragFrom < target && i in (dragFrom + 1)..target -> -dragH
-                    dragFrom > target && i in target until dragFrom -> dragH
-                    else -> 0f
+            for (r in rows) {
+                val j = r.index
+                val lifted = drag.from >= 0 && j >= drag.from && j < drag.from + drag.count
+                val shiftX = if (lifted) (drag.level - drag.level0) * indPx else 0f
+                val shiftY = when {
+                    drag.from < 0 -> 0f
+                    lifted -> drag.dy
+                    else -> {
+                        val o = drag.order[j] ?: 0
+                        val wasAbove = o < drag.above
+                        val nowAbove = o < drag.k
+                        when {
+                            wasAbove && !nowAbove -> drag.height
+                            !wasAbove && nowAbove -> -drag.height
+                            else -> 0f
+                        }
+                    }
                 }
-                val lifted = i == dragFrom
-                ItemRow(
-                    item = it,
-                    note = note,
-                    image = it.image?.let { name -> ui.images[name] },
-                    imageKnown = it.image == null || it.image in ui.images,
-                    fg = fg, dim = dim, faint = faint, bg = bg,
-                    onToggle = { onOp(DeskNoteOp.Toggle(i, it.text, !it.done, it.image)) },
-                    onEdit = { editing = i },
-                    onDelete = { onOp(DeskNoteOp.Remove(i, it.text, it.image)) },
-                    onRemind = { reminding = i },
-                    onOpenImage = onOpenImage,
-                    fullUrl = fullUrl,
-                    grip = Modifier.pointerInput(i, items.size) {
-                        detectDragGestures(
-                            onDragStart = { dragFrom = i; dragDy = 0f },
-                            onDrag = { change, amount -> change.consume(); dragDy += amount.y },
-                            onDragEnd = { endDrag() },
-                            onDragCancel = { dragFrom = -1; dragDy = 0f },
-                        )
-                    },
-                    modifier = Modifier
-                        .onSizeChanged { s -> heights[i] = s.height }
-                        .zIndex(if (lifted) 1f else 0f)
-                        .graphicsLayer { translationY = shift }
-                        .then(if (lifted) Modifier.shadow(6.dp, RoundedCornerShape(8.dp)).background(bg) else Modifier),
-                )
+                // 按条目序号分开记高度(拖动时算位置用)
+                key(j) {
+                    ItemRow(
+                        r = r,
+                        note = note,
+                        tree = tree,
+                        image = r.item.image?.let { name -> ui.images[name] },
+                        imageKnown = r.item.image == null || r.item.image in ui.images,
+                        fg = fg, dim = dim, faint = faint, bg = bg,
+                        converting = ui.converting,
+                        onCmd = { cmd -> command(r, cmd) },
+                        onOpenImage = onOpenImage,
+                        fullUrl = fullUrl,
+                        grip = Modifier.pointerInput(j, items.size) {
+                            detectDragGestures(
+                                onDragStart = { startDrag(j) },
+                                onDrag = { change, amount -> change.consume(); moveDrag(amount.x, amount.y) },
+                                onDragEnd = { endDrag(commit = true) },
+                                onDragCancel = { endDrag(commit = false) },
+                            )
+                        },
+                        modifier = Modifier
+                            .onSizeChanged { s -> heights[j] = s.height }
+                            .zIndex(if (lifted) 1f else 0f)
+                            .graphicsLayer {
+                                translationX = shiftX
+                                translationY = shiftY
+                            }
+                            .then(if (j == drag.from) Modifier.shadow(6.dp, RoundedCornerShape(8.dp)).background(bg) else if (lifted) Modifier.background(bg) else Modifier),
+                    )
+                }
             }
-            AddRow(fg, dim, faint, onAddImage) { onOp(DeskNoteOp.Add(it)) }
+            AddRow(
+                fg, dim, faint,
+                pad = if (tree || addLevel > 0) LEAD + IND * addLevel else 0.dp,
+                level = addLevel,
+                maxLevel = newLevelMax,
+                onLevel = { newLevel = it },
+                onAddImage = onAddImage,
+            ) { onOp(DeskNoteOp.Add(it, level = addLevel)) }
         }
         Text(
             stringResource(R.string.desknote_foot),
@@ -379,7 +620,7 @@ private fun DeskNoteCard(
             onConfirm = { text ->
                 editing = null
                 if (text.trim() != original) {
-                    onOp(if (t == TITLE) DeskNoteOp.Title(text) else DeskNoteOp.Edit(t, original, text, image))
+                    onOp(if (t == TITLE) DeskNoteOp.Title(text) else DeskNoteOp.Edit(t, original, text, image, items[t].note))
                 }
             },
         )
@@ -393,7 +634,36 @@ private fun DeskNoteCard(
             onDismiss = { reminding = null },
             onConfirm = { remind, repeat ->
                 reminding = null
-                onOp(DeskNoteOp.Remind(r, item.text, remind, repeat, item.image))
+                onOp(DeskNoteOp.Remind(r, item.text, remind, repeat, item.image, note = item.note))
+            },
+        )
+    }
+
+    val c = childFor
+    if (c != null && c in items.indices) {
+        val parent = items[c]
+        ChildDialog(
+            parent = parent.text.ifEmpty { stringResource(R.string.desknote_image) },
+            onDismiss = { childFor = null },
+            onAdd = { text -> onOp(DeskNoteOp.Child(c, parent.text, text, parent.image, parent.note)) },
+        )
+    }
+
+    val lf = linkFor
+    if (lf != null) {
+        LinkDialog(
+            links = ui.links,
+            selfId = selfId,
+            onDismiss = { linkFor = null },
+            onPick = { e ->
+                linkFor = null
+                val id = e.file.noteId
+                val title = e.note.title.ifBlank { id }
+                if (lf == LINK_END) {
+                    onOp(DeskNoteOp.Add(title, note = id, level = addLevel))
+                } else {
+                    items.getOrNull(lf)?.let { it -> onOp(DeskNoteOp.Link(lf, it.text, id, title, it.image, it.note, clearImage = true)) }
+                }
             },
         )
     }
@@ -424,33 +694,56 @@ private fun ToolButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 
 @Composable
 private fun ItemRow(
-    item: DeskNoteItem,
+    r: ItemRowModel,
     note: DeskNote,
+    tree: Boolean,
     image: DeskNoteImage?,
     imageKnown: Boolean,
     fg: Color,
     dim: Color,
     faint: Color,
     bg: Color,
-    onToggle: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    onRemind: () -> Unit,
+    converting: Boolean,
+    onCmd: (ItemCmd) -> Unit,
     onOpenImage: (String) -> Unit,
     fullUrl: suspend (String) -> String?,
     grip: Modifier,
     modifier: Modifier = Modifier,
 ) {
+    val item = r.item
     val checkboxes = note.checkboxes
     val done = checkboxes && item.done
     val size = bodySize(note)
     val weight = FontWeight(note.fontWeight)
+    var menu by remember { mutableStateOf(false) }
     Row(modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
         Box(
             grip.padding(top = 8.dp).size(width = 24.dp, height = 28.dp).testTag("desknote_grip"),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.DragIndicator, stringResource(R.string.desknote_drag), tint = dim.copy(alpha = 0.45f), modifier = Modifier.size(18.dp))
+        }
+        if (tree) {
+            // 缩进 + 折叠箭头(有子项才有)
+            Box(Modifier.padding(top = 8.dp).size(width = LEAD + IND * item.level, height = 28.dp), contentAlignment = Alignment.CenterEnd) {
+                if (r.kids) {
+                    Box(
+                        Modifier
+                            .size(width = LEAD, height = 28.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onCmd(ItemCmd.Fold) }
+                            .testTag("desknote_fold"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            stringResource(if (item.fold) R.string.desknote_unfold else R.string.desknote_fold),
+                            tint = dim,
+                            modifier = Modifier.size(20.dp).rotate(if (item.fold) -90f else 0f),
+                        )
+                    }
+                }
+            }
         }
         if (checkboxes) {
             Box(
@@ -459,7 +752,7 @@ private fun ItemRow(
                     .size(20.dp)
                     .clip(RoundedCornerShape(5.dp))
                     .then(if (item.done) Modifier.background(fg.copy(alpha = 0.8f)) else Modifier.border(1.5.dp, dim, RoundedCornerShape(5.dp)))
-                    .clickable(onClick = onToggle)
+                    .clickable { onCmd(ItemCmd.Toggle) }
                     .testTag("desknote_check"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -469,7 +762,30 @@ private fun ItemRow(
             Box(Modifier.padding(start = 6.dp, top = 17.dp, end = 14.dp).size(5.dp).clip(CircleShape).background(dim))
         }
         Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (item.text.isNotEmpty() || item.image == null) {
+            val link = r.linkText
+            if (link != null) {
+                // 便签链接:显示那张便签现在的标题,点了打开它
+                Row(
+                    Modifier.fillMaxWidth().clickable { onCmd(ItemCmd.Open) }.testTag("desknote_link"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        link,
+                        color = if (done || r.dead) fg.copy(alpha = 0.45f) else fg,
+                        fontSize = size,
+                        fontWeight = weight,
+                        lineHeight = size * 1.45f,
+                        textDecoration = if (done) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Outlined.OpenInNew,
+                        stringResource(R.string.desknote_link_open),
+                        tint = dim,
+                        modifier = Modifier.padding(start = 4.dp).size(14.dp),
+                    )
+                }
+            } else if (item.text.isNotEmpty() || item.image == null) {
                 val text = buildAnnotatedString {
                     var last = 0
                     for ((s, e, url) in DeskNotes.links(item.text)) {
@@ -488,10 +804,29 @@ private fun ItemRow(
                     fontWeight = weight,
                     lineHeight = size * 1.45f,
                     textDecoration = if (done) TextDecoration.LineThrough else null,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit),
+                    modifier = Modifier.fillMaxWidth().clickable { onCmd(ItemCmd.Edit) },
                 )
             }
-            item.image?.let { name -> NoteImage(name, image, imageKnown, done, dim, faint, onOpen = { onOpenImage(name) }, onEditCaption = onEdit, fullUrl = fullUrl) }
+            if (link == null) {
+                item.image?.let { name ->
+                    NoteImage(name, image, imageKnown, done, dim, faint, onOpen = { onOpenImage(name) }, onEditCaption = { onCmd(ItemCmd.Edit) }, fullUrl = fullUrl)
+                }
+            }
+        }
+        r.badge?.let { (label, due) ->
+            Text(
+                label,
+                color = if (due) DueColor else dim,
+                fontSize = 12.sp,
+                fontWeight = if (due) FontWeight.SemiBold else null,
+                modifier = Modifier
+                    .padding(start = 8.dp, top = 7.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (due) DueColor.copy(alpha = 0.22f) else faint)
+                    .clickable { onCmd(ItemCmd.Fold) }
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .testTag("desknote_badge"),
+            )
         }
         if (item.remind != null) {
             val label = DeskNotes.formatRemind(item.remind, repeat = item.repeat)
@@ -502,7 +837,7 @@ private fun ItemRow(
                         .padding(start = 8.dp, top = 7.dp)
                         .clip(RoundedCornerShape(50))
                         .background(if (item.due) DueColor.copy(alpha = 0.22f) else faint)
-                        .clickable(onClick = onRemind)
+                        .clickable { onCmd(ItemCmd.Remind) }
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                         .testTag("desknote_chip"),
                     verticalAlignment = Alignment.CenterVertically,
@@ -513,8 +848,59 @@ private fun ItemRow(
                 }
             }
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp).testTag("desknote_delete")) {
-            Icon(Icons.Outlined.Delete, stringResource(R.string.desknote_delete), tint = dim.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+        Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp).testTag("desknote_item_more")) {
+                Icon(Icons.Outlined.MoreVert, stringResource(R.string.desknote_more), tint = dim.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+            }
+            ItemMenu(r, menu, converting, onDismiss = { menu = false }) { cmd ->
+                menu = false
+                onCmd(cmd)
+            }
+        }
+        IconButton(onClick = { onCmd(ItemCmd.Delete) }, modifier = Modifier.size(36.dp).testTag("desknote_delete")) {
+            Icon(
+                Icons.Outlined.Delete,
+                stringResource(if (r.kids) R.string.desknote_delete_tree else R.string.desknote_delete),
+                tint = dim.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** 条目的「更多」菜单:链接、子项、缩进、提醒、转成便签 */
+@Composable
+private fun ItemMenu(r: ItemRowModel, expanded: Boolean, converting: Boolean, onDismiss: () -> Unit, onCmd: (ItemCmd) -> Unit) {
+    val item = r.item
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        @Composable
+        fun entry(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, cmd: ItemCmd, enabled: Boolean = true) {
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                leadingIcon = { Icon(icon, null) },
+                enabled = enabled,
+                onClick = { onCmd(cmd) },
+                modifier = Modifier.testTag("desknote_cmd_${cmd.name.lowercase()}"),
+            )
+        }
+        if (r.linkText != null) {
+            entry(R.string.desknote_link_open, Icons.AutoMirrored.Outlined.OpenInNew, ItemCmd.Open)
+            entry(R.string.desknote_unlink, Icons.Outlined.LinkOff, ItemCmd.Unlink)
+        }
+        if (r.kids) {
+            entry(
+                if (item.fold) R.string.desknote_unfold else R.string.desknote_fold,
+                if (item.fold) Icons.Outlined.UnfoldMore else Icons.Outlined.UnfoldLess,
+                ItemCmd.Fold,
+            )
+        }
+        entry(R.string.desknote_child, Icons.Filled.Add, ItemCmd.Child, r.canChild)
+        entry(R.string.desknote_indent, Icons.AutoMirrored.Outlined.FormatIndentIncrease, ItemCmd.Indent, r.canIndent)
+        entry(R.string.desknote_outdent, Icons.AutoMirrored.Outlined.FormatIndentDecrease, ItemCmd.Outdent, r.canOutdent)
+        entry(R.string.desknote_remind_open, Icons.Outlined.Notifications, ItemCmd.Remind)
+        if (r.linkText == null) {
+            entry(R.string.desknote_link_to, Icons.Outlined.Link, ItemCmd.Link)
+            entry(R.string.desknote_convert, Icons.AutoMirrored.Outlined.NoteAdd, ItemCmd.Convert, r.convertible && !converting)
         }
     }
 }
@@ -573,14 +959,25 @@ private fun ImageViewer(url: String, onDismiss: () -> Unit) {
     }
 }
 
+/** 末尾添加一条;[level] 是新的这条缩进几级(右边的按钮调,最多 [maxLevel]),[pad] 让输入框跟着缩进 */
 @Composable
-private fun AddRow(fg: Color, dim: Color, faint: Color, onAddImage: () -> Unit, onAdd: (String) -> Unit) {
+private fun AddRow(
+    fg: Color,
+    dim: Color,
+    faint: Color,
+    pad: Dp,
+    level: Int,
+    maxLevel: Int,
+    onLevel: (Int) -> Unit,
+    onAddImage: () -> Unit,
+    onAdd: (String) -> Unit,
+) {
     var text by rememberSaveable { mutableStateOf("") }
     fun submit() {
         if (text.isNotBlank()) onAdd(text)
         text = ""
     }
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp + pad, top = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Add, null, tint = dim, modifier = Modifier.size(20.dp))
         BasicTextField(
             value = text,
@@ -596,11 +993,25 @@ private fun AddRow(fg: Color, dim: Color, faint: Color, onAddImage: () -> Unit, 
                     Modifier.clip(RoundedCornerShape(6.dp)).background(if (text.isEmpty()) Color.Transparent else faint)
                         .padding(horizontal = 6.dp, vertical = 8.dp),
                 ) {
-                    if (text.isEmpty()) Text(stringResource(R.string.desknote_add_hint), color = dim, fontSize = 16.sp)
+                    if (text.isEmpty()) {
+                        Text(stringResource(if (level > 0) R.string.desknote_add_child_hint else R.string.desknote_add_hint), color = dim, fontSize = 16.sp)
+                    }
                     inner()
                 }
             },
         )
+        if (maxLevel > 0) {
+            // 缩进:一下深一级,到最深再按回到顶层
+            val deeper = level < maxLevel
+            IconButton(onClick = { onLevel(if (deeper) level + 1 else 0) }, modifier = Modifier.size(36.dp).testTag("desknote_add_level")) {
+                Icon(
+                    if (deeper) Icons.AutoMirrored.Outlined.FormatIndentIncrease else Icons.AutoMirrored.Outlined.FormatIndentDecrease,
+                    stringResource(if (deeper) R.string.desknote_indent else R.string.desknote_outdent),
+                    tint = dim,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
         if (text.isNotBlank()) {
             TextButton(onClick = { submit() }) { Text(stringResource(R.string.desknote_add), color = fg) }
         } else {
@@ -609,6 +1020,101 @@ private fun AddRow(fg: Color, dim: Color, faint: Color, onAddImage: () -> Unit, 
             }
         }
     }
+}
+
+/** 添加子项:回车加一条接着输下一条,「添加」加上并关掉 */
+@Composable
+private fun ChildDialog(parent: String, onDismiss: () -> Unit, onAdd: (String) -> Unit) {
+    var value by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.desknote_child)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("「$parent」", fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.desknote_child_hint)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (value.isNotBlank()) onAdd(value)
+                        value = ""
+                    }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("desknote_child_input"),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (value.isNotBlank()) onAdd(value)
+                onDismiss()
+            }) { Text(stringResource(R.string.desknote_add)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.desknote_close)) } },
+    )
+}
+
+/** 选一张便签来链接:同文件夹里的别的便签,新改的在前,能搜标题 */
+@Composable
+private fun LinkDialog(links: Map<String, DeskNoteEntry>?, selfId: String, onDismiss: () -> Unit, onPick: (DeskNoteEntry) -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val choices = remember(links, q) {
+        val k = q.trim()
+        links?.values?.filter { it.file.id != selfId && (k.isEmpty() || it.note.title.contains(k, ignoreCase = true)) }.orEmpty()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.desknote_link_pick)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = q,
+                    onValueChange = { q = it },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    placeholder = { Text(stringResource(R.string.desknotes_search)) },
+                    modifier = Modifier.fillMaxWidth().testTag("desknote_link_search"),
+                )
+                when {
+                    links == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
+                    choices.isEmpty() -> Text(
+                        stringResource(if (q.isBlank()) R.string.desknote_link_none else R.string.desknotes_not_found),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                    else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        items(choices, key = { it.file.id }) { e ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onPick(e) }
+                                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                                    .testTag("desknote_link_choice"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(14.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(Color(0xFF000000 or e.note.bgColor))
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(3.dp)),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(e.note.title.ifBlank { e.file.noteId }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.desknote_cancel)) } },
+    )
 }
 
 /** 外观:和桌面端右键菜单「外观」一样的色块、字号、粗细,加上勾选框开关;每改一下就写回 */

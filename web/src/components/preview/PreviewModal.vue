@@ -469,6 +469,17 @@ function onDeskNoteDeleted() {
   closePreview()
 }
 
+/** 便签里点了便签链接:切到那张(已经在左右切换的列表里就跳过去,不在就插在当前这张后面,左箭头能回来) */
+function onDeskNoteOpen(id: string) {
+  const i = previewState.ids.indexOf(id)
+  if (i >= 0) {
+    previewState.index = i
+    return
+  }
+  previewState.ids.splice(previewState.index + 1, 0, id)
+  previewState.index++
+}
+
 // ---------- 下载 ----------
 
 const downloading = ref(false)
@@ -550,8 +561,9 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   if (!previewState.visible) return
   const tag = (e.target as HTMLElement | null)?.tagName
   if (e.key === 'Escape') {
-    // 编辑器里有确认框开着时,Esc 交给确认框
+    // 编辑器里有确认框开着时,Esc 交给确认框;预览里开着的对话框(便签的设提醒、选便签)也是先关它
     if (document.querySelector('.el-message-box')) return
+    if ([...document.querySelectorAll<HTMLElement>('.el-overlay')].some((o) => o.style.display !== 'none')) return
     void guardedClose()
     return
   }
@@ -798,6 +810,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
               :parent-id="node.parentId ?? null"
               @saved="onDeskNoteSaved"
               @deleted="onDeskNoteDeleted"
+              @open="onDeskNoteOpen"
             />
           </div>
 

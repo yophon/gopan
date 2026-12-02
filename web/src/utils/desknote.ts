@@ -9,6 +9,9 @@
  *
  * 图片(doc/39 八):条目可以带 `image`,是便签所在文件夹下 `images/` 里的文件名
  * (内容 sha256 的前 16 位 + 扩展名,内容不变名字就不变)。带图的条目文字可以为空。
+ *
+ * 子项和便签链接(doc/39 九):条目还是平铺的一列,`level`(1、2)表示缩进几级,紧跟在后面缩进更深的是它的子项,
+ * `fold: true` 是子项收起来了;`note` 是链接到的那张便签的 id,`text` 存一份它的标题。
  */
 
 export interface DeskNoteItem {
@@ -20,6 +23,12 @@ export interface DeskNoteItem {
   repeat?: string
   /** 图片:便签所在文件夹下 images/ 里的文件名 */
   image?: string
+  /** 子项(doc/39 九):缩进几级,1 或 2,顶层不写。紧跟在后面、缩进比它深的条目都是它的子项 */
+  level?: number
+  /** 子项收起来了(只写 true) */
+  fold?: boolean
+  /** 便签链接(doc/39 九):指向的那张便签的 id(文件名去掉 .json);text 存一份它的标题,显示时用它现在的标题 */
+  note?: string
   [key: string]: unknown
 }
 
@@ -51,7 +60,7 @@ export interface DeskNote {
   [key: string]: unknown
 }
 
-/** 是不是一张便签:顶层有字符串 title 和 items 数组,每条都有字符串 text */
+/** 是不是一张便签:顶层有字符串 title 和 items 数组,每条都有字符串 text。层级按桌面端的规则理顺 */
 export function parseDeskNote(text: string): DeskNote | null {
   let v: unknown
   try {
@@ -63,6 +72,7 @@ export function parseDeskNote(text: string): DeskNote | null {
   const o = v as Record<string, unknown>
   if (typeof o.title !== 'string' || !Array.isArray(o.items)) return null
   if (!o.items.every((it) => it && typeof it === 'object' && typeof (it as Record<string, unknown>).text === 'string')) return null
+  normalizeDeskNoteItems(o.items as DeskNoteItem[])
   return o as DeskNote
 }
 
@@ -76,21 +86,210 @@ export function serializeDeskNote(note: DeskNote): string {
   return JSON.stringify(note, null, 2) + '\n'
 }
 
+// ---------- 子项与链接(doc/39 九) ----------
+
+/** 最多缩进两级(一共三层),和桌面端一样 */
+export const DESKNOTE_MAX_LEVEL = 2
+
+/** 条目缩进几级:没写、不是数、超出范围的收进 0..2 */
+export function itemLevel(it: DeskNoteItem | undefined): number {
+  const v = it?.level
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(DESKNOTE_MAX_LEVEL, Math.max(0, Math.trunc(v))) : 0
+}
+
+function setLevel(it: DeskNoteItem, lv: number) {
+  const l = Math.min(DESKNOTE_MAX_LEVEL, Math.max(0, lv))
+  if (l > 0) it.level = l
+  else delete it.level
+}
+
+/** 便签 id(文件名去掉 .json)的样子:字母、数字、- 和 _,1~64 个,和桌面端一样 */
+export function isDeskNoteId(id: unknown): id is string {
+  return typeof id === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(id)
+}
+
+/** 这一条链接到的便签 id;不是链接返回 null */
+export function linkOf(it: DeskNoteItem | undefined): string | null {
+  return it && isDeskNoteId(it.note) ? it.note : null
+}
+
+/** 第 i 条连子项到哪为止(不含):紧跟在后面、缩进比它深的都是它的子项 */
+export function subtreeEnd(items: DeskNoteItem[], i: number): number {
+  if (i < 0 || i >= items.length) return i
+  const lv = itemLevel(items[i])
+  let j = i + 1
+  while (j < items.length && itemLevel(items[j]) > lv) j++
+  return j
+}
+
+export function hasChildren(items: DeskNoteItem[], i: number): boolean {
+  return subtreeEnd(items, i) > i + 1
+}
+
+/** 有没有子项(决定要不要留出折叠箭头那一列) */
+export function hasTree(items: DeskNoteItem[]): boolean {
+  return items.some((it) => itemLevel(it) > 0)
+}
+
 /**
- * 一步操作。带上操作时看到的文字(和图片),重放到别处改过的新内容上时据此找回同一条。
- * image 只在那一条带图时给:只有图、没有文字的条目靠它认。
+ * 理顺层级(就地改),和桌面端读文件时一样:第一条是顶层,每条最多比上一条深一级,最深两级;
+ * 没有子项的去掉 fold;链接的 id 不像样就去掉。level 是 0 不写、fold 只写 true。
  */
-export type DeskNoteTarget = { index: number; text: string; image?: string }
+export function normalizeDeskNoteItems(items: DeskNoteItem[]): void {
+  let prev = -1
+  for (const it of items) {
+    const lv = Math.min(itemLevel(it), prev + 1)
+    setLevel(it, lv)
+    prev = lv
+    if ('note' in it && !isDeskNoteId(it.note)) delete it.note
+  }
+  items.forEach((it, i) => {
+    if (it.fold !== true || !hasChildren(items, i)) delete it.fold
+  })
+}
+
+/** 显示出来的条目序号:收起来的父项下面的子项不显示 */
+export function visibleItems(items: DeskNoteItem[]): number[] {
+  const out: number[] = []
+  for (let i = 0; i < items.length; i++) {
+    out.push(i)
+    if (items[i].fold && hasChildren(items, i)) i = subtreeEnd(items, i) - 1
+  }
+  return out
+}
+
+/** 收起时右边的角标:有勾选框是「完成几条/一共几条」,没有是「+几条」;藏着的子项里有到点没做的就标红 */
+export function foldBadge(items: DeskNoteItem[], i: number, checkboxes: boolean): { text: string; due: boolean } | null {
+  if (!items[i]?.fold) return null
+  const end = subtreeEnd(items, i)
+  if (end <= i + 1) return null
+  let done = 0
+  let due = false
+  for (let j = i + 1; j < end; j++) {
+    if (items[j].done) done++
+    if (isDue(items[j])) due = true
+  }
+  return { text: checkboxes ? `${done}/${end - i - 1}` : `+${end - i - 1}`, due }
+}
+
+/** 第 s 条起 count 条(一整块)里,子项比第一条最多深几级 */
+function blockDepth(items: DeskNoteItem[], s: number, count: number): number {
+  const head = itemLevel(items[s])
+  let depth = 0
+  for (let j = s; j < s + count && j < items.length; j++) depth = Math.max(depth, itemLevel(items[j]) - head)
+  return depth
+}
+
+/** 一块放在 prev 和 next 之间时第一条的层级:尽量是 want,但不比前一条深两级、不把后面那条变成它的子项、子项不超过最深一级 */
+function fitLevel(prev: DeskNoteItem | undefined, next: DeskNoteItem | undefined, depth: number, want: number): number {
+  const lp = prev ? itemLevel(prev) : -1
+  const ln = next ? itemLevel(next) : 0
+  const hi = Math.min(lp + 1, DESKNOTE_MAX_LEVEL - depth)
+  return Math.min(Math.max(want, ln), Math.max(ln, hi))
+}
+
+/**
+ * 第 from 条(连子项)能不能放到第 to 条:前后两条之间放得下这一块的层级(不用压平子项、不把后面那条变成它的子项)。
+ * 拖动时跳过放不下的位置。
+ */
+export function moveFits(items: DeskNoteItem[], from: number, to: number): boolean {
+  const end = subtreeEnd(items, from)
+  const rest = [...items.slice(0, from), ...items.slice(end)]
+  const at = Math.min(Math.max(to, 0), rest.length)
+  const lp = at > 0 ? itemLevel(rest[at - 1]) : -1
+  const ln = at < rest.length ? itemLevel(rest[at]) : 0
+  return ln <= Math.min(lp + 1, DESKNOTE_MAX_LEVEL - blockDepth(items, from, end - from))
+}
+
+/** 拖动预览用:第 from 条(连子项)挪到第 to 条、想要 want 级时,实际会是几级(和 move 操作算法一样) */
+export function moveLevel(items: DeskNoteItem[], from: number, to: number, want: number): number {
+  const end = subtreeEnd(items, from)
+  const rest = [...items.slice(0, from), ...items.slice(end)]
+  const at = Math.min(Math.max(to, 0), rest.length)
+  return fitLevel(rest[at - 1], rest[at], blockDepth(items, from, end - from), want)
+}
+
+/** 第 i 条展开显示:往上把它的各级父项都展开 */
+function revealItem(items: DeskNoteItem[], i: number) {
+  let lv = itemLevel(items[i])
+  for (let j = i - 1; j >= 0 && lv > 0; j--) {
+    if (itemLevel(items[j]) < lv) {
+      delete items[j].fold
+      lv = itemLevel(items[j])
+    }
+  }
+}
+
+/** 能不能缩进(1) / 取消缩进(-1):缩进要上一条至少和它同级,连子项不超过最深一级 */
+export function canShift(items: DeskNoteItem[], i: number, delta: 1 | -1): boolean {
+  if (i < 0 || i >= items.length) return false
+  const lv = itemLevel(items[i])
+  if (delta < 0) return lv > 0
+  return i > 0 && lv <= itemLevel(items[i - 1]) && lv + 1 + blockDepth(items, i, subtreeEnd(items, i) - i) <= DESKNOTE_MAX_LEVEL
+}
+
+/**
+ * 转成便签:新便签的标题(这一条文字的第一行)和条目(子项升到顶层)。
+ * 链接、没有文字的不能转,返回 null。
+ */
+export function deskNoteConvertParts(items: DeskNoteItem[], i: number): { title: string; items: DeskNoteItem[] } | null {
+  const it = items[i]
+  if (!it || linkOf(it)) return null
+  const title = it.text.replace(/\r/g, '').split('\n')[0].trim()
+  if (!title) return null
+  const base = itemLevel(it) + 1
+  const kids = items.slice(i + 1, subtreeEnd(items, i)).map((k) => {
+    const c = { ...k }
+    setLevel(c, itemLevel(k) - base)
+    return c
+  })
+  normalizeDeskNoteItems(kids)
+  return { title, items: kids }
+}
+
+/** 转成便签以后,原来那一条(连子项)换成指向新便签的链接 */
+export function deskNoteConvertOp(items: DeskNoteItem[], i: number, noteId: string, title: string): DeskNoteOp | null {
+  const tg = itemTarget(items, i)
+  if (!tg) return null
+  const link: DeskNoteItem = { ...items[i], text: title, note: noteId }
+  delete link.fold
+  return { ...tg, kind: 'replace', count: subtreeEnd(items, i) - i, items: [link] }
+}
+
+/**
+ * 一步操作。带上操作时看到的文字(和图片、链接),重放到别处改过的新内容上时据此找回同一条。
+ * image / note 只在那一条带着时给:只有图、没有文字的条目靠 image 认,标题一样的两条链接靠 note 认。
+ * 「这一条」连着它的子项:勾选、删除、挪动、缩进都是连子项一起。
+ */
+export type DeskNoteTarget = { index: number; text: string; image?: string; note?: string }
 export type DeskNoteOp =
-  | ({ kind: 'toggle'; done: boolean } & DeskNoteTarget)
+  /** 勾选(连子项);each 只在撤销时给:按顺序放回这一块各条原来的勾选 */
+  | ({ kind: 'toggle'; done: boolean; each?: boolean[] } & DeskNoteTarget)
   | ({ kind: 'edit'; newText: string } & DeskNoteTarget)
-  | ({ kind: 'remove' } & DeskNoteTarget)
-  /** 加在最后;image 给了就是一条图片 */
-  | { kind: 'add'; text: string; image?: string }
-  /** 放回一整条(撤销删除用),index 超出就放最后 */
-  | { kind: 'insert'; index: number; item: DeskNoteItem }
-  /** 挪到第 to 条(挪完以后它所在的位置) */
-  | ({ kind: 'move'; to: number } & DeskNoteTarget)
+  /** 删掉这一条连子项;count 只在撤销时给(正好删这么多条) */
+  | ({ kind: 'remove'; count?: number } & DeskNoteTarget)
+  /** 加在最后;image 给了是一条图片,note 给了是一条便签链接(text 是那张便签的标题);level 最多比上一条深一级 */
+  | { kind: 'add'; text: string; image?: string; note?: string; level?: number }
+  /** 放回几条(撤销删除用),index 超出就放最后 */
+  | { kind: 'insert'; index: number; items: DeskNoteItem[] }
+  /**
+   * 连子项挪到第 to 条(挪完以后它所在的位置);level 是想要的层级,放不下就取最近的能放的。
+   * levels 只在撤销时给:这一块各条原来的层级,照着放回去
+   */
+  | ({ kind: 'move'; to: number; level?: number; levels?: number[] } & DeskNoteTarget)
+  /** 缩进(1) / 取消缩进(-1),连子项一起;count 只在撤销时给(正好挪这么多条) */
+  | ({ kind: 'shift'; delta: 1 | -1; count?: number } & DeskNoteTarget)
+  /** 收起 / 展开子项 */
+  | ({ kind: 'fold'; fold: boolean } & DeskNoteTarget)
+  /** 在这一条的子项最后加一个子项(这一条收着就展开);这一条已经最深了就不加 */
+  | ({ kind: 'child'; newText: string } & DeskNoteTarget)
+  /**
+   * 链接到便签(link 是那张便签的 id,newText 是它的标题)或取消链接(link 为 null,newText 是留下的文字)。
+   * newImage:不给就不动,null 去掉(链接上的时候去掉图,和桌面端一样),字符串放回(撤销用)
+   */
+  | ({ kind: 'link'; link: string | null; newText: string; newImage?: string | null } & DeskNoteTarget)
+  /** 这一条起的 count 条换成 items(转成便签、撤销用) */
+  | ({ kind: 'replace'; count: number; items: DeskNoteItem[] } & DeskNoteTarget)
   | { kind: 'title'; title: string }
   /** 设提醒(remind 是「2026-11-19 15:00」这样的本地时间)或移除(remind 为 null) */
   /** reminded 只在撤销时给(放回原来的「已提醒」),平时设提醒一律从未提醒开始 */
@@ -98,43 +297,61 @@ export type DeskNoteOp =
   /** 改外观:给了的几项写进 style,别的不动 */
   | { kind: 'style'; style: DeskNoteStylePatch }
 
-/** 第 index 条的认法:位置 + 文字 + 图片 */
+function targetOf(it: DeskNoteItem, index: number): DeskNoteTarget {
+  const t: DeskNoteTarget = { index, text: it.text }
+  if (it.image) t.image = it.image
+  if (it.note) t.note = it.note
+  return t
+}
+
+/** 第 index 条的认法:位置 + 文字 + 图片 + 链接 */
 export function itemTarget(items: DeskNoteItem[], index: number): DeskNoteTarget | null {
   const it = items[index]
-  if (!it) return null
-  return it.image ? { index, text: it.text, image: it.image } : { index, text: it.text }
+  return it ? targetOf(it, index) : null
 }
 
-function same(it: DeskNoteItem, text: string, image: string | undefined): boolean {
-  return it.text === text && (it.image ?? '') === (image ?? '')
+function same(it: DeskNoteItem, t: DeskNoteTarget): boolean {
+  return it.text === t.text && (it.image ?? '') === (t.image ?? '') && (it.note ?? '') === (t.note ?? '')
 }
 
-/** 先看原位置是不是那一条,不是就按文字(和图片)找第一条;找不到返回 -1 */
-function locate(items: DeskNoteItem[], index: number, text: string, image?: string): number {
-  if (index >= 0 && index < items.length && same(items[index], text, image)) return index
-  return items.findIndex((it) => same(it, text, image))
+/** 先看原位置是不是那一条,不是就按文字(和图片、链接)找第一条;找不到返回 -1 */
+export function locateItem(items: DeskNoteItem[], t: DeskNoteTarget): number {
+  if (t.index >= 0 && t.index < items.length && same(items[t.index], t)) return t.index
+  return items.findIndex((it) => same(it, t))
 }
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
 
 /**
- * 在 note 上做一步操作,返回新的便签(不改原对象)。
+ * 在 note 上做一步操作,返回新的便签(不改原对象)。做完按桌面端的规则理顺层级。
  * 找不到要改的那一条(别处已经改了或删了)返回 null,由调用方提示。
  */
 export function applyDeskNoteOp(note: DeskNote, op: DeskNoteOp): DeskNote | null {
   const items = note.items.map((it) => ({ ...it }))
+  const out = (): DeskNote => {
+    normalizeDeskNoteItems(items)
+    return { ...note, items }
+  }
   switch (op.kind) {
     case 'title': {
       const t = op.title.replace(/\s*\n\s*/g, ' ').trim()
-      return { ...note, title: t || 'ToDo', items }
+      return { ...out(), title: t || 'ToDo' }
     }
     case 'add': {
       const t = op.text.trim()
-      if (!t && !op.image) return { ...note, items }
-      items.push(op.image ? { text: t, done: false, image: op.image } : { text: t, done: false })
-      return { ...note, items }
+      const link = isDeskNoteId(op.note) ? op.note : undefined
+      if (!t && !op.image && !link) return out()
+      const it: DeskNoteItem = { text: t, done: false }
+      if (op.image) it.image = op.image
+      if (link) it.note = link
+      setLevel(it, Math.min(op.level ?? 0, items.length ? itemLevel(items[items.length - 1]) + 1 : 0))
+      items.push(it)
+      revealItem(items, items.length - 1)
+      return out()
     }
     case 'insert': {
-      items.splice(Math.min(Math.max(op.index, 0), items.length), 0, { ...op.item })
-      return { ...note, items }
+      items.splice(clamp(op.index, 0, items.length), 0, ...op.items.map((it) => ({ ...it })))
+      return out()
     }
     case 'style': {
       const style: DeskNoteStyle = { ...(note.style ?? {}) }
@@ -142,42 +359,88 @@ export function applyDeskNoteOp(note: DeskNote, op: DeskNoteOp): DeskNote | null
         if (v === undefined || v === null) delete style[k]
         else style[k] = v
       }
-      return { ...note, items, style }
-    }
-    default: {
-      const i = locate(items, op.index, op.text, op.image)
-      if (i < 0) return null
-      if (op.kind === 'toggle') items[i].done = op.done
-      else if (op.kind === 'remove') items.splice(i, 1)
-      else if (op.kind === 'move') {
-        const [it] = items.splice(i, 1)
-        items.splice(Math.min(Math.max(op.to, 0), items.length), 0, it)
-      }
-      else if (op.kind === 'remind') {
-        const it = items[i]
-        if (op.remind === null) {
-          delete it.remind
-          delete it.reminded
-          delete it.repeat
-        } else {
-          it.remind = op.remind
-          it.reminded = op.reminded ?? false
-          if (op.repeat) it.repeat = op.repeat
-          else delete it.repeat
-        }
-      }
-      else {
-        const t = op.newText.trim()
-        if (t || items[i].image) items[i].text = t
-        else items.splice(i, 1) // 清空文字 = 删掉这一条,和桌面端一样;带图的只是去掉说明文字
-      }
-      return { ...note, items }
+      return { ...out(), style }
     }
   }
+  const i = locateItem(items, op)
+  if (i < 0) return null
+  const end = subtreeEnd(items, i)
+  switch (op.kind) {
+    case 'toggle':
+      for (let j = i; j < end; j++) items[j].done = op.each && j - i < op.each.length ? op.each[j - i] : op.done
+      break
+    case 'remove':
+      items.splice(i, clamp(op.count ?? end - i, 1, items.length - i))
+      break
+    case 'move': {
+      const count = end - i
+      const block = items.splice(i, count)
+      const to = clamp(op.to, 0, items.length)
+      const lv = fitLevel(items[to - 1], items[to], blockDepth(block, 0, count), op.level ?? itemLevel(block[0]))
+      const delta = lv - itemLevel(block[0])
+      block.forEach((it, k) => setLevel(it, op.levels && k < op.levels.length ? op.levels[k] : itemLevel(it) + delta))
+      items.splice(to, 0, ...block)
+      revealItem(items, to)
+      break
+    }
+    case 'shift': {
+      if (op.count === undefined && !canShift(items, i, op.delta)) break
+      const e = op.count === undefined ? end : Math.min(i + Math.max(op.count, 1), items.length)
+      for (let j = i; j < e; j++) setLevel(items[j], itemLevel(items[j]) + op.delta)
+      revealItem(items, i)
+      break
+    }
+    case 'fold':
+      if (op.fold && hasChildren(items, i)) items[i].fold = true
+      else delete items[i].fold
+      break
+    case 'child': {
+      const t = op.newText.trim()
+      const lv = itemLevel(items[i])
+      if (!t || lv >= DESKNOTE_MAX_LEVEL) break
+      items.splice(end, 0, { text: t, done: false, level: lv + 1 })
+      delete items[i].fold
+      break
+    }
+    case 'link': {
+      const it = items[i]
+      if (op.link === null) delete it.note
+      else if (isDeskNoteId(op.link)) it.note = op.link
+      else break
+      it.text = op.newText
+      if (op.newImage === null) delete it.image
+      else if (op.newImage !== undefined) it.image = op.newImage
+      break
+    }
+    case 'replace':
+      items.splice(i, clamp(op.count, 0, items.length - i), ...op.items.map((it) => ({ ...it })))
+      break
+    case 'remind': {
+      const it = items[i]
+      if (op.remind === null) {
+        delete it.remind
+        delete it.reminded
+        delete it.repeat
+      } else {
+        it.remind = op.remind
+        it.reminded = op.reminded ?? false
+        if (op.repeat) it.repeat = op.repeat
+        else delete it.repeat
+      }
+      break
+    }
+    case 'edit': {
+      const t = op.newText.trim()
+      if (t || items[i].image || items[i].note) items[i].text = t
+      else items.splice(i, end - i) // 清空文字 = 删掉这一条连子项,和桌面端一样;带图的只是去掉说明文字
+      break
+    }
+  }
+  return out()
 }
 
 /**
- * 撤销用:在 before 上做 op 之前,算出能把它做回去的那一步。做不了(找不到那一条)返回 null。
+ * 撤销用:在 before 上做 op 之前,算出能把它做回去的那一步。做不了(找不到那一条、这一步什么也不会改)返回 null。
  * 撤销也是普通的一步操作,照样排队写回、冲突时重放。
  */
 export function invertDeskNoteOp(before: DeskNote, op: DeskNoteOp): DeskNoteOp | null {
@@ -187,12 +450,13 @@ export function invertDeskNoteOp(before: DeskNote, op: DeskNoteOp): DeskNoteOp |
       return { kind: 'title', title: before.title }
     case 'add': {
       const t = op.text.trim()
-      if (!t && !op.image) return null
-      return { kind: 'remove', index: items.length, text: t, ...(op.image ? { image: op.image } : {}) }
+      const link = isDeskNoteId(op.note) ? op.note : undefined
+      if (!t && !op.image && !link) return null
+      return { kind: 'remove', index: items.length, text: t, ...(op.image ? { image: op.image } : {}), ...(link ? { note: link } : {}), count: 1 }
     }
     case 'insert': {
-      const at = Math.min(Math.max(op.index, 0), items.length)
-      return { kind: 'remove', index: at, text: op.item.text, ...(op.item.image ? { image: op.item.image } : {}) }
+      if (!op.items.length) return null
+      return { ...targetOf(op.items[0], clamp(op.index, 0, items.length)), kind: 'remove', count: op.items.length }
     }
     case 'style': {
       const old: Record<string, unknown> = {}
@@ -200,18 +464,43 @@ export function invertDeskNoteOp(before: DeskNote, op: DeskNoteOp): DeskNoteOp |
       return { kind: 'style', style: old as DeskNoteStylePatch }
     }
   }
-  const i = locate(items, op.index, op.text, op.image)
+  const i = locateItem(items, op)
   if (i < 0) return null
   const it = items[i]
-  const target = itemTarget(items, i)!
+  const target = targetOf(it, i)
+  const end = subtreeEnd(items, i)
+  const copy = (s: number, e: number) => items.slice(s, e).map((x) => ({ ...x }))
   switch (op.kind) {
     case 'toggle':
-      return { ...target, kind: 'toggle', done: !!it.done }
+      return { ...target, kind: 'toggle', done: !!it.done, each: items.slice(i, end).map((x) => !!x.done) }
     case 'remove':
-      return { kind: 'insert', index: i, item: { ...it } }
+      return { kind: 'insert', index: i, items: copy(i, i + clamp(op.count ?? end - i, 1, items.length - i)) }
     case 'move': {
-      const to = Math.min(Math.max(op.to, 0), items.length - 1)
-      return { ...target, kind: 'move', index: to, to: i }
+      const to = clamp(op.to, 0, items.length - (end - i))
+      return { ...target, index: to, kind: 'move', to: i, level: itemLevel(it), levels: items.slice(i, end).map(itemLevel) }
+    }
+    case 'shift':
+      if (op.count === undefined && !canShift(items, i, op.delta)) return null
+      return { ...target, kind: 'shift', delta: op.delta > 0 ? -1 : 1, count: op.count ?? end - i }
+    case 'fold':
+      return { ...target, kind: 'fold', fold: !!it.fold }
+    case 'child': {
+      const t = op.newText.trim()
+      if (!t || itemLevel(it) >= DESKNOTE_MAX_LEVEL) return null
+      return { kind: 'remove', index: end, text: t, count: 1 }
+    }
+    case 'link': {
+      if (op.link !== null && !isDeskNoteId(op.link)) return null
+      const after: DeskNoteItem = { text: op.newText }
+      const img = op.newImage === undefined ? it.image : (op.newImage ?? undefined)
+      if (img) after.image = img
+      if (op.link) after.note = op.link
+      return { ...targetOf(after, i), kind: 'link', link: linkOf(it), newText: it.text, newImage: it.image ?? null }
+    }
+    case 'replace': {
+      const old = copy(i, i + clamp(op.count, 0, items.length - i))
+      if (!op.items.length) return { kind: 'insert', index: i, items: old }
+      return { ...targetOf(op.items[0], i), kind: 'replace', count: op.items.length, items: old }
     }
     case 'remind':
       return {
@@ -223,8 +512,8 @@ export function invertDeskNoteOp(before: DeskNote, op: DeskNoteOp): DeskNoteOp |
       }
     case 'edit': {
       const t = op.newText.trim()
-      if (!t && !it.image) return { kind: 'insert', index: i, item: { ...it } }
-      return { kind: 'edit', index: i, text: t, ...(it.image ? { image: it.image } : {}), newText: it.text }
+      if (!t && !it.image && !it.note) return { kind: 'insert', index: i, items: copy(i, end) }
+      return { ...target, kind: 'edit', text: t, newText: it.text }
     }
   }
 }

@@ -2,25 +2,65 @@
 import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Bell, Brush, Delete, MoreFilled, Picture, Plus, RefreshLeft, RefreshRight } from '@element-plus/icons-vue'
+import {
+  Back,
+  Bell,
+  Brush,
+  Delete,
+  DocumentAdd,
+  Expand,
+  Fold,
+  Link,
+  MoreFilled,
+  Picture,
+  Plus,
+  RefreshLeft,
+  RefreshRight,
+  Right,
+  Search,
+  TopRight,
+} from '@element-plus/icons-vue'
 
 import { getErrorCode, request } from '@/api/client'
 import { onRealtimeChange } from '@/api/realtime'
 import { errorText } from '@/api/errors'
 import { NodePreviewDocument, SaveTextFileDocument, TextFileDocument } from '@/api/gen/graphql'
-import { deleteDeskNote, loadDeskNoteImages, uploadDeskNoteImage, type DeskNoteImage } from '@/composables/desknotes'
 import {
+  createDeskNoteWith,
+  deleteDeskNote,
+  loadDeskNoteImages,
+  loadDeskNotes,
+  uploadDeskNoteImage,
+  type DeskNoteImage,
+} from '@/composables/desknotes'
+import {
+  canShift,
   changeTouchesFolder,
   createDeskNoteSync,
   deskNoteColors,
+  deskNoteConvertOp,
+  deskNoteConvertParts,
   deskNoteFont,
   DESKNOTE_IMAGE_TYPES,
+  DESKNOTE_MAX_LEVEL,
+  foldBadge,
   formatRemind,
+  hasChildren,
+  hasTree,
+  isDeskNoteId,
   isDue,
   isRepeat,
+  itemLevel,
   itemTarget,
+  linkOf,
+  locateItem,
+  moveFits,
+  moveLevel,
   splitLinks,
+  subtreeEnd,
+  visibleItems,
   type DeskNote,
+  type DeskNoteItem,
   type DeskNoteOp,
   type DeskNoteRepeat,
   type DeskNoteStylePatch,
@@ -29,6 +69,7 @@ import {
 /**
  * DeskNote 便签(doc/39):把桌面便签同步上来的 json 画成清单,能勾选、改字、删、加、改标题、
  * 拖动排序、设提醒、改外观、加图片,能撤销 / 重做,能删掉整张。
+ * 子项(doc/39 九):缩进、收起 / 展开,勾选、删除、拖动都连子项一起;便签链接:点一下打开那张便签,显示它现在的标题。
  * 每一步先在界面上生效,再排队写回(带服务器上那份的 sha256)。写回时发现桌面端改过了:读最新的内容,
  * 把这一步在它上面重放一遍再存——不会盖掉桌面端的改动。那一条在别处已经改掉了就换成最新内容并提示。
  * 排队、重放、撤销在 createDeskNoteSync 里(有单测),这里只管界面。
@@ -36,7 +77,8 @@ import {
 
 /** parentId:便签所在的文件夹(null = 根目录),推送说它变了就重读;图片也在它下面的 images/ 里 */
 const props = defineProps<{ nodeId: string; parentId?: string | null }>()
-const emit = defineEmits<{ (e: 'saved'): void; (e: 'deleted'): void }>()
+/** open:点了便签链接,要打开的那张便签的节点 id */
+const emit = defineEmits<{ (e: 'saved'): void; (e: 'deleted'): void; (e: 'open', nodeId: string): void }>()
 
 const loading = ref(true)
 const loadError = ref<string | null>(null)
@@ -74,6 +116,29 @@ const sync = createDeskNoteSync({
 const colors = computed(() => (note.value ? deskNoteColors(note.value) : { bg: '#34424D', fg: '#A9B1B7' }))
 const font = computed(() => (note.value ? deskNoteFont(note.value) : { size: 14.5, weight: 400 }))
 const checkboxes = computed(() => note.value?.style?.checkboxes !== false)
+/** 每级缩进的宽度(px):勾选框 18 + 间距 10,子项的勾选框对齐父项的文字 */
+const IND = 28
+/** 有子项的便签左边留一列放折叠箭头 */
+const tree = computed(() => (note.value ? hasTree(note.value.items) : false))
+/** 显示出来的行:收起来的子项不显示 */
+const rows = computed(() => {
+  const n = note.value
+  if (!n) return []
+  return visibleItems(n.items).map((i) => {
+    const it = n.items[i]
+    const link = linkOf(it)
+    return {
+      i,
+      it,
+      level: itemLevel(it),
+      kids: hasChildren(n.items, i),
+      badge: foldBadge(n.items, i, checkboxes.value),
+      link,
+      lt: link ? linkText(it) : null,
+      convertible: !link && !!it.text.trim(),
+    }
+  })
+})
 const uploading = ref(0)
 const status = computed(() =>
   uploading.value ? '图片上传中…' : pending.value ? '保存中…' : failed.value ? '没存上' : '已同步',
@@ -141,6 +206,8 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
 
 /** 正在改的:条目序号,或 'title' */
 const editing = ref<number | 'title' | null>(null)
+/** 正在给第几条添加子项:输入框显示在它的子项最后,回车加一条、接着加下一条 */
+const childFor = ref<number | null>(null)
 const draft = ref('')
 const newText = ref('')
 const editBox = ref<HTMLTextAreaElement | HTMLInputElement | null>(null)
@@ -182,10 +249,15 @@ function onEditKey(e: KeyboardEvent) {
   if (e.isComposing) return // 输入法选字时的回车不算
   if (e.key === 'Escape') {
     e.preventDefault()
+    e.stopPropagation() // 只取消改字,别把整个预览关了
     finishEdit(false)
   } else if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
     finishEdit(true)
+  } else if (e.key === 'Tab' && typeof editing.value === 'number') {
+    // 改着字也能缩进 / 取消缩进,和桌面端一样
+    e.preventDefault()
+    shift(editing.value, e.shiftKey ? -1 : 1)
   }
 }
 
@@ -232,7 +304,7 @@ function saveRemind(remove: boolean) {
 let stale = false
 let reloadTimer: ReturnType<typeof setTimeout> | null = null
 function reloadSoon() {
-  if (pending.value || editing.value !== null || drag.from >= 0) {
+  if (pending.value || editing.value !== null || childFor.value !== null || drag.from >= 0) {
     stale = true
     return
   }
@@ -244,13 +316,16 @@ function reloadSoon() {
   }, 300)
 }
 const stopLive = onRealtimeChange((c) => {
-  if (changeTouchesFolder(c, props.parentId)) reloadSoon()
+  if (!changeTouchesFolder(c, props.parentId)) return
+  reloadSoon()
+  if (linkables.value) reloadLinkablesSoon() // 别的便签改了标题、删了
 })
 onBeforeUnmount(() => {
   stopLive()
   if (reloadTimer) clearTimeout(reloadTimer)
+  if (linkTimer) clearTimeout(linkTimer)
 })
-watch([pending, editing], () => {
+watch([pending, editing, childFor], () => {
   if (stale) reloadSoon()
 })
 
@@ -262,13 +337,14 @@ function toggle(i: number) {
 
 function remove(i: number) {
   const tg = target(i)
-  if (!tg) return
+  if (!tg || !note.value) return
+  const count = subtreeEnd(note.value.items, i) - i
   run({ ...tg, kind: 'remove' })
   // 删错了能马上撤回
   const msg: { close: () => void } = ElMessage({
     duration: 5000,
     message: h('span', { class: 'dn-undo-toast' }, [
-      '已删除一条 ',
+      count > 1 ? `已删除 ${count} 条(连子项) ` : '已删除一条 ',
       h(
         'button',
         {
@@ -285,66 +361,331 @@ function remove(i: number) {
   undoToast = msg
 }
 
+/** 末尾新加的这条缩进几级:Tab / Shift+Tab 调,最多比最后一条深一级 */
+const newLevel = ref(0)
+const newLevelMax = computed(() => {
+  const its = note.value?.items ?? []
+  return its.length ? Math.min(itemLevel(its[its.length - 1]) + 1, DESKNOTE_MAX_LEVEL) : 0
+})
+watch(newLevelMax, (m) => {
+  if (newLevel.value > m) newLevel.value = m
+})
+/** 添加框跟着缩进,加号对齐那一级的勾选框 */
+const addPad = computed(() => (tree.value || newLevel.value ? 22 : 0) + newLevel.value * IND)
+
 function onAddKey(e: KeyboardEvent) {
-  if (e.isComposing || e.key !== 'Enter') return
+  if (e.isComposing) return
+  if (e.key === 'Tab') {
+    const lv = newLevel.value + (e.shiftKey ? -1 : 1)
+    if (lv < 0 || lv > newLevelMax.value) return // 调不了就照常切焦点
+    e.preventDefault()
+    newLevel.value = lv
+    return
+  }
+  if (e.key !== 'Enter') return
   e.preventDefault()
   if (!newText.value.trim()) return
-  run({ kind: 'add', text: newText.value })
+  run({ kind: 'add', text: newText.value, level: newLevel.value })
   newText.value = ''
 }
 
-// ---------- 拖动排序:按住左边的把手上下拖(鼠标、手指都行) ----------
+// ---------- 子项:收起 / 展开、缩进、添加子项 ----------
+
+function toggleFold(i: number) {
+  const it = note.value?.items[i]
+  const tg = target(i)
+  if (it && tg) run({ ...tg, kind: 'fold', fold: !it.fold })
+}
+
+function shift(i: number, delta: 1 | -1) {
+  const tg = target(i)
+  if (tg && note.value && canShift(note.value.items, i, delta)) run({ ...tg, kind: 'shift', delta })
+}
+
+const childText = ref('')
+const childBox = ref<HTMLInputElement | null>(null)
+function setChildBox(el: unknown) {
+  if (el) childBox.value = el as HTMLInputElement
+}
+/** 输入框跟在哪一行后面:显示出来的最后一个子项,没有子项就是它自己 */
+const childAfter = computed(() => {
+  const p = childFor.value
+  const n = note.value
+  if (p === null || !n?.items[p]) return -1
+  const end = subtreeEnd(n.items, p)
+  let last = p
+  for (const r of rows.value) if (r.i >= p && r.i < end) last = r.i
+  return last
+})
+const childOrder = computed(() => rows.value.findIndex((r) => r.i === childAfter.value) * 2 + 1)
+const childLevel = computed(() => (childFor.value === null ? 0 : itemLevel(note.value?.items[childFor.value]) + 1))
+
+async function startChild(i: number) {
+  const it = note.value?.items[i]
+  if (!it || itemLevel(it) >= DESKNOTE_MAX_LEVEL) return
+  if (it.fold) toggleFold(i)
+  childFor.value = i
+  childText.value = ''
+  await nextTick()
+  childBox.value?.focus()
+}
+
+function addChild() {
+  const p = childFor.value
+  const tg = p === null ? null : target(p)
+  if (tg && childText.value.trim()) run({ ...tg, kind: 'child', newText: childText.value })
+  childText.value = ''
+}
+
+function onChildKey(e: KeyboardEvent) {
+  if (e.isComposing) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    e.stopPropagation()
+    childText.value = ''
+    childFor.value = null
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    addChild()
+  }
+}
+
+function onChildBlur() {
+  addChild()
+  childFor.value = null
+}
+
+// ---------- 便签链接:点一下打开那张便签,显示它现在的标题 ----------
+
+interface Linkable {
+  id: string
+  nodeId: string
+  title: string
+}
+/** 便签文件夹里的便签:id(文件名去掉 .json)→ 节点和标题;还没读过是 null */
+const linkables = ref<Map<string, Linkable> | null>(null)
+let linkablesLoading: Promise<void> | null = null
+let linkTimer: ReturnType<typeof setTimeout> | null = null
+
+function reloadLinkables(): Promise<void> {
+  if (linkablesLoading) return linkablesLoading
+  linkablesLoading = loadDeskNotes(props.parentId ?? null)
+    .then((list) => {
+      const m = new Map<string, Linkable>()
+      for (const e of list) {
+        const id = e.node.name.replace(/\.json$/i, '')
+        if (isDeskNoteId(id)) m.set(id, { id, nodeId: e.node.id, title: e.note.title })
+      }
+      linkables.value = m
+    })
+    .catch(() => {})
+    .finally(() => (linkablesLoading = null))
+  return linkablesLoading
+}
+
+function reloadLinkablesSoon() {
+  if (linkTimer) clearTimeout(linkTimer)
+  linkTimer = setTimeout(() => {
+    linkTimer = null
+    void reloadLinkables()
+  }, 600)
+}
+
+// 有链接才去读别的便签(内容按 sha256 缓存,只读变了的)
+watch(
+  () => !!note.value?.items.some((it) => linkOf(it)),
+  (has) => {
+    if (has && !linkables.value) void reloadLinkables()
+  },
+  { immediate: true },
+)
+
+/** 链接显示的文字:那张便签现在的标题;找不到(删了)用存着的标题并注明 */
+function linkText(it: DeskNoteItem): { text: string; dead: boolean } {
+  const id = linkOf(it)
+  if (!id || !linkables.value) return { text: it.text, dead: false }
+  const t = linkables.value.get(id)
+  return t ? { text: t.title, dead: false } : { text: `${it.text}(找不到了)`, dead: true }
+}
+
+async function openLink(i: number) {
+  const it = note.value?.items[i]
+  const id = linkOf(it)
+  if (!it || !id) return
+  if (!linkables.value?.has(id)) await reloadLinkables()
+  const t = linkables.value?.get(id)
+  if (t) {
+    emit('open', t.nodeId)
+    return
+  }
+  try {
+    await ElMessageBox.confirm(`「${it.text}」可能已经删掉了。把这一条改成普通文字?`, '找不到这张便签', {
+      confirmButtonText: '改成普通文字',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  const j = note.value?.items.findIndex((x) => x.note === id) ?? -1
+  const tg = j >= 0 ? target(j) : null
+  if (tg) run({ ...tg, kind: 'link', link: null, newText: tg.text })
+}
+
+function unlink(i: number) {
+  const it = note.value?.items[i]
+  const tg = target(i)
+  if (!it || !tg || !linkOf(it)) return
+  const lt = linkText(it)
+  run({ ...tg, kind: 'link', link: null, newText: lt.dead ? it.text : lt.text })
+}
+
+/** 选一张便签来链接:给第几条,'end' = 加一条新的 */
+const linkFor = ref<number | 'end' | null>(null)
+const linkQuery = ref('')
+const linkChoices = computed(() => {
+  const k = linkQuery.value.trim().toLowerCase()
+  return [...(linkables.value?.values() ?? [])].filter((x) => x.nodeId !== props.nodeId && (!k || x.title.toLowerCase().includes(k)))
+})
+
+function startLink(f: number | 'end') {
+  linkFor.value = f
+  linkQuery.value = ''
+  void reloadLinkables()
+}
+
+function pickLink(x: Linkable) {
+  const f = linkFor.value
+  linkFor.value = null
+  if (f === 'end') run({ kind: 'add', text: x.title, note: x.id, level: newLevel.value })
+  else if (f !== null) {
+    const tg = target(f)
+    if (tg) run({ ...tg, kind: 'link', link: x.id, newText: x.title, newImage: null })
+  }
+}
+
+/** 转成便签:这一条(第一行)当标题、子项升到顶层,新建一张便签;原处换成指向它的链接 */
+const converting = ref(false)
+async function convert(i: number) {
+  const n = note.value
+  const parts = n ? deskNoteConvertParts(n.items, i) : null
+  const tg = target(i)
+  if (!n || !parts || !tg || converting.value) return
+  converting.value = true
+  try {
+    const made = await createDeskNoteWith(props.parentId ?? null, n, parts.title, parts.items)
+    const cur = note.value
+    const j = cur ? locateItem(cur.items, tg) : -1
+    const op = cur && j >= 0 ? deskNoteConvertOp(cur.items, j, made.noteId, parts.title) : null
+    if (op) run(op)
+    linkables.value?.set(made.noteId, { id: made.noteId, nodeId: made.nodeId, title: parts.title })
+    ElMessage.success(`已转成便签「${parts.title}」`)
+  } catch (err) {
+    ElMessage.error(errorText(err, '没转成'))
+  } finally {
+    converting.value = false
+  }
+}
+
+function onItemCmd(i: number, cmd: string) {
+  if (cmd === 'open') void openLink(i)
+  else if (cmd === 'unlink') unlink(i)
+  else if (cmd === 'fold') toggleFold(i)
+  else if (cmd === 'child') void startChild(i)
+  else if (cmd === 'indent') shift(i, 1)
+  else if (cmd === 'outdent') shift(i, -1)
+  else if (cmd === 'link') startLink(i)
+  else if (cmd === 'convert') void convert(i)
+}
+
+// ---------- 拖动:按住左边的把手上下拖换位置(连子项一起),左右拖改层级(鼠标、手指都行) ----------
 
 const itemEls: HTMLElement[] = []
 function setItemEl(i: number, el: unknown) {
   if (el) itemEls[i] = el as HTMLElement
 }
-const drag = reactive({ from: -1, to: -1, dy: 0, height: 0 })
+/** from / count:拖着的这一块;to:放下后它在第几条;k:它排在别的行里的第几个;level:放下后的层级 */
+const drag = reactive({ from: -1, count: 1, to: -1, k: 0, dy: 0, height: 0, level: 0, level0: 0 })
+let dragStartX = 0
 let dragStartY = 0
-let dragMids: number[] = []
+let dragHeadMid = 0
+/** 不在这一块里的行(显示出来的):条目序号和中线 */
+let dragOthers: { i: number; mid: number }[] = []
+let dragOrder = new Map<number, number>()
+/** 原来在这一块上面的有几行 */
+let dragAbove = 0
 
 function onGripDown(i: number, e: PointerEvent) {
   if (e.button !== 0 || editing.value !== null || !note.value) return
   e.preventDefault()
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  const rects = note.value.items.map((_, j) => itemEls[j]?.getBoundingClientRect())
-  dragMids = rects.map((r) => (r ? r.top + r.height / 2 : 0))
-  drag.height = rects[i]?.height ?? 0
+  const items = note.value.items
+  const end = subtreeEnd(items, i)
+  let top = Infinity
+  let bottom = -Infinity
+  dragOthers = []
+  for (const r of rows.value) {
+    const rect = itemEls[r.i]?.getBoundingClientRect()
+    if (!rect) continue
+    if (r.i >= i && r.i < end) {
+      top = Math.min(top, rect.top)
+      bottom = Math.max(bottom, rect.bottom)
+      if (r.i === i) dragHeadMid = rect.top + rect.height / 2
+    } else dragOthers.push({ i: r.i, mid: rect.top + rect.height / 2 })
+  }
+  dragOrder = new Map(dragOthers.map((r, k) => [r.i, k]))
+  dragAbove = dragOthers.filter((r) => r.i < i).length
+  drag.height = bottom > top ? bottom - top : 0
   drag.from = i
+  drag.count = end - i
   drag.to = i
+  drag.k = dragAbove
   drag.dy = 0
+  drag.level0 = drag.level = itemLevel(items[i])
+  dragStartX = e.clientX
   dragStartY = e.clientY
 }
 
 function onGripMove(e: PointerEvent) {
-  if (drag.from < 0) return
+  if (drag.from < 0 || !note.value) return
   drag.dy = e.clientY - dragStartY
-  const y = dragMids[drag.from] + drag.dy
-  let to = 0
-  dragMids.forEach((mid, j) => {
-    if (j !== drag.from && mid < y) to++
-  })
-  drag.to = to
+  const y = dragHeadMid + drag.dy
+  let k = 0
+  for (const r of dragOthers) if (r.mid < y) k++
+  const items = note.value.items
+  const next = dragOthers[k]
+  const to = next ? (next.i > drag.from ? next.i - drag.count : next.i) : items.length - drag.count
+  // 放不下的位置(三层的一块放进别人的子项中间)跳过,停在上一个能放的地方
+  if (moveFits(items, drag.from, to)) {
+    drag.k = k
+    drag.to = to
+  }
+  drag.level = moveLevel(items, drag.from, drag.to, drag.level0 + Math.round((e.clientX - dragStartX) / IND))
 }
 
 function onGripUp() {
   if (drag.from < 0) return
-  const { from, to } = drag
+  const { from, to, level, level0 } = drag
   drag.from = -1
-  drag.to = -1
   drag.dy = 0
   const tg = target(from)
-  if (tg && to !== from) run({ ...tg, kind: 'move', to })
+  if (tg && (to !== from || level !== level0)) run({ ...tg, kind: 'move', to, level })
   if (stale) reloadSoon()
 }
 
-/** 拖的时候别的条目让位 */
+function inDrag(j: number): boolean {
+  return drag.from >= 0 && j >= drag.from && j < drag.from + drag.count
+}
+
+/** 拖的时候:这一块跟着手走(左右挪到放下后的层级),别的行让位 */
 function itemShift(j: number): string | undefined {
-  const { from, to, height, dy } = drag
+  const { from, k, height, dy } = drag
   if (from < 0) return undefined
-  if (j === from) return `translateY(${dy}px)`
-  if (from < to && j > from && j <= to) return `translateY(${-height}px)`
-  if (from > to && j >= to && j < from) return `translateY(${height}px)`
+  if (inDrag(j)) return `translate(${(drag.level - drag.level0) * IND}px, ${dy}px)`
+  const o = dragOrder.get(j) ?? 0
+  const wasAbove = o < dragAbove
+  const nowAbove = o < k
+  if (wasAbove && !nowAbove) return `translateY(${height}px)`
+  if (!wasAbove && nowAbove) return `translateY(${-height}px)`
   return 'translateY(0)'
 }
 
@@ -509,6 +850,7 @@ async function removeNote() {
 
 function onMore(cmd: string) {
   if (cmd === 'image') fileInput.value?.click()
+  else if (cmd === 'link') startLink('end')
   else if (cmd === 'delete') void removeNote()
 }
 </script>
@@ -609,6 +951,7 @@ function onMore(cmd: string) {
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item command="image" :icon="Picture">添加图片</el-dropdown-item>
+                  <el-dropdown-item command="link" :icon="Link">添加便签链接</el-dropdown-item>
                   <el-dropdown-item command="delete" :icon="Delete" divided>删除便签</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -618,17 +961,17 @@ function onMore(cmd: string) {
         <p v-if="!note.items.length" class="dn-empty">还没有条目,在下面添加</p>
         <ul class="dn-items" :class="{ dragging: drag.from >= 0 }">
           <li
-            v-for="(it, i) in note.items"
-            :key="`${i}:${it.text}:${it.image ?? ''}`"
+            v-for="({ i, it, level, kids, badge, link, lt, convertible }, pos) in rows"
+            :key="`${i}:${it.text}:${it.image ?? ''}:${it.note ?? ''}`"
             :ref="(el) => setItemEl(i, el)"
             class="dn-item"
-            :class="{ done: checkboxes && it.done, editing: editing === i, lifted: drag.from === i }"
-            :style="{ transform: itemShift(i) }"
+            :class="{ done: checkboxes && it.done, editing: editing === i, lifted: inDrag(i) }"
+            :style="{ transform: itemShift(i), order: pos * 2 }"
           >
             <span
               v-if="editing !== i"
               class="dn-grip"
-              title="拖动排序"
+              :title="tree ? '上下拖换位置,左右拖改缩进' : '拖动排序'"
               aria-hidden="true"
               @pointerdown="onGripDown(i, $event)"
               @pointermove="onGripMove"
@@ -636,6 +979,18 @@ function onMore(cmd: string) {
               @pointercancel="onGripUp"
             >
               <svg viewBox="0 0 10 16"><circle cx="3" cy="3" r="1.3" /><circle cx="7" cy="3" r="1.3" /><circle cx="3" cy="8" r="1.3" /><circle cx="7" cy="8" r="1.3" /><circle cx="3" cy="13" r="1.3" /><circle cx="7" cy="13" r="1.3" /></svg>
+            </span>
+            <span v-if="tree" class="dn-lead" :style="{ width: `${18 + level * IND}px` }">
+              <button
+                v-if="kids"
+                class="dn-fold"
+                :class="{ folded: it.fold }"
+                :title="it.fold ? '展开子项' : '收起子项'"
+                :aria-label="it.fold ? '展开子项' : '收起子项'"
+                @click="toggleFold(i)"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>
+              </button>
             </span>
             <button
               v-if="checkboxes"
@@ -660,6 +1015,7 @@ function onMore(cmd: string) {
                 @keydown="onEditKey"
                 @blur="finishEdit(true)"
               />
+              <div v-else-if="link && lt" class="dn-text dn-link" :class="{ dead: lt.dead }" title="打开这张便签" @click="openLink(i)">{{ lt.text }}<el-icon class="dn-link-icon" :size="13"><TopRight /></el-icon></div>
               <div v-else-if="it.text || !it.image" class="dn-text" title="点一下修改" @click="startEdit(i)">
                 <template v-for="(seg, k) in splitLinks(it.text)" :key="k">
                   <a v-if="seg.url" :href="seg.url" target="_blank" rel="noopener noreferrer" @click.stop>{{ seg.text }}</a>
@@ -682,6 +1038,15 @@ function onMore(cmd: string) {
               </template>
             </div>
             <button
+              v-if="badge && editing !== i"
+              class="dn-chip dn-badge"
+              :class="{ due: badge.due }"
+              title="展开子项"
+              @click="toggleFold(i)"
+            >
+              {{ badge.text }}
+            </button>
+            <button
               v-if="it.remind && editing !== i"
               class="dn-chip"
               :class="{ due: isDue(it) }"
@@ -693,14 +1058,54 @@ function onMore(cmd: string) {
             <button v-else-if="editing !== i" class="dn-del dn-bell" aria-label="设置提醒" title="设置提醒" @click="openRemind(i)">
               <el-icon :size="15"><Bell /></el-icon>
             </button>
-            <button v-if="editing !== i" class="dn-del" aria-label="删除这一条" title="删除这一条" @click="remove(i)">
+            <el-dropdown v-if="editing !== i" trigger="click" placement="bottom-end" @command="(c: string) => onItemCmd(i, c)">
+              <button class="dn-del dn-more" aria-label="更多" title="更多">
+                <el-icon :size="15"><MoreFilled /></el-icon>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <template v-if="link">
+                    <el-dropdown-item command="open" :icon="TopRight">打开这张便签</el-dropdown-item>
+                    <el-dropdown-item command="unlink" :icon="Link">取消链接(改成普通文字)</el-dropdown-item>
+                  </template>
+                  <el-dropdown-item v-if="kids" command="fold" :icon="it.fold ? Expand : Fold">{{ it.fold ? '展开子项' : '收起子项' }}</el-dropdown-item>
+                  <el-dropdown-item command="child" :icon="Plus" :disabled="level >= DESKNOTE_MAX_LEVEL">添加子项</el-dropdown-item>
+                  <el-dropdown-item command="indent" :icon="Right" :disabled="!canShift(note.items, i, 1)">缩进</el-dropdown-item>
+                  <el-dropdown-item command="outdent" :icon="Back" :disabled="!canShift(note.items, i, -1)">取消缩进</el-dropdown-item>
+                  <template v-if="!link">
+                    <el-dropdown-item command="link" :icon="Link" divided>链接到便签…</el-dropdown-item>
+                    <el-dropdown-item command="convert" :icon="DocumentAdd" :disabled="!convertible || converting">转成便签</el-dropdown-item>
+                  </template>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <button v-if="editing !== i" class="dn-del" :aria-label="kids ? '删除这一条(连子项)' : '删除这一条'" :title="kids ? '删除这一条(连子项)' : '删除这一条'" @click="remove(i)">
               <el-icon :size="15"><Delete /></el-icon>
             </button>
           </li>
+          <!-- 添加子项的输入框:不放在循环里(加完一条它要挪到新的那条后面,重建会丢焦点),用 order 排到位置上 -->
+          <li v-if="childFor !== null" class="dn-item dn-child-row" :style="{ order: childOrder }">
+            <span class="dn-lead" :style="{ width: `${18 + childLevel * IND}px` }" />
+            <el-icon class="dn-child-plus" :size="16"><Plus /></el-icon>
+            <input
+              :ref="setChildBox"
+              v-model="childText"
+              class="dn-child-input"
+              placeholder="子项,回车保存"
+              aria-label="添加子项"
+              @keydown="onChildKey"
+              @blur="onChildBlur"
+            />
+          </li>
         </ul>
-        <label class="dn-add">
+        <label class="dn-add" :style="addPad ? { paddingLeft: `${addPad}px` } : undefined">
           <el-icon :size="16"><Plus /></el-icon>
-          <input v-model="newText" placeholder="添加一条,回车保存;能粘贴截图" aria-label="添加一条" @keydown="onAddKey" />
+          <input
+            v-model="newText"
+            :placeholder="newLevel ? '添加子项,回车保存;Shift+Tab 往回缩' : '添加一条,回车保存;能粘贴截图'"
+            aria-label="添加一条"
+            @keydown="onAddKey"
+          />
           <button class="dn-tool" title="添加图片" aria-label="添加图片" @click.prevent="fileInput?.click()">
             <el-icon :size="16"><Picture /></el-icon>
           </button>
@@ -735,6 +1140,21 @@ function onMore(cmd: string) {
           <el-button @click="remindFor = null">取消</el-button>
           <el-button type="primary" @click="saveRemind(false)">确定</el-button>
         </template>
+      </el-dialog>
+      <el-dialog
+        :model-value="linkFor !== null"
+        :title="linkFor === 'end' ? '添加便签链接' : '链接到便签'"
+        width="min(420px, 92vw)"
+        append-to-body
+        @update:model-value="(v: boolean) => { if (!v) linkFor = null }"
+      >
+        <p v-if="typeof linkFor === 'number' && note.items[linkFor]" class="dn-remind-item">「{{ note.items[linkFor].text || '图片' }}」</p>
+        <el-input v-model="linkQuery" :prefix-icon="Search" placeholder="搜索便签" clearable />
+        <div v-loading="!linkables" class="dn-link-list">
+          <button v-for="x in linkChoices" :key="x.id" class="dn-link-choice" @click="pickLink(x)">{{ x.title }}</button>
+          <p v-if="linkables && !linkChoices.length" class="dn-remind-hint">{{ linkQuery ? '没有找到' : '没有别的便签' }}</p>
+        </div>
+        <p class="dn-remind-hint">点这一条就打开选中的便签,显示那张便签的标题{{ typeof linkFor === 'number' ? '(原来的文字换掉)' : '' }}。</p>
       </el-dialog>
       <el-image-viewer v-if="viewerUrl" :url-list="[viewerUrl]" teleported hide-on-click-modal @close="viewerUrl = null" />
       <p class="dn-foot">改动一两秒内同步到电脑上的 DeskNote;两边同时改也不会互相覆盖。</p>
@@ -866,6 +1286,8 @@ button.dn-chip {
   color: var(--dn-dim);
 }
 .dn-items {
+  display: flex;
+  flex-direction: column;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -922,6 +1344,44 @@ button.dn-chip {
   height: 16px;
   fill: currentColor;
 }
+.dn-lead {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  margin-right: -6px;
+}
+.dn-fold {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: calc(var(--dn-fs) * 0.75 - 9px);
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dn-dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dn-fold:hover {
+  background: var(--dn-faint);
+  color: var(--dn-fg);
+}
+.dn-fold svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+.dn-fold.folded svg {
+  transform: rotate(-90deg);
+}
 .dn-check {
   flex: none;
   width: 18px;
@@ -976,6 +1436,67 @@ button.dn-chip {
 .dn-text a {
   color: inherit;
   text-decoration: underline;
+}
+.dn-link {
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--dn-dim);
+  text-underline-offset: 3px;
+}
+.dn-link:hover {
+  text-decoration-color: currentColor;
+}
+.dn-link.dead {
+  color: var(--dn-dim);
+  text-decoration: none;
+}
+.dn-link-icon {
+  margin-left: 4px;
+  vertical-align: -1px;
+  color: var(--dn-dim);
+}
+.dn-child-plus {
+  flex: none;
+  width: 18px;
+  margin-top: calc(var(--dn-fs) * 0.75 - 8px);
+  color: var(--dn-dim);
+}
+.dn-child-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: var(--dn-faint);
+  border: none;
+  outline: none;
+  border-radius: 6px;
+  padding: 0 6px;
+  margin: 0 -6px;
+}
+.dn-child-input::placeholder {
+  color: var(--dn-dim);
+}
+.dn-link-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 60px;
+  max-height: min(50vh, 360px);
+  margin-top: 10px;
+  overflow-y: auto;
+}
+.dn-link-choice {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--el-text-color-primary);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.dn-link-choice:hover {
+  background: var(--el-fill-color-light);
 }
 .dn-item.done .dn-text,
 .dn-item.done .dn-img {
@@ -1042,6 +1563,9 @@ button.dn-chip {
   color: #e55b5b;
   font-weight: 600;
 }
+.dn-badge {
+  font-weight: 600;
+}
 .dn-del {
   flex: none;
   width: 24px;
@@ -1063,6 +1587,9 @@ button.dn-chip {
 .dn-del:hover {
   background: var(--dn-faint);
   color: #e55b5b;
+}
+.dn-more:hover {
+  color: var(--dn-fg);
 }
 .dn-add {
   display: flex;

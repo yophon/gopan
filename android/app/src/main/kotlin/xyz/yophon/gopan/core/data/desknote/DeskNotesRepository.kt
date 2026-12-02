@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -49,7 +50,10 @@ import javax.inject.Singleton
 
 /** 便签文件夹里的一个文件 */
 @Immutable
-data class DeskNoteFile(val id: String, val parentId: String?, val name: String, val sha256: String?, val updatedAt: String)
+data class DeskNoteFile(val id: String, val parentId: String?, val name: String, val sha256: String?, val updatedAt: String) {
+    /** 便签 id:文件名去掉 .json(条目链接到别的便签时记的就是它,doc/39 九) */
+    val noteId: String get() = name.substringBeforeLast('.')
+}
 
 @Immutable
 data class DeskNoteEntry(val file: DeskNoteFile, val note: DeskNote)
@@ -164,13 +168,17 @@ class DeskNotesRepository @Inject constructor(
     }
 
     /** 新建一张便签(文件名照桌面端的规则),返回节点 id;桌面端下一次同步会把它拉下来摆到桌面上 */
-    suspend fun create(folderId: String?, like: DeskNote?): String {
-        val note = DeskNotes.newNote(like = like)
+    suspend fun create(folderId: String?, like: DeskNote?): String = createWith(folderId, like).file.id
+
+    /** 新建一张带标题和条目的便签(转成便签用,doc/39 九);返回的 entry 里 file.name 去掉 .json 就是便签 id */
+    suspend fun createWith(folderId: String?, like: DeskNote?, title: String = "新便签", items: List<JsonObject> = emptyList()): DeskNoteEntry {
+        val note = DeskNotes.newNote(title, like, items)
+        val name = "${DeskNotes.newId()}.json"
         val id = apollo.mutation(
-            CreateDeskNoteMutation(Optional.presentIfNotNull(folderId), "${DeskNotes.newId()}.json", Optional.present(DeskNotes.serialize(note))),
+            CreateDeskNoteMutation(Optional.presentIfNotNull(folderId), name, Optional.present(DeskNotes.serialize(note))),
         ).execute().requireData().createTextFile.id
         nodes.markChanged()
-        return id
+        return DeskNoteEntry(DeskNoteFile(id, folderId, name, null, ""), note)
     }
 
     /** 删掉整张便签:进网盘回收站,桌面端同步时跟着删(进它自己的回收站) */

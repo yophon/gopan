@@ -27,6 +27,7 @@ import {
   parseDeskNote,
   serializeDeskNote,
   type DeskNote,
+  type DeskNoteItem,
 } from '@/utils/desknote'
 
 /**
@@ -166,13 +167,25 @@ export async function loadDeskNotes(folderId: string | null): Promise<DeskNoteEn
 
 /** 新建一张便签(文件名照桌面端的规则),返回节点 id;桌面端下一次同步会把它拉下来摆到桌面上 */
 export async function createDeskNote(folderId: string | null, like?: DeskNote | null, title = '新便签'): Promise<string> {
-  const note = newDeskNote(title, like)
+  return (await createDeskNoteWith(folderId, like, title)).nodeId
+}
+
+/** 新建一张带条目的便签(转成便签用),返回节点 id 和便签 id(文件名去掉 .json,链接指向它) */
+export async function createDeskNoteWith(
+  folderId: string | null,
+  like: DeskNote | null | undefined,
+  title: string,
+  items: DeskNoteItem[] = [],
+): Promise<{ nodeId: string; noteId: string }> {
+  const note = { ...newDeskNote(title, like), items }
+  const noteId = newDeskNoteId()
   const res = await request(CreateTextFileDocument, {
     parentId: folderId,
-    name: `${newDeskNoteId()}.json`,
+    name: `${noteId}.json`,
     content: serializeDeskNote(note),
   })
-  return res.createTextFile.id
+  contentCache.delete(res.createTextFile.id)
+  return { nodeId: res.createTextFile.id, noteId }
 }
 
 /** 删掉整张便签:进网盘回收站,桌面端同步时跟着删(进它自己的回收站) */
