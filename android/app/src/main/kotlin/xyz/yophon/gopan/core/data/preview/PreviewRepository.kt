@@ -24,6 +24,7 @@ import xyz.yophon.gopan.core.network.await
 import xyz.yophon.gopan.core.network.requireData
 import xyz.yophon.gopan.core.transfer.upload.PartUploader
 import xyz.yophon.gopan.graphql.NodePreviewQuery
+import xyz.yophon.gopan.graphql.RecognizedTextQuery
 import xyz.yophon.gopan.graphql.RequestPreviewMutation
 import xyz.yophon.gopan.graphql.type.TaskStatus
 import java.io.File
@@ -83,6 +84,9 @@ interface PreviewRepository {
     /** PDF(原文件或 Office 派生)下到缓存,同内容只下一次;[onProgress] 已下字节 / 总字节(可能未知) */
     suspend fun pdfFile(url: String, key: String, onProgress: (Long, Long?) -> Unit = { _, _ -> }): File
 
+    /** 图片识字(doc/37)模型识出来的文字:第一行是描述,之后是原文;没识别过为 null */
+    suspend fun recognizedText(nodeId: String): String? = null
+
     companion object {
         const val TEXT_MAX_BYTES = 512 * 1024
     }
@@ -125,6 +129,9 @@ class DefaultPreviewRepository @Inject constructor(
 
     override suspend fun requestPreview(nodeId: String): DerivativeStatus? =
         apollo.mutation(RequestPreviewMutation(nodeId)).execute().requireData().requestPreview.status.toDomain()
+
+    override suspend fun recognizedText(nodeId: String): String? =
+        apollo.query(RecognizedTextQuery(nodeId)).execute().requireData().recognizedText
 
     private val texts = TextFetcher(client)
 

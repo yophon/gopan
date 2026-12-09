@@ -293,6 +293,24 @@ func TestAIVisionQueueAndRecognize(t *testing.T) {
 	if st != "done" || method != "vision" || !strings.Contains(content, "77881234") || !strings.HasPrefix(content, "一张增值税发票") {
 		t.Fatalf("invoice text: %s %s %q", st, method, content)
 	}
+	// 预览里「识别出的文字」:自己的有;别人看不到;普通文档提取的(纯文本文件)不算
+	nodeOf := func(blob uuid.UUID) uuid.UUID {
+		var id uuid.UUID
+		if err := f.pool.QueryRow(t.Context(), `SELECT id FROM nodes WHERE blob_id = $1`, blob).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	// 行保留着:第一行是描述,之后是原文(全文归一化只在行内做)
+	if got, err := f.vision.RecognizedText(t.Context(), f.kid, nodeOf(invoice)); err != nil || got == nil || *got != "一张增值税发票\n发票号码 77881234\n金额 100 元" {
+		t.Fatalf("recognized text: %v %v", got, err)
+	}
+	if got, err := f.vision.RecognizedText(t.Context(), f.other, nodeOf(invoice)); err != nil || got != nil {
+		t.Fatalf("someone else's recognized text: %v %v", got, err)
+	}
+	if got, err := f.vision.RecognizedText(t.Context(), f.kid, nodeOf(textFile)); err != nil || got != nil {
+		t.Fatalf("parsed text counted as recognized: %v %v", got, err)
+	}
 	if f.taskStatus(t, invoice) != "done" || f.taskStatus(t, scan) != "done" {
 		t.Fatalf("tasks after: %q %q", f.taskStatus(t, invoice), f.taskStatus(t, scan))
 	}

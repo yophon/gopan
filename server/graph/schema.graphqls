@@ -1154,6 +1154,9 @@ type Query {
   searchNodes(q: String!, cursor: String, filter: SearchFilter): NodePage!
   # 按内容搜索:关键词至少两个汉字或三个字母(QUERY_TOO_SHORT);本站关了内容索引则 CONTENT_SEARCH_DISABLED
   searchContent(q: String!, cursor: String, filter: SearchFilter): ContentHitPage!
+  # 图片识字(doc/37)识别出的文字:第一行是这张图的描述,之后是图里的原文。
+  # 自己的文件、模型识过的才有;没识别过、识别失败、或是普通文档提取的文字,都为 null
+  recognizedText(nodeId: ID!): String
   trash(cursor: String): NodePage!
   myShares: [Share!]!
   # 某个分享最近的访问明细,只允许属主看

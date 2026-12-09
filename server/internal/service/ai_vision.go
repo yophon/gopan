@@ -249,6 +249,20 @@ func visionEstimate(p *AIPrice, limit int) *AIMoney {
 	return &AIMoney{Amount: per * float64(limit) / 1e6, Currency: cur}
 }
 
+// RecognizedText 一个文件模型识出来的文字(预览里「识别出的文字」);不是自己的、没识过、不是模型识的都是 nil。
+func (v *AIVision) RecognizedText(ctx context.Context, owner, nodeID uuid.UUID) (*string, error) {
+	var text string
+	err := v.pool.QueryRow(ctx, `SELECT bt.content FROM nodes n JOIN blob_texts bt ON bt.blob_id = n.blob_id
+		WHERE n.id = $1 AND n.owner_id = $2 AND n.deleted_at IS NULL AND bt.method = 'vision' AND bt.status IN ('done', 'truncated')`, nodeID, owner).Scan(&text)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &text, nil
+}
+
 // Mine 每个人自己的开关和自己文件的进度。
 func (v *AIVision) Mine(ctx context.Context, user uuid.UUID) (AIVisionMine, error) {
 	st, err := v.settings(ctx)
@@ -676,7 +690,15 @@ func visionReply(kind string, body []byte) (string, AIUsage) {
 
 // save 写进内容搜索:status done、method vision;同一份内容所有引用它的文件都搜得到。
 func (v *AIVision) save(ctx context.Context, blob uuid.UUID, text string) error {
-	content, _, cut := fulltext.Build([]string{text}, fulltext.MaxContentBytes)
+	// 按行交给 Build:每行照样归一化(搜索口径不变),行与行之间留换行(和 PDF 的页一样),
+	// 预览里「识别出的文字」才分得出第一行描述和原文、原文也不挤成一段
+	var lines []string
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			lines = append(lines, l)
+		}
+	}
+	content, _, cut := fulltext.Build(lines, fulltext.MaxContentBytes)
 	terms, termsCut := fulltext.Terms(content, fulltext.MaxTerms)
 	status := "done"
 	if cut || termsCut {

@@ -228,3 +228,8 @@ mutation DeleteAiSchedule($id: ID!) {
 mutation RunAiScheduleNow($id: ID!) {
   runAiScheduleNow(id: $id) { ...AiScheduleFields }
 }
+
+# 预览图片时「识别出的文字」(doc/37):没识别过为 null
+query RecognizedText($nodeId: ID!) {
+  recognizedText(nodeId: $nodeId)
+}

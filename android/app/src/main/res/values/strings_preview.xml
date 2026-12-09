@@ -8,6 +8,13 @@
     <string name="preview_send_to_chat">发到传输助手</string>
     <string name="preview_share">分享链接</string>
     <string name="preview_view_original">查看原图</string>
+    <string name="preview_recognized_text">识别出的文字</string>
+    <string name="preview_recognized_copy">复制</string>
+    <string name="preview_recognized_copied">复制了</string>
+    <string name="preview_recognized_none">这张图里没有字。</string>
+    <string name="preview_recognized_note">由模型识别,可能有错字。</string>
+    <string name="preview_recognized_missing">这张图还没识别出文字(要先在助手设置里打开「识别我的图片里的字」)</string>
+    <string name="preview_recognized_failed">取不到识别出的文字</string>
     <string name="preview_not_loaded">还没加载完,稍后再试</string>
     <string name="preview_unsupported">该类型暂不支持预览</string>
     <string name="preview_image_error">图片加载失败</string>

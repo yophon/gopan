@@ -2236,6 +2236,19 @@ func (r *queryResolver) SearchContent(ctx context.Context, q string, cursor *str
 	return out, nil
 }
 
+// RecognizedText is the resolver for the recognizedText field.
+func (r *queryResolver) RecognizedText(ctx context.Context, nodeID string) (*string, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(nodeID)
+	if err != nil {
+		return nil, service.ErrNotFound
+	}
+	return r.AIVision.RecognizedText(ctx, ident.UserID, id)
+}
+
 // Trash is the resolver for the trash field.
 func (r *queryResolver) Trash(ctx context.Context, cursor *string) (*NodePage, error) {
 	id, err := httpx.UserFrom(ctx)

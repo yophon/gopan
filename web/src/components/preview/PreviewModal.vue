@@ -14,6 +14,7 @@ import {
   Monitor,
   Headset,
   Reading,
+  Tickets,
   VideoPlay,
   View,
   WarningFilled,
@@ -27,6 +28,7 @@ import {
   NodeDownloadUrlDocument,
   NodePreviewDocument,
   PlaylistDocument,
+  RecognizedTextDocument,
   RequestPreviewDocument,
   RequestRemuxDocument,
 } from '@/api/gen/graphql'
@@ -57,6 +59,7 @@ const TextEditor = defineAsyncComponent(() => import('./TextEditor.vue'))
 // DeskNote 便签(doc/39):认出便签 json 时才加载
 const DeskNoteViewer = defineAsyncComponent(() => import('./DeskNoteViewer.vue'))
 import ImageViewer from './ImageViewer.vue'
+import RecognizedText from './RecognizedText.vue'
 import ArchiveViewer from './ArchiveViewer.vue'
 import VideoPlayer from './VideoPlayer.vue'
 import MarkdownFrame from './MarkdownFrame.vue'
@@ -105,6 +108,17 @@ const { data, isFetching, isError, error, refetch } = useQuery({
 
 const node = computed(() => data.value?.node ?? null)
 const preview = computed(() => node.value?.preview ?? null)
+
+// 图片识字(doc/37):这张图模型识出来的文字,有才显示「文字」按钮;访客看分享时不查。
+// 面板开着时翻到下一张,有字的接着显示,方便连着看一堆票据
+const { data: recognizedData } = useQuery({
+  queryKey: computed(() => ['recognizedText', currentId.value]),
+  queryFn: () => request(RecognizedTextDocument, { nodeId: currentId.value! }),
+  enabled: computed(() => !props.guestToken && !!currentId.value && preview.value?.kind === 'IMAGE'),
+  staleTime: 60_000,
+})
+const recognizedText = computed(() => (preview.value?.kind === 'IMAGE' ? (recognizedData.value?.recognizedText ?? null) : null))
+const textOpen = ref(false)
 
 /** 初次拿到元数据前的整体 loading(轮询中的 refetch 不算) */
 const initialLoading = computed(() => isFetching.value && !data.value)
@@ -603,6 +617,17 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
               查看原图
             </el-button>
             <el-button
+              v-if="recognizedText"
+              :icon="Tickets"
+              text
+              class="header-btn"
+              :class="{ 'is-on': textOpen }"
+              title="模型从这张图里识别出的文字"
+              @click="textOpen = !textOpen"
+            >
+              文字
+            </el-button>
+            <el-button
               v-if="isDeskNote && !editing"
               :icon="deskRaw ? List : Document"
               text
@@ -874,6 +899,8 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
             </el-empty>
           </div>
         </main>
+
+        <RecognizedText v-if="recognizedText && textOpen" :text="recognizedText" :mobile="isMobile" @close="textOpen = false" />
       </div>
     </Transition>
   </Teleport>
@@ -936,7 +963,8 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
 .header-btn {
   color: #e5e7eb;
 }
-.header-btn:hover {
+.header-btn:hover,
+.header-btn.is-on {
   color: #fff;
 }
 

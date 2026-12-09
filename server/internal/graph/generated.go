@@ -1094,6 +1094,7 @@ type ComplexityRoot struct {
 		PreviewFeed               func(childComplexity int, url string, assetPattern *string, prerelease *bool) int
 		RecentFiles               func(childComplexity int, limit *int) int
 		RecentPlays               func(childComplexity int, limit *int) int
+		RecognizedText            func(childComplexity int, nodeID string) int
 		SearchContent             func(childComplexity int, q string, cursor *string, filter *SearchFilter) int
 		SearchNodes               func(childComplexity int, q string, cursor *string, filter *SearchFilter) int
 		Sessions                  func(childComplexity int) int
@@ -1455,6 +1456,7 @@ type QueryResolver interface {
 	Children(ctx context.Context, parentID *string, cursor *string, order *NodeOrder, desc *bool) (*NodePage, error)
 	SearchNodes(ctx context.Context, q string, cursor *string, filter *SearchFilter) (*NodePage, error)
 	SearchContent(ctx context.Context, q string, cursor *string, filter *SearchFilter) (*ContentHitPage, error)
+	RecognizedText(ctx context.Context, nodeID string) (*string, error)
 	Trash(ctx context.Context, cursor *string) (*NodePage, error)
 	MyShares(ctx context.Context) ([]*Share, error)
 	ShareVisits(ctx context.Context, shareID string, limit *int) ([]*ShareVisit, error)
@@ -7086,6 +7088,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.RecentPlays(childComplexity, args["limit"].(*int)), true
+	case "Query.recognizedText":
+		if e.ComplexityRoot.Query.RecognizedText == nil {
+			break
+		}
+
+		args, err := ec.field_Query_recognizedText_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.RecognizedText(childComplexity, args["nodeId"].(string)), true
 	case "Query.searchContent":
 		if e.ComplexityRoot.Query.SearchContent == nil {
 			break
@@ -9145,6 +9158,9 @@ type Query {
   searchNodes(q: String!, cursor: String, filter: SearchFilter): NodePage!
   # 按内容搜索:关键词至少两个汉字或三个字母(QUERY_TOO_SHORT);本站关了内容索引则 CONTENT_SEARCH_DISABLED
   searchContent(q: String!, cursor: String, filter: SearchFilter): ContentHitPage!
+  # 图片识字(doc/37)识别出的文字:第一行是这张图的描述,之后是图里的原文。
+  # 自己的文件、模型识过的才有;没识别过、识别失败、或是普通文档提取的文字,都为 null
+  recognizedText(nodeId: ID!): String
   trash(cursor: String): NodePage!
   myShares: [Share!]!
   # 某个分享最近的访问明细,只允许属主看
@@ -15132,6 +15148,20 @@ func (ec *executionContext) field_Query_recentPlays_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["limit"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_recognizedText_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "nodeId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["nodeId"] = arg0
 	return args, nil
 }
 
@@ -35024,6 +35054,50 @@ func (ec *executionContext) fieldContext_Query_searchContent(ctx context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_recognizedText(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_recognizedText(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().RecognizedText(ctx, fc.Args["nodeId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_recognizedText(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_recognizedText_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_trash(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -50410,6 +50484,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				}()
 				res = ec._Query_searchContent(ctx, field)
 				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "recognizedText":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_recognizedText(ctx, field)
+				if res == graphql.RequiredNull {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
 				return res

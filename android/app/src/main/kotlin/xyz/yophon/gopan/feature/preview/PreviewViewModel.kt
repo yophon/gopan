@@ -255,6 +255,27 @@ class PreviewViewModel @Inject constructor(
         _effects.trySend(effect)
     }
 
+    // ---- 图片识字(doc/37):「识别出的文字」 ----
+
+    private val _recognized = MutableStateFlow<String?>(null)
+
+    /** 正在看的那张图模型识出来的文字;null = 没打开 */
+    val recognized: StateFlow<String?> = _recognized.asStateFlow()
+
+    fun showRecognizedText(nodeId: String) {
+        viewModelScope.launch {
+            runCatching { repo.recognizedText(nodeId) }
+                .onSuccess { text ->
+                    if (text == null) send(PreviewEffect.Message(UiText.Res(R.string.preview_recognized_missing))) else _recognized.value = text
+                }
+                .onFailure { send(PreviewEffect.Message(UiText.Res(R.string.preview_recognized_failed))) }
+        }
+    }
+
+    fun dismissRecognizedText() {
+        _recognized.value = null
+    }
+
     // ---- 影音(doc/22 二) ----
 
     /** 后台播放服务正在放的:音频页跟着它翻页 */

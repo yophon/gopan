@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.HighQuality
@@ -337,6 +338,11 @@ private fun PreviewBody(onBack: () -> Unit, viewModel: PreviewViewModel, session
                 onSendToChat = viewModel::sendToChat,
                 onShare = { viewModel.shareTarget()?.let { shareDialog = it to System.nanoTime().toString() } },
                 onShowOriginal = currentPage::showOriginal,
+                onRecognizedText = if (info?.kind == PreviewKind.IMAGE) {
+                    { viewModel.showRecognizedText(currentItem.nodeId) }
+                } else {
+                    null
+                },
                 // 文本文件能在线编辑(doc/25);从编辑页回来重新加载这一页
                 onEdit = if (info?.kind == PreviewKind.TEXT) {
                     {
@@ -351,6 +357,8 @@ private fun PreviewBody(onBack: () -> Unit, viewModel: PreviewViewModel, session
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
         pdfZoom?.let { req -> PdfPageViewer(req.doc, req.page, onDismiss = { pdfZoom = null }) }
     }
+    val recognized by viewModel.recognized.collectAsStateWithLifecycle()
+    recognized?.let { text -> RecognizedTextSheet(text, onDismiss = viewModel::dismissRecognizedText) }
     shareDialog?.let { (node, key) ->
         ShareCreateDialog(
             node = node,
@@ -464,6 +472,8 @@ private fun PreviewTopBar(
     onShare: () -> Unit,
     onShowOriginal: () -> Unit,
     onEdit: (() -> Unit)? = null,
+    /** 图片识字(doc/37)「识别出的文字」:图片才有 */
+    onRecognizedText: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -533,6 +543,17 @@ private fun PreviewTopBar(
                                 menu = false
                                 onShowOriginal()
                             },
+                        )
+                    }
+                    if (onRecognizedText != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.preview_recognized_text)) },
+                            leadingIcon = { Icon(Icons.Outlined.DocumentScanner, contentDescription = null) },
+                            onClick = {
+                                menu = false
+                                onRecognizedText()
+                            },
+                            modifier = Modifier.testTag("preview_recognized"),
                         )
                     }
                     DropdownMenuItem(

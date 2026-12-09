@@ -2126,6 +2126,7 @@ export type Query = {
   previewFeed: FeedPreview;
   recentFiles: Array<Node>;
   recentPlays: Array<RecentPlay>;
+  recognizedText?: Maybe<Scalars['String']['output']>;
   searchContent: ContentHitPage;
   searchNodes: NodePage;
   sessions: Array<Session>;
@@ -2370,6 +2371,11 @@ export type QueryRecentFilesArgs = {
 
 export type QueryRecentPlaysArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryRecognizedTextArgs = {
+  nodeId: Scalars['ID']['input'];
 };
 
 
@@ -3212,6 +3218,13 @@ export type RunAiScheduleNowMutationVariables = Exact<{
 
 
 export type RunAiScheduleNowMutation = { __typename?: 'Mutation', runAiScheduleNow: { __typename?: 'AiSchedule', id: string, title: string, prompt: string, providerId?: string | null, model: string, tz: string, enabled: boolean, nextRunAt?: string | null, lastRunAt?: string | null, lastStatus?: string | null, lastError: string, lastConversationId?: string | null, createdAt: string, updatedAt: string, rule: { __typename?: 'AiScheduleRule', kind: AiScheduleKind, time: string, weekdays: Array<number>, day?: number | null }, lastCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+
+export type RecognizedTextQueryVariables = Exact<{
+  nodeId: Scalars['ID']['input'];
+}>;
+
+
+export type RecognizedTextQuery = { __typename?: 'Query', recognizedText?: string | null };
 
 export type LoginMutationVariables = Exact<{
   username: Scalars['String']['input'];
@@ -6809,6 +6822,11 @@ export const RunAiScheduleNowDocument = new TypedDocumentString(`
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<RunAiScheduleNowMutation, RunAiScheduleNowMutationVariables>;
+export const RecognizedTextDocument = new TypedDocumentString(`
+    query RecognizedText($nodeId: ID!) {
+  recognizedText(nodeId: $nodeId)
+}
+    `) as unknown as TypedDocumentString<RecognizedTextQuery, RecognizedTextQueryVariables>;
 export const LoginDocument = new TypedDocumentString(`
     mutation Login($username: String!, $password: String!) {
   login(username: $username, password: $password) {
