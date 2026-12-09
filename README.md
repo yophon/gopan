@@ -173,4 +173,4 @@ Agent 接入与远程 MCP 工具见 [docs/MCP.md](./docs/MCP.md)(各客户端的
 
 ## 许可证
 
-[MIT](./LICENSE)。`web/src/vendor/tau/` 是 [tau](https://github.com/yophon/tau) 的编译产物,同样是 MIT。
+[MIT](./LICENSE)。`web/src/vendor/tau/` 是 [tau](https://github.com/yophon/tau) 的编译产物,同样是 MIT。助手的模型资料(上下文长度、能不能看图 / 调工具、思考档位)上游没给时取自 [models.dev](https://github.com/anomalyco/models.dev)(MIT),服务器每天最多下载一次。

@@ -17,8 +17,16 @@ import xyz.yophon.gopan.graphql.SetAiConversationRunnerMutation
 import xyz.yophon.gopan.graphql.StartAiRunMutation
 import xyz.yophon.gopan.graphql.StopAiRunMutation
 import xyz.yophon.gopan.graphql.type.AiRunner
+import xyz.yophon.gopan.graphql.AddAiModelsMutation
 import xyz.yophon.gopan.graphql.AiPickerPrefsQuery
+import xyz.yophon.gopan.graphql.AiProviderModelsQuery
 import xyz.yophon.gopan.graphql.AiProvidersQuery
+import xyz.yophon.gopan.graphql.MarkAiModelsReviewedMutation
+import xyz.yophon.gopan.graphql.SyncAiModelsMutation
+import xyz.yophon.gopan.graphql.UpdateAiModelsMutation
+import xyz.yophon.gopan.graphql.fragment.AiModelRowFields
+import xyz.yophon.gopan.graphql.type.AiModelChange
+import xyz.yophon.gopan.graphql.type.AiModelSource
 import xyz.yophon.gopan.graphql.AssistantAccessQuery
 import xyz.yophon.gopan.graphql.CreateAiProviderMutation
 import xyz.yophon.gopan.graphql.DeleteAiConversationMutation
@@ -49,6 +57,40 @@ data class AiProvider(
     val usedTokens: Long,
     /** ON / OFF(手动停用)/ AUTO_OFF(自动停用,doc/40);停用的站点服务服务端不给,自己的停了也在列表里 */
     val state: String = "ON",
+    /** 停用的原因(自动停用时是上游回了什么) */
+    val stateReason: String = "",
+    /** 启用的模型和资料(doc/40),和 [models] 同序 */
+    val modelInfos: List<AiModelInfo> = emptyList(),
+) {
+    fun info(model: String): AiModelInfo? = modelInfos.firstOrNull { it.id == model }
+}
+
+/** 一个模型的资料(doc/40):生效值(手改的盖在自动得来的上面),不知道的为 null */
+@Immutable
+data class AiModelInfo(
+    val id: String,
+    /** 显示名;没设就是 id */
+    val name: String = id,
+    val vision: Boolean? = null,
+    val tools: Boolean? = null,
+    /** 思考档位;null = 不知道,空 = 没有思考 */
+    val reasoning: List<String>? = null,
+    val contextWindow: Int? = null,
+    val maxOutput: Int? = null,
+    /** 默认思考档位(tau 的写法),手改的才有 */
+    val thinking: String? = null,
+)
+
+/** 自己的服务的模型页里的一行(doc/40):启停、显示名,上游新出现的 / 上游没了的 */
+@Immutable
+data class AiModelRow(
+    val id: String,
+    val name: String,
+    val enabled: Boolean,
+    val isNew: Boolean,
+    val missing: Boolean,
+    /** 手填的(不是从上游拉来的) */
+    val manual: Boolean,
 )
 
 /** 选模型(doc/40):站点默认模型(没设或已不可用为 null)、收藏(「服务 id|模型」,跟账号走) */
@@ -95,13 +137,21 @@ data class AssistantGroup(val key: String, val label: String, val permission: St
 data class AssistantAccess(val disabled: Boolean, val groups: List<AssistantGroup>)
 
 /** 新建 / 修改模型服务;[key] 为 null 时修改不动 key */
-data class AiProviderDraft(val name: String, val kind: String, val baseUrl: String, val models: List<String>, val key: String?)
+/** [models]:新建时是手填的模型(都启用);修改时为 null,模型在模型页里管 */
+data class AiProviderDraft(val name: String, val kind: String, val baseUrl: String, val models: List<String>?, val key: String?)
 
 interface AssistantRepository {
     suspend fun providers(): List<AiProvider>
     suspend fun pickerPrefs(): AiPickerPrefs
     suspend fun setFavorites(keys: List<String>): List<String>
     suspend fun setProviderState(id: String, on: Boolean)
+
+    // 自己的服务的模型页(doc/40):全部模型行;拉取、手动添加、启停都返回改完的全部行
+    suspend fun providerModels(id: String): List<AiModelRow>
+    suspend fun syncModels(id: String): List<AiModelRow>
+    suspend fun addModels(providerId: String, ids: List<String>): List<AiModelRow>
+    suspend fun setModelEnabled(providerId: String, model: String, enabled: Boolean): List<AiModelRow>
+    suspend fun markModelsReviewed(providerId: String)
     suspend fun createProvider(draft: AiProviderDraft)
     suspend fun updateProvider(id: String, draft: AiProviderDraft)
     suspend fun deleteProvider(id: String)
@@ -133,7 +183,32 @@ interface AssistantRepository {
 @Singleton
 class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloClient) : AssistantRepository {
     override suspend fun providers(): List<AiProvider> = apollo.query(AiProvidersQuery()).execute().requireData().aiProviders.map {
-        AiProvider(it.id, it.name, it.kind.rawValue, it.baseUrl, it.models, it.hasKey, it.site, it.dailyTokens, it.usedTokens, it.state.rawValue)
+        AiProvider(
+            it.id, it.name, it.kind.rawValue, it.baseUrl, it.models, it.hasKey, it.site, it.dailyTokens, it.usedTokens, it.state.rawValue,
+            stateReason = it.stateReason,
+            modelInfos = it.modelList.map { m -> AiModelInfo(m.id, m.name, m.vision, m.tools, m.reasoning, m.contextWindow, m.maxOutput, m.thinking) },
+        )
+    }
+
+    private fun List<AiModelRowFields>.rows() = map {
+        AiModelRow(it.id, it.name, it.enabled, it.isNew, it.missing, manual = it.source == AiModelSource.MANUAL)
+    }
+
+    override suspend fun providerModels(id: String): List<AiModelRow> =
+        apollo.query(AiProviderModelsQuery(id)).execute().requireData().aiProvider.modelList.map { it.aiModelRowFields }.rows()
+
+    override suspend fun syncModels(id: String): List<AiModelRow> =
+        apollo.mutation(SyncAiModelsMutation(id)).execute().requireData().syncAiModels.modelList.map { it.aiModelRowFields }.rows()
+
+    override suspend fun addModels(providerId: String, ids: List<String>): List<AiModelRow> =
+        apollo.mutation(AddAiModelsMutation(providerId, ids)).execute().requireData().addAiModels.modelList.map { it.aiModelRowFields }.rows()
+
+    override suspend fun setModelEnabled(providerId: String, model: String, enabled: Boolean): List<AiModelRow> =
+        apollo.mutation(UpdateAiModelsMutation(providerId, listOf(AiModelChange(id = model, enabled = Optional.present(enabled)))))
+            .execute().requireData().updateAiModels.modelList.map { it.aiModelRowFields }.rows()
+
+    override suspend fun markModelsReviewed(providerId: String) {
+        apollo.mutation(MarkAiModelsReviewedMutation(providerId)).execute().requireData()
     }
 
     override suspend fun pickerPrefs(): AiPickerPrefs = apollo.query(AiPickerPrefsQuery()).execute().requireData().let { d ->
@@ -151,12 +226,15 @@ class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloCl
         name = name,
         kind = AiProviderKind.safeValueOf(kind),
         baseUrl = baseUrl,
-        models = models,
+        // 修改时不带:模型在模型页里管,带了会把没列的都停掉
+        models = Optional.presentIfNotNull(models),
         key = Optional.presentIfNotNull(key),
     )
 
     override suspend fun createProvider(draft: AiProviderDraft) {
-        apollo.mutation(CreateAiProviderMutation(draft.input())).execute().requireData()
+        val id = apollo.mutation(CreateAiProviderMutation(draft.input())).execute().requireData().createAiProvider.id
+        // 顺手从上游拉一次:其余模型作为新的存下(不启用),补上资料;拉不到不碍事
+        runCatching { syncModels(id) }
     }
 
     override suspend fun updateProvider(id: String, draft: AiProviderDraft) {

@@ -346,9 +346,15 @@ data class SendArgs(
     val provider: Provider,
     val model: String,
     val mode: String,
+    /** 这个模型的资料(doc/40),交给 tau:上下文长度开自动压缩、看不了图的把图换成文字、默认思考档位;不知道的不带 */
+    val modelInfo: ModelInfo? = null,
 ) {
     @Serializable
     data class Provider(val id: String, val name: String, val kind: String, val baseUrl: String, val site: Boolean)
+
+    /** 字段名和网页 runtime.ts 的 ModelInfo 一样;null 的不编码(json 的 explicitNulls = false) */
+    @Serializable
+    data class ModelInfo(val contextWindow: Int? = null, val maxOutput: Int? = null, val vision: Boolean? = null, val thinking: String? = null)
 }
 
 @Immutable

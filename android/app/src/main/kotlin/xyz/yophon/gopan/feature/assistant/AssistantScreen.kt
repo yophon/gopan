@@ -85,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.assistant.AssistantApproval
@@ -119,6 +120,10 @@ fun AssistantScreen(
     val openRef: (RefNode) -> Unit = { node -> if (node.folder) onOpenFolder(node.id) else onOpenPreview(node.id) }
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ChatImages.MAX)) { uris ->
         if (uris.isNotEmpty()) viewModel.addImages(uris)
+    }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onVisible()
+        onStopOrDispose { }
     }
     val waiting = chat.running && chat.live.isEmpty() && chat.approval == null
 
@@ -297,6 +302,12 @@ private fun ModelSheet(
     val groups = AssistantLogic.pickerGroups(ui.available, ui.favorites, query, siteLabel, mineLabel, favLabel)
     val currentKey = ui.current?.let { AssistantLogic.pickValue(it.first, it.second) }
     val favSet = ui.favorites.toSet()
+    val capLabels = AssistantLogic.CapLabels(
+        vision = stringResource(R.string.assistant_cap_vision),
+        tools = stringResource(R.string.assistant_cap_tools),
+        thinking = stringResource(R.string.assistant_cap_thinking),
+    )
+    val hasImages = ui.pendingImages.isNotEmpty()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxHeight(0.85f).testTag("assistant_model_sheet")) {
             Text(
@@ -326,22 +337,51 @@ private fun ModelSheet(
                     }
                     items(g.rows, key = { (if (it.inFavorites) "f:" else "m:") + it.key }) { r ->
                         val on = r.key == currentKey
+                        val info = r.info
+                        // 附了图、这个模型看不了图:变灰、标出来,仍然能选(发出去时 tau 把图换成一句文字)
+                        val noVision = hasImages && info?.vision == false
+                        val caps = AssistantLogic.capsText(info, capLabels)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(r.provider, r.model) }
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onPick(r.provider, r.model) }
+                                .alpha(if (noVision) 0.5f else 1f)
                                 .padding(start = 16.dp, end = 4.dp),
                         ) {
                             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                                 if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             }
-                            Text(
-                                r.model,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (on) FontWeight.SemiBold else null,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(start = 4.dp),
-                            )
+                            Column(Modifier.weight(1f).padding(start = 4.dp, top = 4.dp, bottom = 4.dp)) {
+                                Text(
+                                    r.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (on) FontWeight.SemiBold else null,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val notes = listOfNotNull(
+                                    stringResource(R.string.assistant_cap_no_vision).takeIf { noVision },
+                                    caps.ifEmpty { null },
+                                )
+                                if (notes.isNotEmpty() || info?.tools == false) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (info?.tools == false) {
+                                            Text(
+                                                stringResource(R.string.assistant_cap_no_tools),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.padding(end = 6.dp),
+                                            )
+                                        }
+                                        Text(
+                                            notes.joinToString(" · "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
                             if (r.inFavorites) {
                                 Text(
                                     r.provider.name,

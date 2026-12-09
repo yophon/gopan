@@ -26,6 +26,19 @@ type Activity struct {
 	UndoneAt   pgtype.Timestamptz
 }
 
+type AiCatalogModel struct {
+	Provider string
+	Model    string
+	Data     []byte
+}
+
+type AiCatalogProvider struct {
+	ID   string
+	Name string
+	Api  string
+	Host string
+}
+
 type AiConversation struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
@@ -51,6 +64,21 @@ type AiMemory struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type AiModel struct {
+	ProviderID   uuid.UUID
+	Model        string
+	DisplayName  string
+	Enabled      bool
+	Sort         int32
+	Source       string
+	FirstSeenAt  pgtype.Timestamptz
+	MissingSince pgtype.Timestamptz
+	Meta         []byte
+	MetaSrc      string
+	Override     []byte
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type AiPref struct {
 	UserID    uuid.UUID
 	Favorites []string
@@ -63,7 +91,6 @@ type AiProvider struct {
 	Name        string
 	Kind        string
 	BaseUrl     string
-	Models      []string
 	KeyEnc      []byte
 	DailyTokens int64
 	CreatedAt   pgtype.Timestamptz
@@ -72,6 +99,13 @@ type AiProvider struct {
 	StateReason string
 	StateAt     pgtype.Timestamptz
 	Sort        int32
+	SyncedAt    pgtype.Timestamptz
+	ReviewedAt  pgtype.Timestamptz
+	LastOkAt    pgtype.Timestamptz
+	LastErrorAt pgtype.Timestamptz
+	LastError   string
+	LatencyMs   *int32
+	Balance     []byte
 }
 
 type AiRun struct {
@@ -94,6 +128,7 @@ type AiUsage struct {
 	Requests     int32
 	InputTokens  int64
 	OutputTokens int64
+	Model        string
 }
 
 type AppPassword struct {

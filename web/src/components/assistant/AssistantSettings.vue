@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Edit, Plus, Rank } from '@element-plus/icons-vue'
+import { Delete, Plus, Rank } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 
 import { getErrorMessage, request } from '@/api/client'
@@ -19,6 +19,9 @@ import {
 import { moved, useDragSort } from '@/composables/dragSort'
 import { loadMode, saveMode, type ConnectionMode } from '@/assistant/state'
 import { isDesktop } from '@/desktop/bridge'
+import { formatBalance, healthState, healthTitle, hostOf, modelCountText } from '@/assistant/models'
+import { formatRelative } from '@/utils/format'
+import AiProviderDrawer from './AiProviderDrawer.vue'
 import AiProviderForm from './AiProviderForm.vue'
 
 /** 助手设置:助手记得的(doc/38)、连接方式(这台设备)、自己的模型服务;权限在「MCP 访问」里 */
@@ -44,15 +47,23 @@ function setMode(v: ConnectionMode) {
   emit('mode', v)
 }
 
+// 自己的服务:点一行拉出详情(模型 / 连接 / 用量,doc/40);添加走两步
 const formOpen = ref(false)
-const editing = ref<AiProviderFieldsFragment | null>(null)
+const drawerOpen = ref(false)
+const current = ref<string | null>(null)
 function add() {
-  editing.value = null
   formOpen.value = true
 }
-function edit(p: AiProviderFieldsFragment) {
-  editing.value = p
-  formOpen.value = true
+function openDrawer(id: string) {
+  current.value = id
+  drawerOpen.value = true
+}
+function created(id: string) {
+  void queryClient.invalidateQueries({ queryKey: ['aiProviders'] })
+  openDrawer(id)
+}
+function mineMeta(p: AiProviderFieldsFragment): string {
+  return [hostOf(p.baseUrl), modelCountText(p.models.length, p.modelCount), formatBalance(p.balance)].filter(Boolean).join(' · ')
 }
 // 启停、排序(doc/40):停用的不出现在选模型面板里
 const switching = ref<string | null>(null)
@@ -190,12 +201,15 @@ const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : St
         >
           <el-icon><Rank /></el-icon>
         </span>
-        <div class="main">
+        <div class="main clickable" title="点开看模型、连接和用量" @click="openDrawer(p.id)">
           <div class="name">
+            <span class="dot" :class="healthState(p.health)" :title="healthTitle(p.health, formatRelative)" />
             {{ p.name }}<el-tag v-if="!p.hasKey" size="small" type="warning" class="tag">没填 key</el-tag>
-            <el-tag v-if="p.state !== 'ON'" size="small" type="info" class="tag">已停用</el-tag>
+            <el-tag v-if="p.state === 'OFF'" size="small" type="info" class="tag">已停用</el-tag>
+            <el-tag v-else-if="p.state === 'AUTO_OFF'" size="small" type="danger" class="tag">自动停用{{ p.stateReason ? `:${p.stateReason}` : '' }}</el-tag>
+            <el-tag v-if="p.newModels > 0" size="small" type="success" effect="plain" class="tag">新 {{ p.newModels }}</el-tag>
           </div>
-          <div class="meta">{{ p.baseUrl }} · {{ p.models.join('、') }}</div>
+          <div class="meta">{{ mineMeta(p) }}</div>
         </div>
         <el-switch
           :model-value="p.state === 'ON'"
@@ -203,7 +217,6 @@ const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : St
           :title="p.state === 'ON' ? '停用:选模型面板里不出现' : '启用'"
           @update:model-value="(v) => setOn(p, v as boolean)"
         />
-        <el-button text :icon="Edit" title="修改" @click="edit(p)" />
         <el-button text :icon="Delete" title="删除" @click="remove(p)" />
       </div>
       <el-button :icon="Plus" @click="add">添加</el-button>
@@ -213,7 +226,8 @@ const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : St
       <el-button @click="openPermissions">权限设置</el-button>
       <el-button type="primary" @click="visible = false">完成</el-button>
     </template>
-    <AiProviderForm v-model="formOpen" :provider="editing" @saved="queryClient.invalidateQueries({ queryKey: ['aiProviders'] })" />
+    <AiProviderForm v-model="formOpen" @saved="created" />
+    <AiProviderDrawer v-model="drawerOpen" :provider-id="current" @changed="queryClient.invalidateQueries({ queryKey: ['aiProviders'] })" />
   </el-dialog>
 </template>
 
@@ -249,6 +263,27 @@ h4 {
 .row.off .name,
 .row.off .meta {
   color: var(--el-text-color-placeholder);
+}
+.clickable {
+  cursor: pointer;
+}
+.clickable:hover .name {
+  color: var(--el-color-primary);
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--el-text-color-placeholder);
+  vertical-align: middle;
+}
+.dot.ok {
+  background: var(--el-color-success);
+}
+.dot.error {
+  background: var(--el-color-danger);
 }
 .grip {
   display: inline-flex;

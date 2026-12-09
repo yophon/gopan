@@ -1,5 +1,23 @@
 # 助手(doc/33):模型服务、权限、对话记录
 
+fragment AiModelFields on AiModel {
+  id
+  name
+  enabled
+  source
+  isNew
+  missing
+  vision
+  tools
+  reasoning
+  contextWindow
+  maxOutput
+  price { input output cacheRead currency }
+  thinking
+  metaSource
+  overridden
+}
+
 fragment AiProviderFields on AiProvider {
   id
   name
@@ -14,7 +32,30 @@ fragment AiProviderFields on AiProvider {
   stateReason
   stateAt
   sort
+  modelCount
+  newModels
+  syncedAt
+  health { lastOkAt lastErrorAt lastError latencyMs }
+  balance { amount used currency unlimited at }
   updatedAt
+  # 启用的模型和资料(选模型面板、交给 tau 用)
+  modelList { ...AiModelFields }
+}
+
+# 详情抽屉:全部模型(要能管这家)
+fragment AiProviderDetailFields on AiProvider {
+  ...AiProviderFields
+  allModels: modelList(all: true) { ...AiModelFields }
+}
+
+fragment AiCheckResultFields on AiCheckResult {
+  ok
+  status
+  message
+  latencyMs
+  keyUnverified
+  reply
+  models { ...AiModelFields }
 }
 
 query AiProviders {
@@ -53,6 +94,58 @@ mutation SetAiProviderState($id: ID!, $on: Boolean!) {
 
 mutation ReorderAiProviders($ids: [ID!]!) {
   reorderAiProviders(ids: $ids)
+}
+
+# ---------- 逐个管模型、检查连接、余额、用量(doc/40) ----------
+
+query AiProvider($id: ID!) {
+  aiProvider(id: $id) { ...AiProviderDetailFields }
+}
+
+mutation CheckAiProvider($id: ID, $draft: AiProviderInput) {
+  checkAiProvider(id: $id, draft: $draft) { ...AiCheckResultFields }
+}
+
+mutation SyncAiModels($id: ID!) {
+  syncAiModels(id: $id) { ...AiProviderDetailFields }
+}
+
+mutation AddAiModels($providerId: ID!, $ids: [String!]!) {
+  addAiModels(providerId: $providerId, ids: $ids) { ...AiProviderDetailFields }
+}
+
+mutation UpdateAiModels($providerId: ID!, $changes: [AiModelChange!]!) {
+  updateAiModels(providerId: $providerId, changes: $changes) { ...AiProviderDetailFields }
+}
+
+mutation ReorderAiModels($providerId: ID!, $ids: [String!]!) {
+  reorderAiModels(providerId: $providerId, ids: $ids) { ...AiProviderDetailFields }
+}
+
+mutation MarkAiModelsReviewed($providerId: ID!) {
+  markAiModelsReviewed(providerId: $providerId)
+}
+
+mutation TestAiModel($providerId: ID!, $model: String!) {
+  testAiModel(providerId: $providerId, model: $model) { ...AiCheckResultFields }
+}
+
+mutation RefreshAiBalance($id: ID!) {
+  refreshAiBalance(id: $id) { ...AiProviderDetailFields }
+}
+
+query AiUsageReport($providerId: ID!, $days: Int) {
+  aiUsageReport(providerId: $providerId, days: $days) {
+    day
+    userId
+    userName
+    model
+    requests
+    inputTokens
+    outputTokens
+    cost
+    currency
+  }
 }
 
 query AiPickerPrefs {

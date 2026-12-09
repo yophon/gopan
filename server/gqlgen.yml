@@ -19,6 +19,14 @@ resolver:
 omit_gqlgen_version_in_file_notice: true
 
 models:
+  AiProvider:
+    extraFields:
+      Manage:
+        type: bool
+        description: "转换器置位:当前用户能管这家(自己的,或管理员看站点的);modelList(all) 按它给全部"
+    fields:
+      modelList:
+        resolver: true
   Node:
     extraFields:
       InList:

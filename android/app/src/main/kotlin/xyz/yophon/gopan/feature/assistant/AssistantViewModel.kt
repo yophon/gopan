@@ -135,6 +135,13 @@ class AssistantViewModel @Inject constructor(
 
     fun setOnServer(on: Boolean) = engine.setOnServer(on)
 
+    private var started = false
+
+    /** 回到这一页(比如从助手设置回来):服务、启用的模型可能改过,重新取;第一次 init 里已经取了 */
+    fun onVisible() {
+        if (started) refreshProviders() else started = true
+    }
+
     fun refreshProviders() {
         viewModelScope.launch {
             runCatching { repo.providers() }
@@ -181,6 +188,7 @@ class AssistantViewModel @Inject constructor(
                 provider = SendArgs.Provider(provider.id, provider.name, provider.kind, provider.baseUrl, provider.site),
                 model = model,
                 mode = if (_ui.value.direct && !provider.site) "direct" else "proxy",
+                modelInfo = AssistantLogic.modelInfo(provider.info(model)),
             ),
         )
         return true

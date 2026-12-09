@@ -2,11 +2,66 @@ package xyz.yophon.gopan.feature.assistant
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import xyz.yophon.gopan.core.assistant.AiModelInfo
 import xyz.yophon.gopan.core.assistant.AiProvider
+import xyz.yophon.gopan.core.assistant.AssistantHost
+import xyz.yophon.gopan.core.assistant.SendArgs
 
 class AssistantLogicTest {
     private fun provider(id: String, vararg models: String, site: Boolean = false, state: String = "ON") =
         AiProvider(id, "P$id", "OPENAI", "https://x/v1", models.toList(), hasKey = true, site = site, dailyTokens = 0, usedTokens = 0, state = state)
+
+    private val labels = AssistantLogic.CapLabels(vision = "图", tools = "工具", thinking = "思考")
+
+    @Test
+    fun capsTextSkipsWhatIsUnknown() {
+        val full = AiModelInfo("m", vision = true, tools = true, reasoning = listOf("low", "high"), contextWindow = 1_048_576)
+        assertThat(AssistantLogic.capsText(full, labels)).isEqualTo("图 · 工具 · 思考 · 1M")
+        // 不知道的、明确没有的都不写;没有思考档位(空列表)也不写
+        assertThat(AssistantLogic.capsText(AiModelInfo("m", vision = false, tools = null, reasoning = emptyList(), contextWindow = 131_072), labels)).isEqualTo("128K")
+        assertThat(AssistantLogic.capsText(AiModelInfo("m"), labels)).isEmpty()
+        assertThat(AssistantLogic.capsText(null, labels)).isEmpty()
+    }
+
+    @Test
+    fun formatsTokenCounts() {
+        assertThat(AssistantLogic.formatTokens(1_048_576)).isEqualTo("1M")
+        assertThat(AssistantLogic.formatTokens(2_097_152)).isEqualTo("2M")
+        assertThat(AssistantLogic.formatTokens(1_500_000)).isEqualTo("1.5M")
+        assertThat(AssistantLogic.formatTokens(1_000_000)).isEqualTo("1M")
+        assertThat(AssistantLogic.formatTokens(131_072)).isEqualTo("128K")
+        assertThat(AssistantLogic.formatTokens(200_000)).isEqualTo("200K")
+        assertThat(AssistantLogic.formatTokens(262_144)).isEqualTo("256K")
+        assertThat(AssistantLogic.formatTokens(512)).isEqualTo("512")
+    }
+
+    @Test
+    fun modelInfoForTauOnlyWhenSomethingIsKnown() {
+        assertThat(AssistantLogic.modelInfo(null)).isNull()
+        assertThat(AssistantLogic.modelInfo(AiModelInfo("m", name = "M", tools = true))).isNull()
+        assertThat(AssistantLogic.modelInfo(AiModelInfo("m", vision = false, contextWindow = 64_000, maxOutput = 8_000, thinking = "high")))
+            .isEqualTo(SendArgs.ModelInfo(contextWindow = 64_000, maxOutput = 8_000, vision = false, thinking = "high"))
+    }
+
+    @Test
+    fun modelInfoJsonLeavesOutUnknowns() {
+        // 和网页 runtime.ts 的 ModelInfo 对得上:字段名一样,null 的不编码
+        val args = SendArgs("hi", "", provider = SendArgs.Provider("p", "P", "OPENAI", "https://x/v1", site = true), model = "m", mode = "proxy",
+            modelInfo = SendArgs.ModelInfo(contextWindow = 1000, vision = false))
+        val text = AssistantHost.json.encodeToString(SendArgs.serializer(), args)
+        assertThat(text).contains("\"modelInfo\":{\"contextWindow\":1000,\"vision\":false}")
+        val none = AssistantHost.json.encodeToString(SendArgs.serializer(), args.copy(modelInfo = null))
+        assertThat(none).doesNotContain("modelInfo")
+    }
+
+    @Test
+    fun pickerSearchesDisplayNamesToo() {
+        val p = provider("a", "ds-v4").copy(modelInfos = listOf(AiModelInfo("ds-v4", name = "DeepSeek 旗舰")))
+        val groups = AssistantLogic.pickerGroups(listOf(p), emptyList(), "旗舰", "站点", "我的", "收藏")
+        assertThat(groups.single().rows.single().let { it.model to it.name }).isEqualTo("ds-v4" to "DeepSeek 旗舰")
+        // 没有资料时显示名就是 id
+        assertThat(AssistantLogic.pickerGroups(listOf(provider("b", "x")), emptyList(), "", "站点", "我的", "收藏").single().rows.single().name).isEqualTo("x")
+    }
 
     @Test
     fun pickableDropsDisabledAndEmpty() {

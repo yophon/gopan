@@ -18,6 +18,7 @@ import { createGoogleTransport } from '@yophon/tau-ext-provider-google'
 import { createOpenAIResponsesTransport } from '@yophon/tau-ext-provider-openai-responses'
 
 import { FILE_TOOL_METAS, fileTools } from './files'
+import { tauModelConfig, type ModelInfo, type TauModelConfig } from './models'
 import { GopanFs, mcpCaller } from './gopan-fs'
 import { decide, MCP_SERVER, scopePermissions, toolMetas, type AccessGroup, type ToolMeta } from './policy'
 
@@ -82,6 +83,8 @@ export interface AssistantOptions {
   origin: string
   provider: ProviderView
   model: string
+  /** 这个模型的资料(doc/40 四):上下文长度、输出上限、能不能看图、默认思考档位;不知道的不给 */
+  modelInfo?: ModelInfo | null
   mode: ConnectionMode
   conversationId: string
   store: GopanSessionStore
@@ -139,16 +142,18 @@ function gopanFetch(origin: string, base: PlatformFetch, deps: AssistantDeps, ex
   }
 }
 
-function transportFor(o: AssistantOptions, baseUrl: string, apiKey: string, platform: Platform): ChatTransport | undefined {
+function transportFor(o: AssistantOptions, baseUrl: string, apiKey: string, platform: Platform, mc: TauModelConfig): ChatTransport | undefined {
   const common = { model: o.model, baseUrl, apiKey, provider: o.provider.name }
+  // 看不了图的模型:图换成一句文字说明(Anthropic 的传输没有这一项,它家的模型都能看图)
+  const input = mc.input ? { input: mc.input } : {}
   switch (o.provider.kind) {
     case 'ANTHROPIC':
       // 浏览器里直连 Anthropic 要显式声明(它才回跨域头)
       return createAnthropicTransport({ ...common, headers: o.mode === 'direct' ? { 'anthropic-dangerous-direct-browser-access': 'true' } : undefined }, platform)
     case 'GOOGLE':
-      return createGoogleTransport(common, platform)
+      return createGoogleTransport({ ...common, ...input }, platform)
     case 'OPENAI_RESPONSES':
-      return createOpenAIResponsesTransport(common, platform)
+      return createOpenAIResponsesTransport({ ...common, ...input }, platform)
     default:
       return undefined // OpenAI 兼容:内核自带
   }
@@ -207,9 +212,20 @@ export async function createAssistant(o: AssistantOptions, deps: AssistantDeps):
 
   const restored = await restoreSession(o.store)
   const session = await SessionRecorder.open(o.store)
+  // 模型资料(doc/40 四):上下文长度打开自动压缩,输出上限给总结请求,看不了图的不发图,默认思考档位
+  const mc = tauModelConfig(o.modelInfo)
   const agent = new Agent({
-    config: { baseUrl, apiKey: proxied ? undefined : apiKey, model: o.model, provider: o.provider.name },
-    transport: transportFor(o, baseUrl, apiKey, platform),
+    config: {
+      baseUrl,
+      apiKey: proxied ? undefined : apiKey,
+      model: o.model,
+      provider: o.provider.name,
+      ...(mc.contextWindow ? { contextWindow: mc.contextWindow } : {}),
+      ...(mc.maxOutputTokens ? { maxOutputTokens: mc.maxOutputTokens } : {}),
+      ...(mc.input ? { input: mc.input } : {}),
+    },
+    transport: transportFor(o, baseUrl, apiKey, platform, mc),
+    ...(mc.thinkingLevel ? { thinkingLevel: mc.thinkingLevel } : {}),
     platform,
     systemPrompt: o.systemPrompt,
     tools: files,

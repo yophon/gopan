@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowDown, Check, Search, Star, StarFilled } from '@element-plus/icons-vue'
 
 import type { AiProviderFieldsFragment } from '@/api/gen/graphql'
+import { capLabels, formatContext, modelTitle, type ModelMeta } from '@/assistant/models'
 
 /**
  * 选模型(doc/40 一):收藏在前,再按服务分组(组名吸顶),顶上能搜,↑↓ 回车选、Esc 关。
@@ -18,6 +19,8 @@ const props = defineProps<{
   favorites: string[]
   disabled?: boolean
   mobile?: boolean
+  /** 输入框里已经附了图:看不了图的模型变灰、标出来(仍能选) */
+  hasImages?: boolean
 }>()
 const emit = defineEmits<{
   (e: 'pick', providerId: string, model: string): void
@@ -37,7 +40,14 @@ const keyOf = (providerId: string, model: string) => `${providerId}|${model}`
 const favSet = computed(() => new Set(props.favorites))
 const currentKey = computed(() => (props.current ? keyOf(props.current.providerId, props.current.model) : ''))
 const currentProvider = computed(() => props.providers.find((p) => p.id === props.current?.providerId))
-const label = computed(() => props.staleLabel || props.current?.model || '选模型')
+
+/** 这家服务启用的模型和资料;老服务端没有 modelList 时只有 id */
+function metasOf(p: AiProviderFieldsFragment): ModelMeta[] {
+  if (p.modelList?.length) return p.modelList
+  return p.models.map((id) => ({ id, name: id }))
+}
+const currentMeta = computed(() => (currentProvider.value ? metasOf(currentProvider.value).find((m) => m.id === props.current?.model) : undefined))
+const label = computed(() => props.staleLabel || currentMeta.value?.name || props.current?.model || '选模型')
 const title = computed(() => (props.staleLabel ? '' : currentProvider.value ? `${currentProvider.value.name} · ${props.current?.model}` : ''))
 
 interface Row {
@@ -45,8 +55,30 @@ interface Row {
   key: string
   providerId: string
   model: string
+  meta: ModelMeta
   /** 收藏组里的行带上服务名,免得同名模型分不清 */
   hint: string
+  /** 灰色小字:图 · 工具 · 思考 · 128K */
+  caps: string
+  noTools: boolean
+  noVision: boolean
+  title: string
+}
+
+function rowOf(p: AiProviderFieldsFragment, m: ModelMeta, inFavorites: boolean): Row {
+  const key = keyOf(p.id, m.id)
+  return {
+    id: inFavorites ? `fav:${key}` : `${p.id}:${m.id}`,
+    key,
+    providerId: p.id,
+    model: m.id,
+    meta: m,
+    hint: inFavorites ? p.name : '',
+    caps: [...capLabels(m), formatContext(m.contextWindow)].filter(Boolean).join(' · '),
+    noTools: m.tools === false,
+    noVision: m.vision === false,
+    title: modelTitle(m),
+  }
 }
 interface Group {
   id: string
@@ -56,7 +88,8 @@ interface Group {
 
 const groups = computed<Group[]>(() => {
   const q = query.value.trim().toLowerCase()
-  const match = (p: AiProviderFieldsFragment, m: string) => !q || m.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
+  const match = (p: AiProviderFieldsFragment, m: ModelMeta) =>
+    !q || m.id.toLowerCase().includes(q) || m.name.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
   const byId = new Map(props.providers.map((p) => [p.id, p]))
   const out: Group[] = []
   const favRows: Row[] = []
@@ -64,11 +97,12 @@ const groups = computed<Group[]>(() => {
     const [providerId = '', ...rest] = key.split('|')
     const model = rest.join('|')
     const p = byId.get(providerId)
-    if (p && p.models.includes(model) && match(p, model)) favRows.push({ id: `fav:${key}`, key, providerId, model, hint: p.name })
+    const m = p ? metasOf(p).find((x) => x.id === model) : undefined
+    if (p && m && match(p, m)) favRows.push(rowOf(p, m, true))
   }
   if (favRows.length) out.push({ id: 'fav', title: '收藏', rows: favRows })
   for (const p of props.providers) {
-    const rows = p.models.filter((m) => match(p, m)).map((m) => ({ id: `${p.id}:${m}`, key: keyOf(p.id, m), providerId: p.id, model: m, hint: '' }))
+    const rows = metasOf(p).filter((m) => match(p, m)).map((m) => rowOf(p, m, false))
     if (rows.length) out.push({ id: p.id, title: `${p.site ? '站点' : '我的'} · ${p.name}`, rows })
   }
   return out
@@ -162,12 +196,16 @@ const indexOf = (r: Row) => flat.value.indexOf(r)
               role="option"
               :data-row="indexOf(r)"
               :aria-selected="r.key === currentKey"
-              :class="{ active: indexOf(r) === active, on: r.key === currentKey }"
+              :class="{ active: indexOf(r) === active, on: r.key === currentKey, dim: hasImages && r.noVision }"
+              :title="r.title"
               @mousemove="active = indexOf(r)"
               @click="choose(r)"
             >
               <el-icon class="check"><Check v-if="r.key === currentKey" /></el-icon>
-              <span class="name">{{ r.model }}</span>
+              <span class="name">{{ r.meta.name }}</span>
+              <span v-if="hasImages && r.noVision" class="warn">看不了图</span>
+              <span v-if="r.noTools" class="warn danger">不能调工具</span>
+              <span v-if="r.caps" class="caps">{{ r.caps }}</span>
               <span v-if="r.hint" class="hint">{{ r.hint }}</span>
               <button
                 type="button"
@@ -203,11 +241,18 @@ const indexOf = (r: Row) => flat.value.indexOf(r)
                 role="option"
                 :data-row="indexOf(r)"
                 :aria-selected="r.key === currentKey"
-                :class="{ on: r.key === currentKey }"
+                :class="{ on: r.key === currentKey, dim: hasImages && r.noVision }"
                 @click="choose(r)"
               >
                 <el-icon class="check"><Check v-if="r.key === currentKey" /></el-icon>
-                <span class="name">{{ r.model }}</span>
+                <span class="main-col">
+                  <span class="name">{{ r.meta.name }}</span>
+                  <span class="sub">
+                    <span v-if="hasImages && r.noVision" class="warn">看不了图</span>
+                    <span v-if="r.noTools" class="warn danger">不能调工具</span>
+                    <span v-if="r.caps" class="caps">{{ r.caps }}</span>
+                  </span>
+                </span>
                 <span v-if="r.hint" class="hint">{{ r.hint }}</span>
                 <button
                   type="button"
@@ -347,6 +392,48 @@ const indexOf = (r: Row) => flat.value.indexOf(r)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.model-picker-pop .row .caps,
+.model-picker-drawer .row .caps {
+  flex: none;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+.model-picker-pop .row .warn,
+.model-picker-drawer .row .warn {
+  flex: none;
+  color: var(--el-color-warning);
+  font-size: 12px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+.model-picker-pop .row .warn.danger,
+.model-picker-drawer .row .warn.danger {
+  color: var(--el-color-danger);
+}
+.model-picker-pop .row.dim .name,
+.model-picker-drawer .row.dim .name {
+  color: var(--el-text-color-placeholder);
+}
+.model-picker-drawer .row .main-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 0;
+}
+.model-picker-drawer .row .main-col .name {
+  flex: none;
+}
+.model-picker-drawer .row .sub {
+  display: flex;
+  gap: 6px;
+  min-height: 0;
+}
+.model-picker-drawer .row .sub:empty {
+  display: none;
 }
 .model-picker-pop .row .hint,
 .model-picker-drawer .row .hint {

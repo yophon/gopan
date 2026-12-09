@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -36,7 +37,22 @@ const (
 	aiProxyMaxRequest = 10 * time.Minute
 )
 
-var googleChatPath = regexp.MustCompile(`^(v1beta/|v1/)?models/[^/]+:(stream)?[gG]enerateContent$`)
+var googleChatPath = regexp.MustCompile(`^(v1beta/|v1/)?models/([^/]+):(stream)?[gG]enerateContent$`)
+
+// requestModel 请求的是哪个模型:Google 在路径里,别的在请求体的 model(doc/40:只转启用着的模型)。
+func requestModel(kind, path string, body []byte) string {
+	if kind == "google" {
+		if m := googleChatPath.FindStringSubmatch(path); m != nil {
+			return m[2]
+		}
+		return ""
+	}
+	var v struct {
+		Model string `json:"model"`
+	}
+	_ = json.Unmarshal(body, &v)
+	return v.Model
+}
 
 // aiChatPath 这类服务的对话接口;别的路径一律不转。
 func aiChatPath(kind, path string) bool {
@@ -148,6 +164,11 @@ func (p *aiProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeArchiveErr(w, &service.Error{Code: "INVALID_INPUT", Message: "请求太大"}, http.StatusRequestEntityTooLarge)
 		return
 	}
+	model := requestModel(target.Provider.Kind, path, body)
+	if !slices.Contains(target.Provider.Models, model) {
+		writeServiceErr(w, &service.Error{Code: "AI_MODEL_OFF", Message: "这个模型没启用"})
+		return
+	}
 	if target.Provider.Kind == "openai" {
 		body = withIncludeUsage(body)
 	}
@@ -174,12 +195,17 @@ func (p *aiProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if target.Provider.Site() {
 		client = p.open
 	}
+	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
 		slog.Warn("ai proxy", "provider", providerID, "err", err)
 		msg := "连不上模型服务"
 		if errors.Is(err, fetcher.ErrBlocked) {
 			msg = "模型服务的地址不允许访问(内网地址)"
+		}
+		// 用户自己取消的不算出错
+		if r.Context().Err() == nil {
+			p.ai.RecordFailure(context.WithoutCancel(r.Context()), providerID, 0, nil, err)
 		}
 		writeArchiveErr(w, &service.Error{Code: "AI_UPSTREAM", Message: msg}, http.StatusBadGateway)
 		return
@@ -198,9 +224,13 @@ func (p *aiProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	meter := &usageMeter{}
 	buf := make([]byte, 16<<10)
+	var firstByte time.Duration
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
+			if firstByte == 0 {
+				firstByte = time.Since(start)
+			}
 			meter.Write(buf[:n])
 			if _, werr := w.Write(buf[:n]); werr != nil {
 				break
@@ -212,13 +242,24 @@ func (p *aiProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	meter.finish()
+	recCtx, recCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer recCancel()
 	if resp.StatusCode < 300 {
-		recCtx, recCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer recCancel()
-		if err := p.ai.RecordUsage(recCtx, ident.UserID, providerID, meter.input, meter.output); err != nil {
+		if err := p.ai.RecordUsage(recCtx, ident.UserID, providerID, model, meter.input, meter.output); err != nil {
 			slog.Warn("ai usage", "err", err)
 		}
+		if firstByte == 0 {
+			firstByte = time.Since(start)
+		}
+		p.ai.RecordOK(recCtx, providerID, firstByte)
+		return
 	}
+	// 上游回了错:记下来,确定是 key 或钱的问题就自动停用(doc/40);只看上游的回应
+	head := meter.whole.Bytes()
+	if len(head) > 4<<10 {
+		head = head[:4<<10]
+	}
+	p.ai.RecordFailure(recCtx, providerID, resp.StatusCode, head, nil)
 }
 
 func setAIKey(req *http.Request, kind, key string) {

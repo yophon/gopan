@@ -1475,7 +1475,129 @@ type AiProvider {
   stateAt: Time
   # 排序:站点的、每人自己的各排各的,小的在前
   sort: Int!
+  # all = true 时给全部(要能管这家:自己的,或管理员看站点的);否则只给启用的。都按排好的顺序(doc/40)
+  modelList(all: Boolean = false): [AiModel!]!
+  # 模型行的总数(能管这家的人);别人是启用的个数
+  modelCount: Int!
+  # 上游有、还没看过的模型数(能管这家的人才有,别人是 0)
+  newModels: Int!
+  # 上次从上游拉模型列表的时间
+  syncedAt: Time
+  # 健康和余额:能管这家的人才看得到,别人为 null
+  health: AiHealth
+  balance: AiBalance
   updatedAt: Time!
+}
+
+enum AiModelSource { UPSTREAM, MANUAL }
+
+# 一个模型(doc/40)。资料是生效值:手改的盖在自动得来的上面;不知道的为 null
+type AiModel {
+  # 上游的模型 id,对话里存的也是它
+  id: String!
+  # 显示名;没设就是 id
+  name: String!
+  enabled: Boolean!
+  source: AiModelSource!
+  # 上游有、管理员还没看过(拉来的、没启用、在上次看过之后才出现)
+  isNew: Boolean!
+  # 上次从上游拉列表时没有它
+  missing: Boolean!
+  vision: Boolean
+  tools: Boolean
+  # 思考档位(上游 / models.dev 的写法,如 low、high、max);null = 不知道,[] = 没有思考
+  reasoning: [String!]
+  contextWindow: Int
+  maxOutput: Int
+  price: AiPrice
+  # 默认思考档位,tau 的写法:none / minimal / low / medium / high / xhigh / max;手改的才有
+  thinking: String
+  # 自动资料从哪来:UPSTREAM / MODELS_DEV;都没有为空串
+  metaSource: String!
+  # 哪些项是手改的:vision / tools / reasoning / contextWindow / maxOutput / price / thinking
+  overridden: [String!]!
+}
+
+# 每百万 token 的价格
+type AiPrice {
+  input: Float
+  output: Float
+  cacheRead: Float
+  currency: String!
+}
+
+# 转发时顺手记的(doc/40 三)
+type AiHealth {
+  lastOkAt: Time
+  lastErrorAt: Time
+  # 上次出错:状态码和上游原话的前 300 个字;没出过错为空串
+  lastError: String!
+  # 上次成功的首字耗时(毫秒)
+  latencyMs: Int
+}
+
+# 余额(免费的查询接口):amount 是剩下的;中转站给的是「已用 / 总额」时 used 有值
+type AiBalance {
+  amount: Float
+  used: Float
+  currency: String!
+  # 中转站的 key 不限额
+  unlimited: Boolean!
+  at: Time!
+}
+
+# 检查连接 / 试一下的结果
+type AiCheckResult {
+  ok: Boolean!
+  # 上游的 HTTP 状态码;连不上为 0
+  status: Int!
+  # 给人看的一句话:「通了 · 11 个模型 · 0.4 秒」「key 不对(401)」……
+  message: String!
+  latencyMs: Int!
+  # 检查连接:上游列表里的模型(带自动资料,不入库);试一下为空
+  models: [AiModel!]!
+  # 不带 key 也拿得到列表:key 对不对这里证明不了
+  keyUnverified: Boolean!
+  # 试一下:模型回的那几个字
+  reply: String!
+}
+
+# 用量的一行(按天、人、模型)
+type AiUsageRow {
+  day: String!
+  userId: ID!
+  userName: String!
+  model: String!
+  requests: Int!
+  inputTokens: Int64!
+  outputTokens: Int64!
+  # 按模型现在的价格估的;没有价格为 null
+  cost: Float
+  currency: String
+}
+
+input AiModelChange {
+  id: String!
+  enabled: Boolean
+  # 显示名;"" = 清掉
+  name: String
+  # 手改资料:给了就整份替换(没带的项就是不手改);不给就不动
+  override: AiModelOverrideInput
+  # 删掉这一行(上游还有的话,下次拉取又会作为新的出现)
+  delete: Boolean
+}
+
+input AiModelOverrideInput {
+  vision: Boolean
+  tools: Boolean
+  reasoning: [String!]
+  contextWindow: Int
+  maxOutput: Int
+  priceInput: Float
+  priceOutput: Float
+  priceCacheRead: Float
+  priceCurrency: String
+  thinking: String
 }
 
 # 一个服务里的一个模型
@@ -1485,11 +1607,12 @@ type AiModelRef {
 }
 
 # key:null = 不变,"" = 清掉;dailyTokens 只对站点提供的有效
+# models:新建时必填(启用这些);修改时不给就不动模型,给了就是「这些启用、按这个顺序,其余停用」(老版本 App 这么用)
 input AiProviderInput {
   name: String!
   kind: AiProviderKind!
   baseUrl: String!
-  models: [String!]!
+  models: [String!]
   key: String
   dailyTokens: Int64 = 0
 }
@@ -1559,6 +1682,10 @@ extend type Query {
   adminAiProviders: [AiProvider!]!
   # 直连用:只给自己的服务的 key;站点提供的一律拒绝
   aiProviderKey(id: ID!): String!
+  # 一家服务:自己的、启用着的站点服务,或管理员看任意站点服务
+  aiProvider(id: ID!): AiProvider!
+  # 用量(doc/40):站点的管理员看所有人,自己的只有自己;days 1–90
+  aiUsageReport(providerId: ID!, days: Int = 30): [AiUsageRow!]!
   # 站点默认模型(doc/40):没选过模型的设备用它;没设或已不可用为 null
   aiDefaultModel: AiModelRef
   # 选模型的收藏,「服务 id|模型 id」,跟账号走
@@ -1588,6 +1715,22 @@ extend type Mutation {
   setAiDefaultModel(providerId: ID!, model: String!): AiModelRef!
   # 整份替换,最多 30 个
   setAiFavorites(keys: [String!]!): [String!]!
+  # 检查连接(免费,只请求模型列表):给 id 查已存的;给 draft 查还没存的(和 id 一起给时 draft 盖上去,key 为 null 用存着的)
+  checkAiProvider(id: ID, draft: AiProviderInput): AiCheckResult!
+  # 从上游拉模型列表(免费):新的加进来不启用,上游没了的标出来,更新资料
+  syncAiModels(id: ID!): AiProvider!
+  # 手动添加(启用);已有的就启用它
+  addAiModels(providerId: ID!, ids: [String!]!): AiProvider!
+  # 成批改模型:启停、显示名、手改资料、删除
+  updateAiModels(providerId: ID!, changes: [AiModelChange!]!): AiProvider!
+  # 按给的顺序排(没给的排在后面,原顺序)
+  reorderAiModels(providerId: ID!, ids: [String!]!): AiProvider!
+  # 看过模型页了:「新」的角标清掉
+  markAiModelsReviewed(providerId: ID!): Boolean!
+  # 试一下(会花一点钱):真发一句 hi,最多回 1 个 token
+  testAiModel(providerId: ID!, model: String!): AiCheckResult!
+  # 查余额(免费的查询接口);查不了 balance 为 null
+  refreshAiBalance(id: ID!): AiProvider!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
   # 整份替换(空串 = 清空),最多 64 KB

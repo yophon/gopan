@@ -112,6 +112,24 @@ type AdminUser struct {
 	CreatedAt     time.Time `json:"createdAt"`
 }
 
+type AiBalance struct {
+	Amount    *float64  `json:"amount,omitempty"`
+	Used      *float64  `json:"used,omitempty"`
+	Currency  string    `json:"currency"`
+	Unlimited bool      `json:"unlimited"`
+	At        time.Time `json:"at"`
+}
+
+type AiCheckResult struct {
+	Ok            bool       `json:"ok"`
+	Status        int        `json:"status"`
+	Message       string     `json:"message"`
+	LatencyMs     int        `json:"latencyMs"`
+	Models        []*AiModel `json:"models"`
+	KeyUnverified bool       `json:"keyUnverified"`
+	Reply         string     `json:"reply"`
+}
+
 type AiConversation struct {
 	ID         string       `json:"id"`
 	Title      string       `json:"title"`
@@ -124,9 +142,62 @@ type AiConversation struct {
 	UpdatedAt  time.Time    `json:"updatedAt"`
 }
 
+type AiHealth struct {
+	LastOkAt    *time.Time `json:"lastOkAt,omitempty"`
+	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	LastError   string     `json:"lastError"`
+	LatencyMs   *int       `json:"latencyMs,omitempty"`
+}
+
+type AiModel struct {
+	ID            string        `json:"id"`
+	Name          string        `json:"name"`
+	Enabled       bool          `json:"enabled"`
+	Source        AiModelSource `json:"source"`
+	IsNew         bool          `json:"isNew"`
+	Missing       bool          `json:"missing"`
+	Vision        *bool         `json:"vision,omitempty"`
+	Tools         *bool         `json:"tools,omitempty"`
+	Reasoning     []string      `json:"reasoning,omitempty"`
+	ContextWindow *int          `json:"contextWindow,omitempty"`
+	MaxOutput     *int          `json:"maxOutput,omitempty"`
+	Price         *AiPrice      `json:"price,omitempty"`
+	Thinking      *string       `json:"thinking,omitempty"`
+	MetaSource    string        `json:"metaSource"`
+	Overridden    []string      `json:"overridden"`
+}
+
+type AiModelChange struct {
+	ID       string                `json:"id"`
+	Enabled  *bool                 `json:"enabled,omitempty"`
+	Name     *string               `json:"name,omitempty"`
+	Override *AiModelOverrideInput `json:"override,omitempty"`
+	Delete   *bool                 `json:"delete,omitempty"`
+}
+
+type AiModelOverrideInput struct {
+	Vision         *bool    `json:"vision,omitempty"`
+	Tools          *bool    `json:"tools,omitempty"`
+	Reasoning      []string `json:"reasoning,omitempty"`
+	ContextWindow  *int     `json:"contextWindow,omitempty"`
+	MaxOutput      *int     `json:"maxOutput,omitempty"`
+	PriceInput     *float64 `json:"priceInput,omitempty"`
+	PriceOutput    *float64 `json:"priceOutput,omitempty"`
+	PriceCacheRead *float64 `json:"priceCacheRead,omitempty"`
+	PriceCurrency  *string  `json:"priceCurrency,omitempty"`
+	Thinking       *string  `json:"thinking,omitempty"`
+}
+
 type AiModelRef struct {
 	ProviderID string `json:"providerId"`
 	Model      string `json:"model"`
+}
+
+type AiPrice struct {
+	Input     *float64 `json:"input,omitempty"`
+	Output    *float64 `json:"output,omitempty"`
+	CacheRead *float64 `json:"cacheRead,omitempty"`
+	Currency  string   `json:"currency"`
 }
 
 type AiProvider struct {
@@ -143,14 +214,22 @@ type AiProvider struct {
 	StateReason string          `json:"stateReason"`
 	StateAt     *time.Time      `json:"stateAt,omitempty"`
 	Sort        int             `json:"sort"`
+	ModelList   []*AiModel      `json:"modelList"`
+	ModelCount  int             `json:"modelCount"`
+	NewModels   int             `json:"newModels"`
+	SyncedAt    *time.Time      `json:"syncedAt,omitempty"`
+	Health      *AiHealth       `json:"health,omitempty"`
+	Balance     *AiBalance      `json:"balance,omitempty"`
 	UpdatedAt   time.Time       `json:"updatedAt"`
+	// 转换器置位:当前用户能管这家(自己的,或管理员看站点的);modelList(all) 按它给全部
+	Manage bool `json:"-"`
 }
 
 type AiProviderInput struct {
 	Name        string         `json:"name"`
 	Kind        AiProviderKind `json:"kind"`
 	BaseURL     string         `json:"baseUrl"`
-	Models      []string       `json:"models"`
+	Models      []string       `json:"models,omitempty"`
 	Key         *string        `json:"key,omitempty"`
 	DailyTokens *int64         `json:"dailyTokens,omitempty"`
 }
@@ -164,6 +243,18 @@ type AiRun struct {
 	CreatedAt      time.Time   `json:"createdAt"`
 	StartedAt      *time.Time  `json:"startedAt,omitempty"`
 	FinishedAt     *time.Time  `json:"finishedAt,omitempty"`
+}
+
+type AiUsageRow struct {
+	Day          string   `json:"day"`
+	UserID       string   `json:"userId"`
+	UserName     string   `json:"userName"`
+	Model        string   `json:"model"`
+	Requests     int      `json:"requests"`
+	InputTokens  int64    `json:"inputTokens"`
+	OutputTokens int64    `json:"outputTokens"`
+	Cost         *float64 `json:"cost,omitempty"`
+	Currency     *string  `json:"currency,omitempty"`
 }
 
 type AppPassword struct {
@@ -1177,6 +1268,61 @@ func (e *ActorKind) UnmarshalJSON(b []byte) error {
 }
 
 func (e ActorKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type AiModelSource string
+
+const (
+	AiModelSourceUpstream AiModelSource = "UPSTREAM"
+	AiModelSourceManual   AiModelSource = "MANUAL"
+)
+
+var AllAiModelSource = []AiModelSource{
+	AiModelSourceUpstream,
+	AiModelSourceManual,
+}
+
+func (e AiModelSource) IsValid() bool {
+	switch e {
+	case AiModelSourceUpstream, AiModelSourceManual:
+		return true
+	}
+	return false
+}
+
+func (e AiModelSource) String() string {
+	return string(e)
+}
+
+func (e *AiModelSource) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AiModelSource(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AiModelSource", str)
+	}
+	return nil
+}
+
+func (e AiModelSource) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AiModelSource) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AiModelSource) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

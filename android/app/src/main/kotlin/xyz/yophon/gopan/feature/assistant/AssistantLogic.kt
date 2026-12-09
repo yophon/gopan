@@ -6,7 +6,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import xyz.yophon.gopan.core.assistant.AiModelInfo
 import xyz.yophon.gopan.core.assistant.AiProvider
+import xyz.yophon.gopan.core.assistant.SendArgs
 
 /** 助手页面的纯逻辑(doc/33 八之 2),单测直接引 */
 object AssistantLogic {
@@ -48,13 +50,19 @@ object AssistantLogic {
 
     fun pickValue(providerId: String, model: String) = "$providerId|$model"
 
-    /** 选模型面板的分组:收藏在前,再按服务;[query] 按模型名和服务名过滤(不分大小写) */
-    data class PickerRow(val key: String, val provider: AiProvider, val model: String, val favorite: Boolean, val inFavorites: Boolean)
+    /** 选模型面板的分组:收藏在前,再按服务;[query] 按模型 id、显示名和服务名过滤(不分大小写) */
+    data class PickerRow(val key: String, val provider: AiProvider, val model: String, val favorite: Boolean, val inFavorites: Boolean) {
+        val info: AiModelInfo? get() = provider.info(model)
+
+        /** 显示名;没设就是 id */
+        val name: String get() = info?.name?.ifBlank { null } ?: model
+    }
     data class PickerGroup(val id: String, val title: String, val rows: List<PickerRow>)
 
     fun pickerGroups(available: List<AiProvider>, favorites: List<String>, query: String, siteLabel: String, mineLabel: String, favLabel: String): List<PickerGroup> {
         val q = query.trim().lowercase()
-        fun match(p: AiProvider, m: String) = q.isEmpty() || q in m.lowercase() || q in p.name.lowercase()
+        fun match(p: AiProvider, m: String) =
+            q.isEmpty() || q in m.lowercase() || q in p.name.lowercase() || p.info(m)?.name?.lowercase()?.contains(q) == true
         val favSet = favorites.toSet()
         val byId = available.associateBy { it.id }
         val out = mutableListOf<PickerGroup>()
@@ -69,6 +77,39 @@ object AssistantLogic {
             if (rows.isNotEmpty()) out += PickerGroup(p.id, "${if (p.site) siteLabel else mineLabel} · ${p.name}", rows)
         }
         return out
+    }
+
+    /** 能力那一行的字(doc/40):看图、调工具、有思考档位、上下文长度,不知道的不写;都不知道返回空串 */
+    data class CapLabels(val vision: String, val tools: String, val thinking: String)
+
+    fun capsText(info: AiModelInfo?, labels: CapLabels): String {
+        if (info == null) return ""
+        return listOfNotNull(
+            labels.vision.takeIf { info.vision == true },
+            labels.tools.takeIf { info.tools == true },
+            labels.thinking.takeIf { !info.reasoning.isNullOrEmpty() },
+            info.contextWindow?.takeIf { it > 0 }?.let(::formatTokens),
+        ).joinToString(" · ")
+    }
+
+    /**
+     * token 数写短:1048576 → 1M、131072 → 128K(能被 1024 整除按 1024 算,和各家的写法一致),
+     * 200000 → 200K、1500000 → 1.5M。
+     */
+    fun formatTokens(n: Int): String {
+        fun trim(v: Double) = if (v == Math.floor(v)) v.toLong().toString() else String.format(java.util.Locale.ROOT, "%.1f", v)
+        return when {
+            n >= 1_000_000 -> if (n % 1_048_576 == 0) "${n / 1_048_576}M" else trim(Math.round(n / 100_000.0) / 10.0) + "M"
+            n >= 1_000 -> if (n % 1_024 == 0) "${n / 1_024}K" else "${Math.round(n / 1_000.0)}K"
+            else -> n.toString()
+        }
+    }
+
+    /** 交给 tau 的模型资料;一项都不知道就不带 */
+    fun modelInfo(info: AiModelInfo?): SendArgs.ModelInfo? {
+        if (info == null) return null
+        val out = SendArgs.ModelInfo(contextWindow = info.contextWindow, maxOutput = info.maxOutput, vision = info.vision, thinking = info.thinking)
+        return if (out == SendArgs.ModelInfo()) null else out
     }
 
     /** 交给模型的「你在看什么」,与网页 state.ts 的 describeContext 同一个说法 */

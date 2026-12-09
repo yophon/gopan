@@ -40,6 +40,8 @@ const (
 	EvAssistantWait = "assistant_wait"
 	EvAssistantDone = "assistant_done"
 	EvNoteReminder  = "note_reminder"
+	// 模型服务被自动停用(key 失效、欠费,doc/40):站点的发给管理员,自己的发给本人
+	EvAssistantProviderOff = "assistant_provider_off"
 )
 
 const (
@@ -69,6 +71,7 @@ var EventKinds = []EventKind{
 	{EvAssistantWait, "服务器上的助手等你确认", true, false},
 	{EvAssistantDone, "服务器上的助手做完了", true, false},
 	{EvNoteReminder, "便签提醒到点(DeskNote)", true, false},
+	{EvAssistantProviderOff, "模型服务自动停用(key 失效、欠费)", true, false},
 	{EvBackup, "备份异常", true, true},
 }
 

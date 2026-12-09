@@ -2,6 +2,7 @@ import { restoreSession, type AgentEvent, type Platform } from '@yophon/tau-kern
 
 import { createAssistant, type ApprovalAnswer, type AssistantHandle, type ConnectionMode, type ProviderView } from './agent'
 import { describeCall, toolLabel } from './describe'
+import { modelInfoKey, type ModelInfo } from './models'
 import type { AccessGroup, Permission } from './policy'
 import { SYSTEM_PROMPT } from './prompt'
 import { ConflictError, GopanSessionStore } from './session'
@@ -74,6 +75,8 @@ export interface SendArgs {
   provider: ProviderView
   model: string
   mode: ConnectionMode
+  /** 这个模型的资料(doc/40 四):安卓从 Kotlin 的 SendArgs、服务器上运行从 runInput 传进来,JSON 名字一样 */
+  modelInfo?: ModelInfo | null
 }
 
 const CONV_FIELDS = 'id title providerId model entries createdAt updatedAt'
@@ -172,7 +175,7 @@ export class AssistantRuntime {
   }
 
   private async ensure(args: SendArgs): Promise<AssistantHandle> {
-    const key = `${args.provider.id}|${args.model}|${args.mode}`
+    const key = `${args.provider.id}|${args.model}|${args.mode}|${modelInfoKey(args.modelInfo)}`
     if (this.handle && this.built === key) return this.handle
     if (!this.conversation) {
       const r = await this.gql<{ createAiConversation: ConvRow }>(
@@ -194,6 +197,7 @@ export class AssistantRuntime {
         origin: this.host.origin,
         provider: args.provider,
         model: args.model,
+        modelInfo: args.modelInfo,
         mode: args.provider.site ? 'proxy' : args.mode,
         conversationId: this.conversation.id,
         store: this.store,

@@ -12,7 +12,40 @@ query AiProviders {
     dailyTokens
     usedTokens
     state
+    stateReason
+    # 启用的模型和资料(doc/40):选模型面板显示能力,发的时候交给 tau
+    modelList { id name vision tools reasoning contextWindow maxOutput thinking }
   }
+}
+
+# 自己的服务的模型页(doc/40):全部模型行
+fragment AiModelRowFields on AiModel {
+  id
+  name
+  enabled
+  source
+  isNew
+  missing
+}
+
+query AiProviderModels($id: ID!) {
+  aiProvider(id: $id) { id modelList(all: true) { ...AiModelRowFields } }
+}
+
+mutation SyncAiModels($id: ID!) {
+  syncAiModels(id: $id) { id modelList(all: true) { ...AiModelRowFields } }
+}
+
+mutation AddAiModels($providerId: ID!, $ids: [String!]!) {
+  addAiModels(providerId: $providerId, ids: $ids) { id modelList(all: true) { ...AiModelRowFields } }
+}
+
+mutation UpdateAiModels($providerId: ID!, $changes: [AiModelChange!]!) {
+  updateAiModels(providerId: $providerId, changes: $changes) { id modelList(all: true) { ...AiModelRowFields } }
+}
+
+mutation MarkAiModelsReviewed($providerId: ID!) {
+  markAiModelsReviewed(providerId: $providerId)
 }
 
 # 选模型(doc/40):站点默认模型、收藏

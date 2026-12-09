@@ -241,6 +241,10 @@ func run() error {
 	go notifier.Run(ctx)
 	// 助手(doc/33):模型服务与 key、对话记录、助手的权限
 	ai := service.NewAI(pool, admin, cfg.JWTSecret)
+	// 拉模型列表、检查连接、余额这些出站请求:自己的服务挡内网(和转发同一套规则);key 失效、欠费自动停用时发通知(doc/40)
+	ai.SetNetwork(fetcher.Guard{Deny: cfg.FetchDeny})
+	ai.SetNotifier(notifier)
+	go ai.RunMaintenance(ctx)
 	aiChats := service.NewAIChats(pool)
 	assistant := service.NewAssistant(pool)
 	changes := service.NewChangeHub(pool) // 自动刷新(doc/32 二)

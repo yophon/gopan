@@ -24,6 +24,7 @@ import { shellAiFetch } from '@/desktop/aifetch'
 import { useAuthStore } from '@/stores/auth'
 import { createAssistant, type ApprovalAnswer, type ApprovalView, type AssistantHandle, type ProviderView } from './agent'
 import { describeCall, type CallDescription } from './describe'
+import { modelInfoKey, type ModelInfo } from './models'
 import { SYSTEM_PROMPT } from './prompt'
 import type { AccessGroup, Permission } from './policy'
 import { ConflictError, GopanSessionStore } from './session'
@@ -50,6 +51,8 @@ export interface ChatSetup {
   provider: ProviderView
   model: string
   mode: ConnectionMode
+  /** 这个模型的资料(doc/40 四);变了要重建 */
+  modelInfo?: ModelInfo | null
 }
 
 function toGroups(raw: { key: string; scopes: string[]; permission: string }[]): AccessGroup[] {
@@ -284,7 +287,7 @@ async function sendOnServer(input: string, images: string[], setup: ChatSetup) {
 }
 
 async function ensureAgent(setup: ChatSetup, firstText: string): Promise<AssistantHandle> {
-  const key = `${setup.provider.id}|${setup.model}|${setup.mode}`
+  const key = `${setup.provider.id}|${setup.model}|${setup.mode}|${modelInfoKey(setup.modelInfo)}`
   if (handle.value && built === key) return handle.value
   if (!chat.conversation) {
     const { createAiConversation } = await request(CreateAiConversationDocument, { title: titleFrom(firstText), providerId: setup.provider.id, model: setup.model })
@@ -301,6 +304,7 @@ async function ensureAgent(setup: ChatSetup, firstText: string): Promise<Assista
       origin: location.origin,
       provider: setup.provider,
       model: setup.model,
+      modelInfo: setup.modelInfo,
       mode: setup.provider.site ? 'proxy' : setup.mode,
       conversationId: chat.conversation.id,
       store,

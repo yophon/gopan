@@ -19,6 +19,7 @@ import {
 import { canSend, chat, newChat, openChat, send, setOnServer, stop } from '@/assistant/controller'
 import { toolLabel } from '@/assistant/describe'
 import { fitBudget, MAX_IMAGES, shrinkImage, type PendingImage } from '@/assistant/images'
+import { modelInfoOf } from '@/assistant/models'
 import { assistantContext, loadMode, loadPick, pickable, resolvePick, savePick, staleReason, toggleAssistant, type ConnectionMode } from '@/assistant/state'
 import { useBreakpoints } from '@/composables/breakpoints'
 import { formatTime } from '@/utils/format'
@@ -155,7 +156,9 @@ async function submit() {
   const text = input.value
   input.value = ''
   pending.value = []
-  void send(text, { provider: c.provider, model: c.model, mode: mode.value }, images).then(() => {
+  // 模型资料交给 tau(doc/40 四):上下文长度、输出上限、能不能看图、默认思考档位
+  const modelInfo = modelInfoOf(c.provider.modelList?.find((m) => m.id === c.model))
+  void send(text, { provider: c.provider, model: c.model, mode: mode.value, modelInfo }, images).then(() => {
     void queryClient.invalidateQueries({ queryKey: ['aiConversations'] })
     void queryClient.invalidateQueries({ queryKey: ['aiProviders'] }) // 今天的用量
   })
@@ -226,6 +229,7 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
           :favorites="favorites"
           :disabled="chat.running"
           :mobile="isMobile"
+          :has-images="pending.length > 0"
           @pick="choose"
           @favorite="setFavorite"
         />

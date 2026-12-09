@@ -2,25 +2,32 @@ package xyz.yophon.gopan.feature.assistant
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -34,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +68,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import xyz.yophon.gopan.R
+import xyz.yophon.gopan.core.assistant.AiModelRow
 import xyz.yophon.gopan.core.assistant.AiProvider
 import xyz.yophon.gopan.core.assistant.AiProviderDraft
 import xyz.yophon.gopan.core.assistant.AssistantAccess
@@ -67,6 +76,7 @@ import xyz.yophon.gopan.core.assistant.AssistantRepository
 import xyz.yophon.gopan.core.prefs.UserPreferencesRepository
 import xyz.yophon.gopan.core.ui.components.ConfirmDialog
 import xyz.yophon.gopan.feature.drive.NestedScreenInsets
+import xyz.yophon.gopan.feature.drive.StarTint
 import xyz.yophon.gopan.feature.drive.TopBarInsets
 import javax.inject.Inject
 
@@ -78,6 +88,12 @@ data class AssistantSettingsUi(
     val message: String? = null,
     /** 助手记得的(doc/38):服务器上存的那份;null = 还在取 */
     val memory: String? = null,
+    /** 打开着模型页的那家(doc/40);null = 没开 */
+    val modelsOf: AiProvider? = null,
+    /** 那家的全部模型行;null = 还在取 */
+    val modelRows: List<AiModelRow>? = null,
+    /** 正在从上游拉列表 */
+    val syncing: Boolean = false,
 )
 
 /** 助手设置(doc/33 一):助手记得的(doc/38)、连接方式(按设备记)、自己的模型服务、助手能做什么(三态,与网页「Agent 接入 → 助手」同一份) */
@@ -132,6 +148,65 @@ class AssistantSettingsViewModel @Inject constructor(
     /** 启用 / 停用自己的服务(doc/40):停用的不出现在选模型里 */
     fun setOn(p: AiProvider, on: Boolean) {
         viewModelScope.launch { runCatching { repo.setProviderState(p.id, on) }.onSuccess { load() }.onFailure(::fail) }
+    }
+
+    // ---------- 模型页(doc/40):全部模型,开关、从上游拉取、手动添加;改资料、试一下、排序在网页上 ----------
+
+    fun openModels(p: AiProvider) {
+        _ui.update { it.copy(modelsOf = p, modelRows = null, syncing = false) }
+        viewModelScope.launch {
+            runCatching { repo.providerModels(p.id) }
+                .onSuccess { rows ->
+                    _ui.update { if (it.modelsOf?.id == p.id) it.copy(modelRows = rows) else it }
+                    // 看过了:「新」这次还标着,下次就不标了
+                    runCatching { repo.markModelsReviewed(p.id) }
+                }
+                .onFailure { e ->
+                    _ui.update { if (it.modelsOf?.id == p.id) it.copy(modelRows = emptyList()) else it }
+                    fail(e)
+                }
+        }
+    }
+
+    /** 关掉模型页:列表上的「几个模型」和选模型面板要跟着变,重新取一次 */
+    fun closeModels() {
+        _ui.update { it.copy(modelsOf = null, modelRows = null, syncing = false) }
+        load()
+    }
+
+    private fun updateRows(providerId: String, block: suspend () -> List<AiModelRow>, onFail: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { block() }
+                .onSuccess { rows -> _ui.update { if (it.modelsOf?.id == providerId) it.copy(modelRows = rows, syncing = false) else it } }
+                .onFailure { e ->
+                    _ui.update { it.copy(syncing = false) }
+                    onFail()
+                    fail(e)
+                }
+        }
+    }
+
+    /** 从上游拉一次(免费,只请求模型列表):新的加进来不启用,上游没了的标出来 */
+    fun syncModels() {
+        val p = _ui.value.modelsOf ?: return
+        _ui.update { it.copy(syncing = true) }
+        updateRows(p.id, { repo.syncModels(p.id) })
+    }
+
+    /** 手动添加:一行一个,加进来就启用 */
+    fun addModels(raw: String) {
+        val p = _ui.value.modelsOf ?: return
+        val ids = AssistantLogic.parseModels(raw)
+        if (ids.isEmpty()) return
+        updateRows(p.id, { repo.addModels(p.id, ids) })
+    }
+
+    /** 开关一个模型:先改界面,没改成再改回去 */
+    fun setModelEnabled(row: AiModelRow, on: Boolean) {
+        val p = _ui.value.modelsOf ?: return
+        val before = _ui.value.modelRows
+        _ui.update { u -> u.copy(modelRows = u.modelRows?.map { if (it.id == row.id) it.copy(enabled = on) else it }) }
+        updateRows(p.id, { repo.setModelEnabled(p.id, row.id, on) }, onFail = { _ui.update { it.copy(modelRows = before) } })
     }
 
     fun setPermission(key: String, permission: String) {
@@ -203,7 +278,13 @@ fun AssistantSettingsScreen(onBack: () -> Unit, viewModel: AssistantSettingsView
                             buildString {
                                 append(p.name)
                                 if (!p.hasKey) append(stringResource(R.string.assistant_no_key))
-                                if (!on) append(" · ").append(stringResource(R.string.assistant_provider_off))
+                                when {
+                                    p.state == "AUTO_OFF" -> append(" · ").append(
+                                        if (p.stateReason.isBlank()) stringResource(R.string.assistant_provider_auto_off)
+                                        else stringResource(R.string.assistant_provider_auto_off_reason, p.stateReason),
+                                    )
+                                    !on -> append(" · ").append(stringResource(R.string.assistant_provider_off))
+                                }
                             },
                             color = if (on) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -212,6 +293,9 @@ fun AssistantSettingsScreen(onBack: () -> Unit, viewModel: AssistantSettingsView
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(checked = on, onCheckedChange = { viewModel.setOn(p, it) }, modifier = Modifier.testTag("assistant_provider_on"))
+                            IconButton(onClick = { viewModel.openModels(p) }, modifier = Modifier.testTag("assistant_provider_models")) {
+                                Icon(Icons.AutoMirrored.Outlined.List, contentDescription = stringResource(R.string.assistant_models_title))
+                            }
                             IconButton(onClick = { deleting = p }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.assistant_delete)) }
                         }
                     },
@@ -266,6 +350,17 @@ fun AssistantSettingsScreen(onBack: () -> Unit, viewModel: AssistantSettingsView
                 adding = false
                 editing = null
             },
+        )
+    }
+    ui.modelsOf?.let { p ->
+        ModelsSheet(
+            provider = p,
+            rows = ui.modelRows,
+            syncing = ui.syncing,
+            onDismiss = viewModel::closeModels,
+            onSync = viewModel::syncModels,
+            onAdd = viewModel::addModels,
+            onToggle = viewModel::setModelEnabled,
         )
     }
     deleting?.let { p ->
@@ -338,7 +433,7 @@ private fun ProviderDialog(existing: AiProvider?, onDismiss: () -> Unit, onSave:
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
     var kind by remember { mutableStateOf(existing?.kind ?: "OPENAI") }
     var baseUrl by remember { mutableStateOf(existing?.baseUrl.orEmpty()) }
-    var models by remember { mutableStateOf(existing?.models?.joinToString("\n").orEmpty()) }
+    var models by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     val kindLabels = mapOf(
         "OPENAI" to stringResource(R.string.assistant_kind_openai),
@@ -360,7 +455,10 @@ private fun ProviderDialog(existing: AiProvider?, onDismiss: () -> Unit, onSave:
                     }
                 }
                 OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text(stringResource(R.string.assistant_field_url)) }, placeholder = { Text(placeholder) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(models, { models = it }, label = { Text(stringResource(R.string.assistant_field_models)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                // 修改时模型在模型页里管(带上会把没列的都停掉);新建时手填,存好后再从上游拉一次补齐
+                if (existing == null) {
+                    OutlinedTextField(models, { models = it }, label = { Text(stringResource(R.string.assistant_field_models)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                }
                 OutlinedTextField(
                     key,
                     { key = it },
@@ -374,14 +472,14 @@ private fun ProviderDialog(existing: AiProvider?, onDismiss: () -> Unit, onSave:
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && AssistantLogic.parseModels(models).isNotEmpty(),
+                enabled = name.isNotBlank() && (existing != null || AssistantLogic.parseModels(models).isNotEmpty()),
                 onClick = {
                     onSave(
                         AiProviderDraft(
                             name = name.trim(),
                             kind = kind,
                             baseUrl = baseUrl.trim().ifEmpty { placeholder },
-                            models = AssistantLogic.parseModels(models),
+                            models = if (existing == null) AssistantLogic.parseModels(models) else null,
                             key = if (existing != null && key.isEmpty()) null else key.trim(),
                         ),
                     )
@@ -390,4 +488,102 @@ private fun ProviderDialog(existing: AiProvider?, onDismiss: () -> Unit, onSave:
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assistant_cancel)) } },
     )
+}
+
+
+/**
+ * 自己的服务的模型页(doc/40):全部模型,开关启停;「新」= 上游新出现、还没看过的,「上游没了」= 上次拉取时上游列表里没有。
+ * 改资料、试一下、排序在网页上做。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModelsSheet(
+    provider: AiProvider,
+    rows: List<AiModelRow>?,
+    syncing: Boolean,
+    onDismiss: () -> Unit,
+    onSync: () -> Unit,
+    onAdd: (String) -> Unit,
+    onToggle: (AiModelRow, Boolean) -> Unit,
+) {
+    var adding by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxHeight(0.85f).testTag("assistant_models_sheet")) {
+            Text(
+                stringResource(R.string.assistant_models_of, provider.name),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onSync, enabled = !syncing, modifier = Modifier.testTag("assistant_models_sync")) {
+                    if (syncing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.assistant_models_sync), modifier = Modifier.padding(start = 6.dp))
+                }
+                OutlinedButton(onClick = { adding = true }) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.assistant_models_add), modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+            Text(
+                stringResource(R.string.assistant_models_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            when {
+                rows == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                rows.isEmpty() -> Text(
+                    stringResource(R.string.assistant_models_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+                else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    items(rows, key = { it.id }) { r ->
+                        ListItem(
+                            headlineContent = { Text(r.name.ifBlank { r.id }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = {
+                                val tags = listOfNotNull(
+                                    r.id.takeIf { r.name.isNotBlank() && r.name != r.id },
+                                    stringResource(R.string.assistant_models_tag_new).takeIf { r.isNew },
+                                    stringResource(R.string.assistant_models_tag_missing).takeIf { r.missing },
+                                    stringResource(R.string.assistant_models_tag_manual).takeIf { r.manual },
+                                )
+                                if (tags.isNotEmpty()) {
+                                    Text(
+                                        tags.joinToString(" · "),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = if (r.isNew || r.missing) StarTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
+                            trailingContent = { Switch(checked = r.enabled, onCheckedChange = { onToggle(r, it) }) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (adding) {
+        var text by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(stringResource(R.string.assistant_models_add)) },
+            text = {
+                OutlinedTextField(
+                    text,
+                    { text = it },
+                    label = { Text(stringResource(R.string.assistant_field_models)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = AssistantLogic.parseModels(text).isNotEmpty(), onClick = { onAdd(text); adding = false }) {
+                    Text(stringResource(R.string.assistant_save))
+                }
+            },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.assistant_cancel)) } },
+        )
+    }
 }

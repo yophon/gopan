@@ -26,6 +26,19 @@ func (r *activityResolver) Node(ctx context.Context, obj *Activity) (*Node, erro
 	return r.activeNode(ctx, obj.OwnerID, *obj.NodeID)
 }
 
+// ModelList is the resolver for the modelList field.
+func (r *aiProviderResolver) ModelList(ctx context.Context, obj *AiProvider, all *bool) ([]*AiModel, error) {
+	pid, err := uuid.Parse(obj.ID)
+	if err != nil {
+		return nil, service.ErrNotFound
+	}
+	ms, err := r.AI.ModelsFor(ctx, pid, all != nil && *all && obj.Manage)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiModels(ms), nil
+}
+
 // Node is the resolver for the node field.
 func (r *chatMessageResolver) Node(ctx context.Context, obj *ChatMessage) (*Node, error) {
 	if obj.NodeID == "" {
@@ -1351,7 +1364,7 @@ func (r *mutationResolver) CreateAiProvider(ctx context.Context, input AiProvide
 	if err != nil {
 		return nil, err
 	}
-	return gqlAiProvider(p, nil), nil
+	return gqlAiProvider(p, nil, true), nil
 }
 
 // AdminCreateAiProvider is the resolver for the adminCreateAiProvider field.
@@ -1364,7 +1377,7 @@ func (r *mutationResolver) AdminCreateAiProvider(ctx context.Context, input AiPr
 	if err != nil {
 		return nil, err
 	}
-	return gqlAiProvider(p, nil), nil
+	return gqlAiProvider(p, nil, true), nil
 }
 
 // UpdateAiProvider is the resolver for the updateAiProvider field.
@@ -1381,7 +1394,7 @@ func (r *mutationResolver) UpdateAiProvider(ctx context.Context, id string, inpu
 	if err != nil {
 		return nil, err
 	}
-	return gqlAiProvider(p, nil), nil
+	return gqlAiProvider(p, nil, true), nil
 }
 
 // DeleteAiProvider is the resolver for the deleteAiProvider field.
@@ -1411,7 +1424,7 @@ func (r *mutationResolver) SetAiProviderState(ctx context.Context, id string, on
 	if err != nil {
 		return nil, err
 	}
-	return gqlAiProvider(p, nil), nil
+	return gqlAiProvider(p, nil, true), nil
 }
 
 // ReorderAiProviders is the resolver for the reorderAiProviders field.
@@ -1455,6 +1468,119 @@ func (r *mutationResolver) SetAiFavorites(ctx context.Context, keys []string) ([
 		return nil, err
 	}
 	return r.AI.SetFavorites(ctx, ident.UserID, keys)
+}
+
+// CheckAiProvider is the resolver for the checkAiProvider field.
+func (r *mutationResolver) CheckAiProvider(ctx context.Context, id *string, draft *AiProviderInput) (*AiCheckResult, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pid, err := optionalUUID(id)
+	if err != nil {
+		return nil, err
+	}
+	var in *service.AIProviderInput
+	if draft != nil {
+		v := aiInput(*draft)
+		in = &v
+	}
+	res, err := r.AI.CheckProvider(ctx, ident.UserID, pid, in)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiCheck(res), nil
+}
+
+// SyncAiModels is the resolver for the syncAiModels field.
+func (r *mutationResolver) SyncAiModels(ctx context.Context, id string) (*AiProvider, error) {
+	ident, pid, err := aiProviderArg(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	p, err := r.AI.SyncModels(ctx, ident.UserID, pid)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiProvider(p, nil, true), nil
+}
+
+// AddAiModels is the resolver for the addAiModels field.
+func (r *mutationResolver) AddAiModels(ctx context.Context, providerID string, ids []string) (*AiProvider, error) {
+	ident, pid, err := aiProviderArg(ctx, providerID)
+	if err != nil {
+		return nil, err
+	}
+	p, err := r.AI.AddModels(ctx, ident.UserID, pid, ids)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiProvider(p, nil, true), nil
+}
+
+// UpdateAiModels is the resolver for the updateAiModels field.
+func (r *mutationResolver) UpdateAiModels(ctx context.Context, providerID string, changes []*AiModelChange) (*AiProvider, error) {
+	ident, pid, err := aiProviderArg(ctx, providerID)
+	if err != nil {
+		return nil, err
+	}
+	cs := make([]service.AIModelChange, 0, len(changes))
+	for _, c := range changes {
+		cs = append(cs, service.AIModelChange{Model: c.ID, Enabled: c.Enabled, Name: c.Name, Override: aiOverride(c.Override), Delete: c.Delete != nil && *c.Delete})
+	}
+	p, err := r.AI.UpdateModels(ctx, ident.UserID, pid, cs)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiProvider(p, nil, true), nil
+}
+
+// ReorderAiModels is the resolver for the reorderAiModels field.
+func (r *mutationResolver) ReorderAiModels(ctx context.Context, providerID string, ids []string) (*AiProvider, error) {
+	ident, pid, err := aiProviderArg(ctx, providerID)
+	if err != nil {
+		return nil, err
+	}
+	p, err := r.AI.ReorderModels(ctx, ident.UserID, pid, ids)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiProvider(p, nil, true), nil
+}
+
+// MarkAiModelsReviewed is the resolver for the markAiModelsReviewed field.
+func (r *mutationResolver) MarkAiModelsReviewed(ctx context.Context, providerID string) (bool, error) {
+	ident, pid, err := aiProviderArg(ctx, providerID)
+	if err != nil {
+		return false, err
+	}
+	return true, r.AI.MarkReviewed(ctx, ident.UserID, pid)
+}
+
+// TestAiModel is the resolver for the testAiModel field.
+func (r *mutationResolver) TestAiModel(ctx context.Context, providerID string, model string) (*AiCheckResult, error) {
+	ident, pid, err := aiProviderArg(ctx, providerID)
+	if err != nil {
+		return nil, err
+	}
+	res, err := r.AI.TestModel(ctx, ident.UserID, pid, model)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiCheck(res), nil
+}
+
+// RefreshAiBalance is the resolver for the refreshAiBalance field.
+func (r *mutationResolver) RefreshAiBalance(ctx context.Context, id string) (*AiProvider, error) {
+	ident, pid, err := aiProviderArg(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	p, err := r.AI.RefreshBalance(ctx, ident.UserID, pid)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiProvider(p, nil, true), nil
 }
 
 // SetAssistantAccess is the resolver for the setAssistantAccess field.
@@ -2891,9 +3017,10 @@ func (r *queryResolver) AiProviders(ctx context.Context) ([]*AiProvider, error) 
 	for _, u := range usage {
 		used[u.ProviderID] = u.InputTokens + u.OutputTokens
 	}
+	isAdmin := r.Admin.Require(ctx, ident.UserID) == nil
 	out := make([]*AiProvider, 0, len(ps))
 	for _, p := range ps {
-		out = append(out, gqlAiProvider(p, used))
+		out = append(out, gqlAiProvider(p, used, !p.Site() || isAdmin))
 	}
 	return out, nil
 }
@@ -2910,7 +3037,7 @@ func (r *queryResolver) AdminAiProviders(ctx context.Context) ([]*AiProvider, er
 	}
 	out := make([]*AiProvider, 0, len(ps))
 	for _, p := range ps {
-		out = append(out, gqlAiProvider(p, nil))
+		out = append(out, gqlAiProvider(p, nil, true))
 	}
 	return out, nil
 }
@@ -2926,6 +3053,48 @@ func (r *queryResolver) AiProviderKey(ctx context.Context, id string) (string, e
 		return "", service.ErrNotFound
 	}
 	return r.AI.ProviderKey(ctx, ident.UserID, pid)
+}
+
+// AiProvider is the resolver for the aiProvider field.
+func (r *queryResolver) AiProvider(ctx context.Context, id string) (*AiProvider, error) {
+	ident, pid, err := aiProviderArg(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	p, manage, err := r.AI.Provider(ctx, ident.UserID, pid)
+	if err != nil {
+		return nil, err
+	}
+	usage, err := r.AI.Usage(ctx, ident.UserID)
+	if err != nil {
+		return nil, err
+	}
+	used := map[uuid.UUID]int64{}
+	for _, u := range usage {
+		used[u.ProviderID] = u.InputTokens + u.OutputTokens
+	}
+	return gqlAiProvider(p, used, manage), nil
+}
+
+// AiUsageReport is the resolver for the aiUsageReport field.
+func (r *queryResolver) AiUsageReport(ctx context.Context, providerID string, days *int) ([]*AiUsageRow, error) {
+	ident, pid, err := aiProviderArg(ctx, providerID)
+	if err != nil {
+		return nil, err
+	}
+	n := 30
+	if days != nil {
+		n = *days
+	}
+	rows, err := r.AI.UsageReport(ctx, ident.UserID, pid, n)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*AiUsageRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, gqlAiUsage(row))
+	}
+	return out, nil
 }
 
 // AiDefaultModel is the resolver for the aiDefaultModel field.
@@ -3031,6 +3200,9 @@ func (r *userResolver) UnreadNotifications(ctx context.Context, obj *User) (int,
 // Activity returns ActivityResolver implementation.
 func (r *Resolver) Activity() ActivityResolver { return &activityResolver{r} }
 
+// AiProvider returns AiProviderResolver implementation.
+func (r *Resolver) AiProvider() AiProviderResolver { return &aiProviderResolver{r} }
+
 // ChatMessage returns ChatMessageResolver implementation.
 func (r *Resolver) ChatMessage() ChatMessageResolver { return &chatMessageResolver{r} }
 
@@ -3060,6 +3232,7 @@ func (r *Resolver) User() UserResolver { return &userResolver{r} }
 
 type (
 	activityResolver    struct{ *Resolver }
+	aiProviderResolver  struct{ *Resolver }
 	chatMessageResolver struct{ *Resolver }
 	clipResolver        struct{ *Resolver }
 	feedResolver        struct{ *Resolver }

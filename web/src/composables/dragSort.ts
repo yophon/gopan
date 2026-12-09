@@ -14,10 +14,12 @@ export function useDragSort(onMove: (from: number, to: number) => void) {
     if (el) els[i] = el as HTMLElement
   }
 
-  function down(i: number, e: PointerEvent) {
+  /** count:现在列表有几行(筛选会换掉行时给,多登记的不算) */
+  function down(i: number, e: PointerEvent, count?: number) {
     if (e.button !== 0) return
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    if (count !== undefined && els.length > count) els.length = count
     // 列表变短后,后面登记过的行已经不在页面上了
     const live = els.findIndex((el) => !el?.isConnected)
     if (live >= 0) els.length = live

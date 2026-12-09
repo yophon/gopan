@@ -17,6 +17,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -157,6 +158,22 @@ type runInput struct {
 	Provider runProvider `json:"provider"`
 	Model    string      `json:"model"`
 	Mode     string      `json:"mode"`
+	// ModelInfo 模型资料(doc/40):运行时交给 tau(上下文长度开自动压缩、看不了图的把图换成文字、默认思考档位)
+	ModelInfo *RunModelInfo `json:"modelInfo,omitempty"`
+}
+
+// RunModelInfo 交给 tau 的模型资料;不知道的项为空,tau 照原来的办。
+type RunModelInfo struct {
+	ContextWindow *int64  `json:"contextWindow"`
+	MaxOutput     *int64  `json:"maxOutput"`
+	Vision        *bool   `json:"vision"`
+	Thinking      *string `json:"thinking"`
+}
+
+// ModelInfoOf 一个模型生效的资料里交给 tau 的那几项。
+func ModelInfoOf(m AIModel) *RunModelInfo {
+	e := m.Effective()
+	return &RunModelInfo{ContextWindow: e.Context, MaxOutput: e.Output, Vision: e.Vision, Thinking: e.Thinking}
 }
 
 type runProvider struct {
@@ -187,7 +204,9 @@ func (r *AIRuns) Start(ctx context.Context, user uuid.UUID, conversation *uuid.U
 	var kind string
 	var models []string
 	var state string
-	err := r.pool.QueryRow(ctx, `SELECT id, name, kind, base_url, owner_id, models, state FROM ai_providers WHERE id = $1 AND (owner_id = $2 OR owner_id IS NULL)`, providerID, user).
+	err := r.pool.QueryRow(ctx, `SELECT p.id, p.name, p.kind, p.base_url, p.owner_id,
+		COALESCE((SELECT array_agg(m.model ORDER BY m.sort, m.model) FROM ai_models m WHERE m.provider_id = p.id AND m.enabled), '{}'), p.state
+		FROM ai_providers p WHERE p.id = $1 AND (p.owner_id = $2 OR p.owner_id IS NULL)`, providerID, user).
 		Scan(&p.ID, &p.Name, &kind, &p.BaseURL, &owner, &models, &state)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIRunView{}, AIConversation{}, ErrNotFound
@@ -203,6 +222,14 @@ func (r *AIRuns) Start(ctx context.Context, user uuid.UUID, conversation *uuid.U
 	if model == "" && len(models) > 0 {
 		model = models[0]
 	}
+	if model == "" || !slices.Contains(models, model) {
+		return AIRunView{}, AIConversation{}, errAIModelOff
+	}
+	var info *RunModelInfo
+	if m, err := scanAIModel(r.pool.QueryRow(ctx, `SELECT `+aiModelCols+` FROM ai_models m JOIN ai_providers p ON p.id = m.provider_id
+		WHERE m.provider_id = $1 AND m.model = $2`, providerID, model)); err == nil {
+		info = ModelInfoOf(m)
+	}
 	var conv AIConversation
 	if conversation == nil {
 		if conv, err = r.chats.Create(ctx, user, titleOf(text), &providerID, model); err != nil {
@@ -214,7 +241,7 @@ func (r *AIRuns) Start(ctx context.Context, user uuid.UUID, conversation *uuid.U
 	if _, err := r.pool.Exec(ctx, `UPDATE ai_conversations SET runner = 'server', provider_id = $2, model = $3, updated_at = now() WHERE id = $1`, conv.ID, providerID, model); err != nil {
 		return AIRunView{}, conv, err
 	}
-	input, _ := json.Marshal(runInput{Text: text, Images: images, Context: contextText, Provider: p, Model: model, Mode: "proxy"})
+	input, _ := json.Marshal(runInput{Text: text, Images: images, Context: contextText, Provider: p, Model: model, Mode: "proxy", ModelInfo: info})
 	run, err := scanAIRun(r.pool.QueryRow(ctx, `INSERT INTO ai_runs (id, user_id, conversation_id, status, input) VALUES ($1, $2, $3, 'queued', $4) RETURNING `+aiRunCols,
 		uuid.Must(uuid.NewV7()), user, conv.ID, input))
 	if err != nil {

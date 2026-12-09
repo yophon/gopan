@@ -101,3 +101,97 @@ func TestAIProxyRoundTrip(t *testing.T) {
 		t.Fatalf("no login: %d", r.StatusCode)
 	}
 }
+
+// doc/40:只转启用着的模型;用量按模型记;成功记健康;上游说 key 不对就自动停用,之后直接拒绝。
+func TestAIProxyModelsHealthAutoOff(t *testing.T) {
+	pool := setupPool(t)
+	ctx := t.Context()
+	q := store.New(pool)
+	secret := []byte("test-secret-test-secret-test-secret")
+	auth := service.NewAuth(q, secret, 15*time.Minute, 14*24*time.Hour, true, 1<<30)
+	admin := service.NewAdmin(q, 1<<30)
+	ai := service.NewAI(pool, admin, secret)
+	boss, err := auth.Register(ctx, "boss", "password123", "1.1.1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET is_admin = true WHERE id = $1`, boss.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	var calls int
+	revoked := false
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if revoked {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"error":{"message":"Incorrect API key provided","code":"invalid_api_key"}}`)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":3,"completion_tokens":2}}`)
+	}))
+	t.Cleanup(upstream.Close)
+	key := "sk-real"
+	site, err := ai.CreateProvider(ctx, boss.User.ID, true, service.AIProviderInput{Name: "站点", Kind: "openai", BaseURL: upstream.URL + "/v1", Models: []string{"on-model"}, Key: &key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ai.AddModels(ctx, boss.User.ID, site.ID, []string{"off-model"}); err != nil {
+		t.Fatal(err)
+	}
+	off := false
+	if _, err := ai.UpdateModels(ctx, boss.User.ID, site.ID, []service.AIModelChange{{Model: "off-model", Enabled: &off}}); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("POST /api/ai/{provider}/{path...}", httpx.AIProxyHandler(auth, ai, fetcher.Guard{}))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	post := func(model string) (int, string) {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/ai/"+site.ID.String()+"/chat/completions", strings.NewReader(`{"model":"`+model+`","messages":[]}`))
+		req.Header.Set("Authorization", "Bearer "+boss.AccessToken)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+
+	// 没启用的、不认识的模型:不转
+	for _, m := range []string{"off-model", "who-knows", ""} {
+		if code, body := post(m); code != http.StatusBadRequest || !strings.Contains(body, "AI_MODEL_OFF") {
+			t.Fatalf("model %q: %d %s", m, code, body)
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("upstream called for disabled models: %d", calls)
+	}
+	// 启用的:转,按模型记用量,记健康
+	if code, body := post("on-model"); code != 200 {
+		t.Fatalf("enabled model: %d %s", code, body)
+	}
+	rows, err := ai.UsageReport(ctx, boss.User.ID, site.ID, 1)
+	if err != nil || len(rows) != 1 || rows[0].Model != "on-model" || rows[0].InputTokens != 3 || rows[0].OutputTokens != 2 {
+		t.Fatalf("usage by model: %+v %v", rows, err)
+	}
+	p, _, _ := ai.Provider(ctx, boss.User.ID, site.ID)
+	if p.Health.LastOKAt == nil || p.Health.LatencyMs == nil {
+		t.Fatalf("health after ok: %+v", p.Health)
+	}
+	// 上游说 key 不对:原样回给客户端,服务自动停用;下一次直接拒绝,不再打上游
+	revoked = true
+	if code, _ := post("on-model"); code != http.StatusUnauthorized {
+		t.Fatalf("upstream 401 passed through: %d", code)
+	}
+	p, _, _ = ai.Provider(ctx, boss.User.ID, site.ID)
+	if p.State != "auto_off" || p.StateReason != "key 无效或过期(401)" || p.Health.LastErrorAt == nil {
+		t.Fatalf("auto off: %+v", p)
+	}
+	before := calls
+	if code, body := post("on-model"); code != http.StatusBadRequest || !strings.Contains(body, "AI_PROVIDER_OFF") || calls != before {
+		t.Fatalf("after auto off: %d %s calls=%d", code, body, calls-before)
+	}
+}
