@@ -1583,6 +1583,19 @@ func (r *mutationResolver) RefreshAiBalance(ctx context.Context, id string) (*Ai
 	return gqlAiProvider(p, nil, true), nil
 }
 
+// MarkAiConversationDirect is the resolver for the markAiConversationDirect field.
+func (r *mutationResolver) MarkAiConversationDirect(ctx context.Context, id string) (bool, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	cid, err := uuid.Parse(id)
+	if err != nil {
+		return false, service.ErrNotFound
+	}
+	return true, r.AIChats.MarkDirect(ctx, ident.UserID, cid)
+}
+
 // SetAssistantAccess is the resolver for the setAssistantAccess field.
 func (r *mutationResolver) SetAssistantAccess(ctx context.Context, disabled bool, groups []*AssistantGroupInput) (*AssistantAccess, error) {
 	ident, err := httpx.UserFrom(ctx)

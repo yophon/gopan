@@ -40,15 +40,20 @@ type AiCatalogProvider struct {
 }
 
 type AiConversation struct {
-	ID         uuid.UUID
-	UserID     uuid.UUID
-	Title      string
-	ProviderID *uuid.UUID
-	Model      string
-	Entries    int32
-	CreatedAt  pgtype.Timestamptz
-	UpdatedAt  pgtype.Timestamptz
-	Runner     string
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	Title        string
+	ProviderID   *uuid.UUID
+	Model        string
+	Entries      int32
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+	Runner       string
+	InputTokens  int64
+	OutputTokens int64
+	CachedTokens int64
+	Cost         []byte
+	Direct       bool
 }
 
 type AiEntry struct {
@@ -86,26 +91,29 @@ type AiPref struct {
 }
 
 type AiProvider struct {
-	ID          uuid.UUID
-	OwnerID     *uuid.UUID
-	Name        string
-	Kind        string
-	BaseUrl     string
-	KeyEnc      []byte
-	DailyTokens int64
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	State       string
-	StateReason string
-	StateAt     pgtype.Timestamptz
-	Sort        int32
-	SyncedAt    pgtype.Timestamptz
-	ReviewedAt  pgtype.Timestamptz
-	LastOkAt    pgtype.Timestamptz
-	LastErrorAt pgtype.Timestamptz
-	LastError   string
-	LatencyMs   *int32
-	Balance     []byte
+	ID               uuid.UUID
+	OwnerID          *uuid.UUID
+	Name             string
+	Kind             string
+	BaseUrl          string
+	KeyEnc           []byte
+	DailyTokens      int64
+	CreatedAt        pgtype.Timestamptz
+	UpdatedAt        pgtype.Timestamptz
+	State            string
+	StateReason      string
+	StateAt          pgtype.Timestamptz
+	Sort             int32
+	SyncedAt         pgtype.Timestamptz
+	ReviewedAt       pgtype.Timestamptz
+	LastOkAt         pgtype.Timestamptz
+	LastErrorAt      pgtype.Timestamptz
+	LastError        string
+	LatencyMs        *int32
+	Balance          []byte
+	BalanceAlert     pgtype.Numeric
+	BalanceAlertedAt pgtype.Timestamptz
+	BalanceCheckedAt pgtype.Timestamptz
 }
 
 type AiRun struct {
@@ -122,13 +130,18 @@ type AiRun struct {
 }
 
 type AiUsage struct {
-	UserID       uuid.UUID
-	ProviderID   uuid.UUID
-	Day          pgtype.Date
-	Requests     int32
-	InputTokens  int64
-	OutputTokens int64
-	Model        string
+	UserID           uuid.UUID
+	ProviderID       uuid.UUID
+	Day              pgtype.Date
+	Requests         int32
+	InputTokens      int64
+	OutputTokens     int64
+	Model            string
+	Purpose          string
+	CachedTokens     int64
+	CacheWriteTokens int64
+	Cost             pgtype.Numeric
+	Currency         *string
 }
 
 type AppPassword struct {

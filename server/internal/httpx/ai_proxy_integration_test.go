@@ -2,11 +2,14 @@ package httpx_test
 
 import (
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/yophon/gopan/server/internal/fetcher"
 	"github.com/yophon/gopan/server/internal/httpx"
@@ -193,5 +196,103 @@ func TestAIProxyModelsHealthAutoOff(t *testing.T) {
 	before := calls
 	if code, body := post("on-model"); code != http.StatusBadRequest || !strings.Contains(body, "AI_PROVIDER_OFF") || calls != before {
 		t.Fatalf("after auto off: %d %s calls=%d", code, body, calls-before)
+	}
+}
+
+// doc/41:转发记账按当时价格存花费(含缓存);带 X-Gopan-Conversation 的累计进那段对话(别人的不算);
+// 服务器上运行的从凭证里知道是哪段对话。
+func TestAIProxyConversationCost(t *testing.T) {
+	pool := setupPool(t)
+	ctx := t.Context()
+	q := store.New(pool)
+	secret := []byte("test-secret-test-secret-test-secret")
+	auth := service.NewAuth(q, secret, 15*time.Minute, 14*24*time.Hour, true, 1<<30)
+	admin := service.NewAdmin(q, 1<<30)
+	ai := service.NewAI(pool, admin, secret)
+	boss, err := auth.Register(ctx, "boss", "password123", "1.1.1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET is_admin = true WHERE id = $1`, boss.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	kid, err := auth.Register(ctx, "kid", "password123", "1.1.1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":1000000,"completion_tokens":0,"prompt_tokens_details":{"cached_tokens":500000}}}`)
+	}))
+	t.Cleanup(upstream.Close)
+	key := "sk-real"
+	site, err := ai.CreateProvider(ctx, boss.User.ID, true, service.AIProviderInput{Name: "站点", Kind: "openai", BaseURL: upstream.URL + "/v1", Models: []string{"m"}, Key: &key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 输入 2、缓存 0.2(每百万):100 万输入里 50 万命中 → 1 + 0.1 = 1.1 USD
+	two, cache := 2.0, 0.2
+	out := 1.0
+	if _, err := ai.UpdateModels(ctx, boss.User.ID, site.ID, []service.AIModelChange{{Model: "m",
+		Override: &service.AIModelMeta{Price: &service.AIPrice{In: &two, Out: &out, Cache: &cache, Currency: "USD"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	chats := service.NewAIChats(pool)
+	conv, err := chats.Create(ctx, kid.User.ID, "kid 的", &site.ID, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runConv, err := chats.Create(ctx, kid.User.ID, "服务器上跑的", &site.ID, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bossConv, err := chats.Create(ctx, boss.User.ID, "boss 的", &site.ID, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("POST /api/ai/{provider}/{path...}", httpx.AIProxyHandler(auth, ai, fetcher.Guard{}))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	post := func(token, conversation string) {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/ai/"+site.ID.String()+"/chat/completions", strings.NewReader(`{"model":"m","messages":[]}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		if conversation != "" {
+			req.Header.Set("X-Gopan-Conversation", conversation)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("proxy: %d", resp.StatusCode)
+		}
+	}
+	post(kid.AccessToken, conv.ID.String())
+	post(kid.AccessToken, bossConv.ID.String()) // 别人的对话:不累计
+	post(kid.AccessToken, "")                   // 没带:只记用量
+	runToken, err := auth.IssueAccessFor(kid.User.ID, service.ScopeAIRunPrefix+runConv.ID.String(), uuid.Nil, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	post(runToken, bossConv.ID.String()) // 服务器上跑的:以凭证为准,头不算
+
+	c, _ := chats.Get(ctx, kid.User.ID, conv.ID)
+	if c.InputTokens != 1_000_000 || c.CachedTokens != 500_000 || math.Abs(c.Cost["USD"]-1.1) > 1e-9 {
+		t.Fatalf("conversation: %+v", c)
+	}
+	if r, _ := chats.Get(ctx, kid.User.ID, runConv.ID); r.InputTokens != 1_000_000 || math.Abs(r.Cost["USD"]-1.1) > 1e-9 {
+		t.Fatalf("server run conversation: %+v", r)
+	}
+	if b, _ := chats.Get(ctx, boss.User.ID, bossConv.ID); b.InputTokens != 0 {
+		t.Fatalf("other's conversation counted: %+v", b)
+	}
+	rows, err := ai.UsageReport(ctx, boss.User.ID, site.ID, 1)
+	if err != nil || len(rows) != 1 || rows[0].Requests != 4 || rows[0].CachedTokens != 2_000_000 || rows[0].Cost == nil ||
+		math.Abs(*rows[0].Cost-4.4) > 1e-9 || rows[0].Estimated || rows[0].Purpose != "chat" {
+		t.Fatalf("usage: %+v %v", rows, err)
 	}
 }

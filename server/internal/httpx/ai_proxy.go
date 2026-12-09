@@ -128,9 +128,17 @@ func (p *aiProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 登录用户,或服务器上跑的一轮(doc/34)
-	if _, run := service.AIRunScopeConversation(ident.Scope); ident.Scope != service.ScopeUser && !run {
+	runConv, run := service.AIRunScopeConversation(ident.Scope)
+	if ident.Scope != service.ScopeUser && !run {
 		writeServiceErr(w, service.ErrForbidden)
 		return
+	}
+	// 记到哪段对话(doc/41):服务器上跑的从凭证里知道;客户端带 X-Gopan-Conversation(不是这个人的,记账时不认)
+	var conv *uuid.UUID
+	if run {
+		conv = &runConv
+	} else if id, err := uuid.Parse(r.Header.Get("X-Gopan-Conversation")); err == nil {
+		conv = &id
 	}
 	providerID, err := uuid.Parse(r.PathValue("provider"))
 	if err != nil {
@@ -245,7 +253,8 @@ func (p *aiProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	recCtx, recCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer recCancel()
 	if resp.StatusCode < 300 {
-		if err := p.ai.RecordUsage(recCtx, ident.UserID, providerID, model, meter.input, meter.output); err != nil {
+		if err := p.ai.RecordUsage(recCtx, service.AIUsageRecord{User: ident.UserID, Provider: providerID, Model: model,
+			Purpose: service.PurposeChat, Usage: meter.usage, Conversation: conv}); err != nil {
 			slog.Warn("ai usage", "err", err)
 		}
 		if firstByte == 0 {
@@ -314,13 +323,14 @@ func withIncludeUsage(body []byte) []byte {
 	return out
 }
 
-// usageMeter 从回写的字节里抠用量:SSE 的每条 data: 或整段 JSON。几家的写法不同,取各字段见过的最大值
+// usageMeter 从回写的字节里抠用量:SSE 的每条 data: 或整段 JSON。几家的写法不同(含缓存,doc/41),
+// 解析交给 service.ParseUsage,取各字段见过的最大值
 // (Anthropic 的输入在 message_start、输出在 message_delta 里累计;Google 每块都带累计值;OpenAI 最后一块)。
 type usageMeter struct {
-	line          bytes.Buffer
-	whole         bytes.Buffer
-	sse           bool
-	input, output int64
+	line  bytes.Buffer
+	whole bytes.Buffer
+	sse   bool
+	usage service.AIUsage
 }
 
 const usageMeterMaxLine = 1 << 20
@@ -373,12 +383,9 @@ func (m *usageMeter) scan(raw []byte) {
 		return
 	}
 	for _, u := range []any{v["usage"], v["usageMetadata"], dig(v, "message", "usage"), dig(v, "response", "usage")} {
-		obj, ok := u.(map[string]any)
-		if !ok {
-			continue
+		if obj, ok := u.(map[string]any); ok {
+			m.usage.Max(service.ParseUsage(obj))
 		}
-		m.input = max(m.input, num(obj, "prompt_tokens", "input_tokens", "promptTokenCount"))
-		m.output = max(m.output, num(obj, "completion_tokens", "output_tokens", "candidatesTokenCount"))
 	}
 }
 
@@ -392,13 +399,4 @@ func dig(v map[string]any, keys ...string) any {
 		cur = obj[k]
 	}
 	return cur
-}
-
-func num(obj map[string]any, keys ...string) int64 {
-	for _, k := range keys {
-		if f, ok := obj[k].(float64); ok {
-			return int64(f)
-		}
-	}
-	return 0
 }

@@ -130,6 +130,10 @@ export interface Balance {
   used?: number | null
   currency: string
   unlimited: boolean
+  /** 生效的提醒线(doc/41);null = 不提醒 */
+  alert?: number | null
+  /** 现在低于提醒线 */
+  low?: boolean
 }
 
 /** 「余额 ¥23.5」「不限额 · 已用 $3.2」「余额 $5(已用 $1.2)」 */
@@ -248,4 +252,58 @@ export function healthTitle(h: Health | null | undefined, rel: (iso: string) => 
 /** 「8 / 11 个模型」;模型行总数和启用的一样时只写一个数 */
 export function modelCountText(enabled: number, total: number): string {
   return total > enabled ? `${enabled} / ${total} 个模型` : `${enabled} 个模型`
+}
+
+// ---------- 花费与用量(doc/41) ----------
+
+export interface Money {
+  amount: number
+  currency: string
+}
+
+/** 一段对话的花费:「约 $0.02」,几种币种「约 $0.02 + ¥0.3」;用过直连加「起」;一分钱都没算到(没有价格)为空串 */
+export function conversationCost(list: readonly Money[] | null | undefined, direct = false): string {
+  const parts = (list ?? []).filter((m) => m.amount > 0).map((m) => cost(m.amount, m.currency))
+  if (!parts.length) return ''
+  return `约 ${parts.join(' + ')}${direct ? ' 起' : ''}`
+}
+
+export interface ConversationUsage {
+  inputTokens: number
+  outputTokens: number
+  cachedTokens: number
+  cost: readonly Money[]
+  direct: boolean
+}
+
+/** 停住看的明细:「这段约 $0.02 · 3.4 万 token(缓存 2.1 万)」;用过直连加一句;什么都没有为空串 */
+export function conversationCostTitle(c: ConversationUsage | null | undefined): string {
+  if (!c) return ''
+  const tokens = c.inputTokens + c.outputTokens
+  const parts: string[] = []
+  const money = conversationCost(c.cost)
+  if (money) parts.push(`这段${money}`)
+  if (tokens > 0) parts.push(`${formatTokens(tokens)} token${c.cachedTokens > 0 ? `(缓存 ${formatTokens(c.cachedTokens)})` : ''}`)
+  if (c.direct) parts.push(parts.length ? '直连的部分没算' : '这段用过直连,花费没算')
+  return parts.join(' · ')
+}
+
+const PURPOSE_LABELS: Record<string, string> = { CHAT: '聊天', TEST: '试一下', VISION_TEXT: '图片识字' }
+
+/** 用量的用途:CHAT / TEST / VISION_TEXT(大小写都认);不认识的原样 */
+export function purposeLabel(purpose: string | null | undefined): string {
+  const p = (purpose || 'CHAT').toUpperCase()
+  return PURPOSE_LABELS[p] ?? purpose ?? ''
+}
+
+/** 缓存命中率:「62%」;没有输入或没有命中为空串 */
+export function cacheHitRate(input: number, cached: number): string {
+  if (input <= 0 || cached <= 0) return ''
+  return `${Math.round((Math.min(cached, input) / input) * 100)}%`
+}
+
+/** 提醒线说明:「低于 ¥10 时提醒」「不提醒」 */
+export function balanceAlertText(b: Balance | null | undefined): string {
+  if (!b || b.unlimited) return ''
+  return typeof b.alert === 'number' && b.alert > 0 ? `低于 ${money(b.alert, b.currency)} 时提醒` : '不提醒'
 }

@@ -227,3 +227,118 @@ func TestAIGraphQLModels(t *testing.T) {
 		t.Fatalf("add: %+v", add)
 	}
 }
+
+// doc/41 的字段:余额提醒线和「低」、对话的用量 / 花费 / 直连、用量报表的用途与缓存。
+func TestAIGraphQLCost(t *testing.T) {
+	pool := setupPool(t)
+	ctx := t.Context()
+	q := store.New(pool)
+	auth := newTestAuth(pool)
+	admin := service.NewAdmin(q, 1<<30)
+	ai := service.NewAI(pool, admin, []byte("test-secret-test-secret-test-secret"))
+	chats := service.NewAIChats(pool)
+	es := graph.NewExecutableSchema(graph.Config{Resolvers: &graph.Resolver{Cfg: &config.Config{}, Auth: auth, Admin: admin, AI: ai, AIChats: chats}})
+	h := httpx.WithAuth(httpx.NewGraphQLHandler(es, false), auth, nil)
+	res, err := auth.Register(ctx, "cost_boss", "password123", "1.1.1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET is_admin = true WHERE id = $1`, res.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	boss := res.User.ID
+	tok, err := auth.IssueAccess(boss, service.ScopeUser, uuid.Nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(query string, vars map[string]any, out any) {
+		t.Helper()
+		r := gqlAuthed(t, h, tok, query, vars)
+		if len(r.Errors) > 0 {
+			t.Fatalf("%s: %+v", strings.Fields(query)[0], r.Errors)
+		}
+		if err := json.Unmarshal(r.Data, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := "sk"
+	p, err := ai.CreateProvider(ctx, boss, true, service.AIProviderInput{Name: "站点", Kind: "openai", BaseURL: "https://api.example.com/v1", Models: []string{"m"}, Key: &key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, out := 1.0, 2.0
+	if _, err := ai.UpdateModels(ctx, boss, p.ID, []service.AIModelChange{{Model: "m", Override: &service.AIModelMeta{Price: &service.AIPrice{In: &in, Out: &out, Currency: "USD"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE ai_providers SET balance = '{"amount": 1.5, "currency": "USD", "at": "2026-12-09T00:00:00Z"}' WHERE id = $1`, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	// 默认线 2 → 低;改成 1 → 不低
+	var one struct {
+		AiProvider struct {
+			Balance struct {
+				Alert *float64
+				Low   bool
+			}
+		}
+	}
+	call(`query($id: ID!) { aiProvider(id: $id) { balance { alert low } } }`, map[string]any{"id": p.ID.String()}, &one)
+	if one.AiProvider.Balance.Alert == nil || *one.AiProvider.Balance.Alert != 2 || !one.AiProvider.Balance.Low {
+		t.Fatalf("default line: %+v", one)
+	}
+	var upd struct {
+		UpdateAiProvider struct {
+			Balance struct {
+				Alert *float64
+				Low   bool
+			}
+		}
+	}
+	call(`mutation($id: ID!, $i: AiProviderInput!) { updateAiProvider(id: $id, input: $i) { balance { alert low } } }`,
+		map[string]any{"id": p.ID.String(), "i": map[string]any{"name": "站点", "kind": "OPENAI", "baseUrl": "https://api.example.com/v1", "balanceAlert": 1}}, &upd)
+	if upd.UpdateAiProvider.Balance.Alert == nil || *upd.UpdateAiProvider.Balance.Alert != 1 || upd.UpdateAiProvider.Balance.Low {
+		t.Fatalf("custom line: %+v", upd)
+	}
+
+	conv, err := chats.Create(ctx, boss, "对话", &p.ID, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ai.RecordUsage(ctx, service.AIUsageRecord{User: boss, Provider: p.ID, Model: "m", Purpose: service.PurposeChat,
+		Usage: service.AIUsage{Input: 1_000_000, CacheRead: 400_000, Output: 0}, Conversation: &conv.ID}); err != nil {
+		t.Fatal(err)
+	}
+	var direct struct{ MarkAiConversationDirect bool }
+	call(`mutation($id: ID!) { markAiConversationDirect(id: $id) }`, map[string]any{"id": conv.ID.String()}, &direct)
+	var c struct {
+		AiConversation struct {
+			InputTokens  int64
+			OutputTokens int64
+			CachedTokens int64
+			Cost         []struct {
+				Amount   float64
+				Currency string
+			}
+			Direct bool
+		}
+	}
+	call(`query($id: ID!) { aiConversation(id: $id) { inputTokens outputTokens cachedTokens cost { amount currency } direct } }`,
+		map[string]any{"id": conv.ID.String()}, &c)
+	if c.AiConversation.InputTokens != 1_000_000 || c.AiConversation.CachedTokens != 400_000 || !c.AiConversation.Direct ||
+		len(c.AiConversation.Cost) != 1 || c.AiConversation.Cost[0].Currency != "USD" || c.AiConversation.Cost[0].Amount != 1 {
+		t.Fatalf("conversation: %+v", c)
+	}
+	var rep struct {
+		AiUsageReport []struct {
+			Purpose      string
+			CachedTokens int64
+			Cost         *float64
+			Estimated    bool
+		}
+	}
+	call(`query($p: ID!) { aiUsageReport(providerId: $p, days: 1) { purpose cachedTokens cost estimated } }`, map[string]any{"p": p.ID.String()}, &rep)
+	if len(rep.AiUsageReport) != 1 || rep.AiUsageReport[0].Purpose != "CHAT" || rep.AiUsageReport[0].CachedTokens != 400_000 ||
+		rep.AiUsageReport[0].Cost == nil || *rep.AiUsageReport[0].Cost != 1 || rep.AiUsageReport[0].Estimated {
+		t.Fatalf("report: %+v", rep)
+	}
+}

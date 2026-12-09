@@ -32,9 +32,26 @@ func TestUsageMeter(t *testing.T) {
 	}
 	for _, c := range cases {
 		m := meterOf(c.chunks...)
-		if m.input != c.input || m.output != c.output {
-			t.Errorf("%s: got %d/%d, want %d/%d", c.name, m.input, m.output, c.input, c.output)
+		if m.usage.Input != c.input || m.usage.Output != c.output {
+			t.Errorf("%s: got %d/%d, want %d/%d", c.name, m.usage.Input, m.usage.Output, c.input, c.output)
 		}
+	}
+}
+
+// doc/41:缓存命中的也认出来(解析在 service.ParseUsage,这里看流式里取最大值后的结果)
+func TestUsageMeterCache(t *testing.T) {
+	// 用反引号写原文,换行用 nl 拼
+	nl := string(rune(10))
+	m := meterOf(
+		"event: message_start"+nl+`data: {"type":"message_start","message":{"usage":{"input_tokens":10,"cache_read_input_tokens":1000,"cache_creation_input_tokens":200,"output_tokens":1}}}`+nl+nl,
+		"event: message_delta"+nl+`data: {"type":"message_delta","usage":{"output_tokens":40}}`+nl+nl,
+	)
+	if m.usage.Input != 1210 || m.usage.CacheRead != 1000 || m.usage.CacheWrite != 200 || m.usage.Output != 40 {
+		t.Fatalf("anthropic cache: %+v", m.usage)
+	}
+	m = meterOf(`data: {"choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":5,"prompt_cache_hit_tokens":900}}` + nl + nl + "data: [DONE]" + nl + nl)
+	if m.usage.Input != 1000 || m.usage.CacheRead != 900 {
+		t.Fatalf("deepseek cache: %+v", m.usage)
 	}
 }
 

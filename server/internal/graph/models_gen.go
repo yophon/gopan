@@ -118,6 +118,8 @@ type AiBalance struct {
 	Currency  string    `json:"currency"`
 	Unlimited bool      `json:"unlimited"`
 	At        time.Time `json:"at"`
+	Alert     *float64  `json:"alert,omitempty"`
+	Low       bool      `json:"low"`
 }
 
 type AiCheckResult struct {
@@ -131,15 +133,20 @@ type AiCheckResult struct {
 }
 
 type AiConversation struct {
-	ID         string       `json:"id"`
-	Title      string       `json:"title"`
-	ProviderID *string      `json:"providerId,omitempty"`
-	Model      string       `json:"model"`
-	Entries    int          `json:"entries"`
-	Runner     AiRunner     `json:"runner"`
-	RunStatus  *AiRunStatus `json:"runStatus,omitempty"`
-	CreatedAt  time.Time    `json:"createdAt"`
-	UpdatedAt  time.Time    `json:"updatedAt"`
+	ID           string       `json:"id"`
+	Title        string       `json:"title"`
+	ProviderID   *string      `json:"providerId,omitempty"`
+	Model        string       `json:"model"`
+	Entries      int          `json:"entries"`
+	Runner       AiRunner     `json:"runner"`
+	RunStatus    *AiRunStatus `json:"runStatus,omitempty"`
+	InputTokens  int64        `json:"inputTokens"`
+	OutputTokens int64        `json:"outputTokens"`
+	CachedTokens int64        `json:"cachedTokens"`
+	Cost         []*AiMoney   `json:"cost"`
+	Direct       bool         `json:"direct"`
+	CreatedAt    time.Time    `json:"createdAt"`
+	UpdatedAt    time.Time    `json:"updatedAt"`
 }
 
 type AiHealth struct {
@@ -193,6 +200,11 @@ type AiModelRef struct {
 	Model      string `json:"model"`
 }
 
+type AiMoney struct {
+	Amount   float64 `json:"amount"`
+	Currency string  `json:"currency"`
+}
+
 type AiPrice struct {
 	Input     *float64 `json:"input,omitempty"`
 	Output    *float64 `json:"output,omitempty"`
@@ -226,12 +238,13 @@ type AiProvider struct {
 }
 
 type AiProviderInput struct {
-	Name        string         `json:"name"`
-	Kind        AiProviderKind `json:"kind"`
-	BaseURL     string         `json:"baseUrl"`
-	Models      []string       `json:"models,omitempty"`
-	Key         *string        `json:"key,omitempty"`
-	DailyTokens *int64         `json:"dailyTokens,omitempty"`
+	Name         string         `json:"name"`
+	Kind         AiProviderKind `json:"kind"`
+	BaseURL      string         `json:"baseUrl"`
+	Models       []string       `json:"models,omitempty"`
+	Key          *string        `json:"key,omitempty"`
+	DailyTokens  *int64         `json:"dailyTokens,omitempty"`
+	BalanceAlert *float64       `json:"balanceAlert,omitempty"`
 }
 
 type AiRun struct {
@@ -250,11 +263,14 @@ type AiUsageRow struct {
 	UserID       string   `json:"userId"`
 	UserName     string   `json:"userName"`
 	Model        string   `json:"model"`
+	Purpose      string   `json:"purpose"`
 	Requests     int      `json:"requests"`
 	InputTokens  int64    `json:"inputTokens"`
+	CachedTokens int64    `json:"cachedTokens"`
 	OutputTokens int64    `json:"outputTokens"`
 	Cost         *float64 `json:"cost,omitempty"`
 	Currency     *string  `json:"currency,omitempty"`
+	Estimated    bool     `json:"estimated"`
 }
 
 type AppPassword struct {

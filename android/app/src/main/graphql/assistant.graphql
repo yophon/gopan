@@ -15,6 +15,8 @@ query AiProviders {
     stateReason
     # 启用的模型和资料(doc/40):选模型面板显示能力,发的时候交给 tau
     modelList { id name vision tools reasoning contextWindow maxOutput thinking }
+    # 余额提醒线(doc/41):自己的服务才有(能管的人);修改对话框里显示现在按多少提醒
+    balance { alert currency }
   }
 }
 
@@ -74,6 +76,15 @@ mutation DeleteAiProvider($id: ID!) {
   deleteAiProvider(id: $id)
 }
 
+# 一段对话经服务器转发的用量和花费(doc/41)
+fragment AiConversationUsageFields on AiConversation {
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost { amount currency }
+  direct
+}
+
 query AiConversations($limit: Int) {
   aiConversations(limit: $limit) {
     id
@@ -83,7 +94,13 @@ query AiConversations($limit: Int) {
     updatedAt
     runner
     runStatus
+    ...AiConversationUsageFields
   }
+}
+
+# 当前对话的花费:每轮结束后刷新
+query AiConversationUsage($id: ID!) {
+  aiConversation(id: $id) { id ...AiConversationUsageFields }
 }
 
 mutation DeleteAiConversation($id: ID!) {

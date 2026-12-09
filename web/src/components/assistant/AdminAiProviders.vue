@@ -140,14 +140,15 @@ async function setDefault(v: string) {
 const quota = (n: number) => (n === 0 ? '不限' : `${formatTokens(n)} token`)
 const stateText = (p: AiProviderFieldsFragment) =>
   p.state === 'AUTO_OFF' ? `自动停用${p.stateReason ? `:${p.stateReason}` : ''}` : p.state === 'OFF' ? '已停用' : ''
-function metaLine(p: AiProviderFieldsFragment): string {
-  const parts = [hostOf(p.baseUrl), modelCountText(p.models.length, p.modelCount)]
+/** 一行说明分段写,余额低于提醒线时那一段标红(doc/41) */
+function metaParts(p: AiProviderFieldsFragment): { text: string; low?: boolean }[] {
+  const parts: { text: string; low?: boolean }[] = [{ text: hostOf(p.baseUrl) }, { text: modelCountText(p.models.length, p.modelCount) }]
   const used = today.value?.[p.id]
-  if (used) parts.push(`今天 ${formatTokens(used)} token`)
+  if (used) parts.push({ text: `今天 ${formatTokens(used)} token` })
   const b = formatBalance(p.balance)
-  if (b) parts.push(b)
-  parts.push(`每人每天 ${quota(p.dailyTokens)}`)
-  return parts.join(' · ')
+  if (b) parts.push({ text: b, low: p.balance?.low === true })
+  parts.push({ text: `每人每天 ${quota(p.dailyTokens)}` })
+  return parts
 }
 </script>
 
@@ -199,7 +200,9 @@ function metaLine(p: AiProviderFieldsFragment): string {
             </el-tag>
             <el-tag v-if="p.newModels > 0" size="small" type="success" effect="plain" class="tag" title="上游有新模型,点开看">新 {{ p.newModels }}</el-tag>
           </div>
-          <div class="meta">{{ metaLine(p) }}</div>
+          <div class="meta">
+            <template v-for="(m, k) in metaParts(p)" :key="k"><template v-if="k"> · </template><span :class="{ low: m.low }" :title="m.low ? '余额低于提醒线' : undefined">{{ m.text }}</span></template>
+          </div>
         </div>
         <el-switch
           :model-value="p.state === 'ON'"
@@ -311,5 +314,8 @@ function metaLine(p: AiProviderFieldsFragment): string {
 .rows + .el-button,
 .section-title + .el-button {
   margin-top: 8px;
+}
+.meta .low {
+  color: var(--el-color-danger);
 }
 </style>

@@ -2,7 +2,9 @@ package xyz.yophon.gopan.feature.assistant
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import xyz.yophon.gopan.core.assistant.AiConversationUsage
 import xyz.yophon.gopan.core.assistant.AiModelInfo
+import xyz.yophon.gopan.core.assistant.AiMoney
 import xyz.yophon.gopan.core.assistant.AiProvider
 import xyz.yophon.gopan.core.assistant.AssistantHost
 import xyz.yophon.gopan.core.assistant.SendArgs
@@ -134,5 +136,56 @@ class AssistantLogicTest {
         val s = miniMarkdown("已完成:\n- 新建 `/2026 报销`\n- 移入 **2** 个文件\n```\n**原样**\n```")
         assertThat(s.text).isEqualTo("已完成:\n•  新建 /2026 报销\n•  移入 2 个文件\n**原样**")
         assertThat(s.spanStyles).hasSize(3)
+    }
+
+    @Test
+    fun moneyMatchesTheWebWording() {
+        assertThat(AssistantLogic.money(0.0123456, "USD")).isEqualTo("$0.0123")
+        assertThat(AssistantLogic.money(1.5, "usd")).isEqualTo("$1.5")
+        assertThat(AssistantLogic.money(152.185984, "USD")).isEqualTo("$152")
+        assertThat(AssistantLogic.money(4.25, "CNY")).isEqualTo("¥4.25")
+        assertThat(AssistantLogic.money(0.0, null)).isEqualTo("$0")
+        assertThat(AssistantLogic.money(3.0, "EUR")).isEqualTo("3 EUR")
+        // 不到一分的不写成 0
+        assertThat(AssistantLogic.cost(0.0000138, "USD")).isEqualTo("< $0.01")
+        assertThat(AssistantLogic.cost(0.02, "USD")).isEqualTo("$0.02")
+    }
+
+    @Test
+    fun tokenCountInWan() {
+        assertThat(AssistantLogic.formatTokenCount(9999)).isEqualTo("9999")
+        assertThat(AssistantLogic.formatTokenCount(34000)).isEqualTo("3.4 万")
+        assertThat(AssistantLogic.formatTokenCount(20000)).isEqualTo("2 万")
+        assertThat(AssistantLogic.formatTokenCount(21480)).isEqualTo("2.1 万")
+    }
+
+    @Test
+    fun conversationCostText() {
+        val u = AiConversationUsage(inputTokens = 30000, outputTokens = 4000, cachedTokens = 21000, cost = listOf(AiMoney(0.02, "USD")))
+        assertThat(AssistantLogic.costText(u)).isEqualTo("约 $0.02")
+        assertThat(AssistantLogic.usageDetail(u)).isEqualTo("这段约 $0.02 · 3.4 万 token(缓存 2.1 万)")
+        // 两种币种、用过直连
+        val mixed = u.copy(cost = listOf(AiMoney(0.02, "USD"), AiMoney(0.3, "CNY")), direct = true)
+        assertThat(AssistantLogic.costText(mixed)).isEqualTo("约 $0.02 + ¥0.3 起")
+        assertThat(AssistantLogic.usageDetail(mixed)).isEqualTo("这段约 $0.02 + ¥0.3 起 · 3.4 万 token(缓存 2.1 万) · 直连的部分没算")
+        // 没价格:不写钱,只写 token;什么都没有
+        val noPrice = AiConversationUsage(inputTokens = 1200, outputTokens = 30)
+        assertThat(AssistantLogic.costText(noPrice)).isNull()
+        assertThat(AssistantLogic.usageDetail(noPrice)).isEqualTo("这段 1230 token")
+        assertThat(AssistantLogic.usageDetail(AiConversationUsage())).isEqualTo("这段还没有经服务器的用量")
+        assertThat(AssistantLogic.usageDetail(AiConversationUsage(direct = true))).isEqualTo("这段用的是直连,花费没算")
+        // 不到一分
+        assertThat(AssistantLogic.costText(AiConversationUsage(cost = listOf(AiMoney(0.004, "USD"))))).isEqualTo("约 < $0.01")
+    }
+
+    @Test
+    fun balanceAlertInput() {
+        assertThat(AssistantLogic.parseBalanceAlert(" 10 ")).isEqualTo(10.0)
+        assertThat(AssistantLogic.parseBalanceAlert("0")).isEqualTo(0.0)
+        assertThat(AssistantLogic.parseBalanceAlert("-1")).isNull()
+        assertThat(AssistantLogic.parseBalanceAlert("abc")).isNull()
+        assertThat(AssistantLogic.balanceAlertHint(true, 10.0, "CNY")).contains("¥10")
+        assertThat(AssistantLogic.balanceAlertHint(true, null, "USD")).startsWith("现在不提醒")
+        assertThat(AssistantLogic.balanceAlertHint(false, null, null)).startsWith("还没查到")
     }
 }

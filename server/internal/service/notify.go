@@ -42,6 +42,8 @@ const (
 	EvNoteReminder  = "note_reminder"
 	// 模型服务被自动停用(key 失效、欠费,doc/40):站点的发给管理员,自己的发给本人
 	EvAssistantProviderOff = "assistant_provider_off"
+	// 模型服务余额快用完(doc/41):同上
+	EvAssistantBalanceLow = "assistant_balance_low"
 )
 
 const (
@@ -72,6 +74,7 @@ var EventKinds = []EventKind{
 	{EvAssistantDone, "服务器上的助手做完了", true, false},
 	{EvNoteReminder, "便签提醒到点(DeskNote)", true, false},
 	{EvAssistantProviderOff, "模型服务自动停用(key 失效、欠费)", true, false},
+	{EvAssistantBalanceLow, "模型服务余额不足", true, false},
 	{EvBackup, "备份异常", true, true},
 }
 

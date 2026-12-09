@@ -62,8 +62,12 @@ function created(id: string) {
   void queryClient.invalidateQueries({ queryKey: ['aiProviders'] })
   openDrawer(id)
 }
-function mineMeta(p: AiProviderFieldsFragment): string {
-  return [hostOf(p.baseUrl), modelCountText(p.models.length, p.modelCount), formatBalance(p.balance)].filter(Boolean).join(' · ')
+/** 一行说明分段写,余额低于提醒线时那一段标红(doc/41) */
+function mineMeta(p: AiProviderFieldsFragment): { text: string; low?: boolean }[] {
+  const parts: { text: string; low?: boolean }[] = [{ text: hostOf(p.baseUrl) }, { text: modelCountText(p.models.length, p.modelCount) }]
+  const b = formatBalance(p.balance)
+  if (b) parts.push({ text: b, low: p.balance?.low === true })
+  return parts
 }
 // 启停、排序(doc/40):停用的不出现在选模型面板里
 const switching = ref<string | null>(null)
@@ -209,7 +213,9 @@ const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : St
             <el-tag v-else-if="p.state === 'AUTO_OFF'" size="small" type="danger" class="tag">自动停用{{ p.stateReason ? `:${p.stateReason}` : '' }}</el-tag>
             <el-tag v-if="p.newModels > 0" size="small" type="success" effect="plain" class="tag">新 {{ p.newModels }}</el-tag>
           </div>
-          <div class="meta">{{ mineMeta(p) }}</div>
+          <div class="meta">
+            <template v-for="(m, k) in mineMeta(p)" :key="k"><template v-if="k"> · </template><span :class="{ low: m.low }" :title="m.low ? '余额低于提醒线' : undefined">{{ m.text }}</span></template>
+          </div>
         </div>
         <el-switch
           :model-value="p.state === 'ON'"
@@ -331,5 +337,8 @@ h4 {
 .row + .el-button,
 .block > .el-button {
   margin-top: 8px;
+}
+.meta .low {
+  color: var(--el-color-danger);
 }
 </style>

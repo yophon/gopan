@@ -16,10 +16,12 @@ import (
 
 // AIPrice 每百万 token 的价格。
 type AIPrice struct {
-	In       *float64 `json:"in,omitempty"`
-	Out      *float64 `json:"out,omitempty"`
-	Cache    *float64 `json:"cache,omitempty"`
-	Currency string   `json:"currency,omitempty"`
+	In    *float64 `json:"in,omitempty"`
+	Out   *float64 `json:"out,omitempty"`
+	Cache *float64 `json:"cache,omitempty"`
+	// CacheWrite 缓存写入价(Anthropic 的 cache_creation;doc/41),没有按输入价算
+	CacheWrite *float64 `json:"cache_write,omitempty"`
+	Currency   string   `json:"currency,omitempty"`
 }
 
 // AIModelMeta 一个模型的资料;nil = 不知道。Reasoning 是思考档位(上游 / models.dev 的写法),空切片 = 没有思考。

@@ -35,6 +35,8 @@
     <string name="assistant_picker_unfavorite">取消收藏</string>
     <string name="assistant_picker_no_match">没有匹配的模型</string>
     <string name="assistant_provider_off">已停用</string>
+    <string name="assistant_field_balance_alert">余额低于多少提醒</string>
+    <string name="assistant_balance_alert_keep">留空不变</string>
     <string name="assistant_provider_auto_off">自动停用</string>
     <string name="assistant_provider_auto_off_reason">自动停用:%1$s</string>
     <string name="assistant_cap_vision">图</string>

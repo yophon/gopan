@@ -12,6 +12,7 @@ import {
   AppendAiEntriesDocument,
   AssistantAccessDocument,
   CreateAiConversationDocument,
+  MarkAiConversationDirectDocument,
   SetAiConversationRunnerDocument,
   SetAiMemoryDocument,
   StartAiRunDocument,
@@ -198,9 +199,36 @@ function fromViewItems(items: ViewItem[]): TranscriptItem[] {
   })
 }
 
+// ---------- 这段对话的花费(doc/41) ----------
+
+/** 每轮结束后重新取一次:服务端在模型回完(流结束)之后才记账,稍等一下再取;取不到不碍事 */
+async function refreshCost(id: string) {
+  await new Promise((resolve) => setTimeout(resolve, 800))
+  try {
+    const { aiConversation: c } = await request(AiConversationDocument, { id })
+    if (chat.conversation?.id !== id) return
+    chat.conversation = { ...chat.conversation, inputTokens: c.inputTokens, outputTokens: c.outputTokens, cachedTokens: c.cachedTokens, cost: c.cost, direct: c.direct }
+  } catch {
+    // 看不到花费不影响聊天
+  }
+}
+
+/** 直连的请求不经过服务器,这部分花费算不到:告诉服务端这段对话用过直连,界面上写「起」;同一段只说一次 */
+const markedDirect = new Set<string>()
+function markDirect(id: string) {
+  if (markedDirect.has(id) || chat.conversation?.direct) return
+  markedDirect.add(id)
+  request(MarkAiConversationDirectDocument, { id })
+    .then(() => {
+      if (chat.conversation?.id === id) chat.conversation = { ...chat.conversation, direct: true }
+    })
+    .catch(() => markedDirect.delete(id))
+}
+
 function applyRun(run: AiRunFieldsFragment) {
   // 同一轮已经结束了,迟到的旧状态(startAiRun 的回应晚于推送)不认
   if (chat.run?.id === run.id && !ACTIVE.includes(chat.run.status) && ACTIVE.includes(run.status)) return
+  const wasActive = chat.run?.id === run.id && ACTIVE.includes(chat.run.status)
   chat.run = run
   chat.running = ACTIVE.includes(run.status)
   if (run.status === 'WAITING' && run.approval) {
@@ -220,6 +248,8 @@ function applyRun(run: AiRunFieldsFragment) {
   }
   if (run.status === 'FAILED' && run.error) chat.error = friendlyError(run.error)
   if (!chat.running) chat.live = ''
+  // 服务器上跑的一轮结束了:花费也变了
+  if (wasActive && !chat.running && chat.conversation?.id === run.conversationId) void refreshCost(run.conversationId)
 }
 
 // 推送来的事件:只认正开着的这个对话
@@ -299,6 +329,7 @@ async function ensureAgent(setup: ChatSetup, firstText: string): Promise<Assista
   const access = await request(AssistantAccessDocument)
   if (access.assistantAccess.disabled) throw new Error('助手已停用:在「MCP 访问 → 助手」里打开')
   const direct = setup.mode === 'direct' && !setup.provider.site
+  if (direct) markDirect(chat.conversation.id)
   handle.value = await createAssistant(
     {
       origin: location.origin,
@@ -381,6 +412,7 @@ export async function send(text: string, setup: ChatSetup, images: string[] = []
     if (chat.approval) chat.approval.resolve('deny')
     await store?.flush()
     if (store?.lastError) chat.error ||= '对话记录没存上,网络好了会再试'
+    if (chat.conversation) void refreshCost(chat.conversation.id)
   }
 }
 

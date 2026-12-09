@@ -6,9 +6,14 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import xyz.yophon.gopan.core.assistant.AiConversationUsage
 import xyz.yophon.gopan.core.assistant.AiModelInfo
 import xyz.yophon.gopan.core.assistant.AiProvider
 import xyz.yophon.gopan.core.assistant.SendArgs
+import java.math.BigDecimal
+import java.math.RoundingMode
+import kotlin.math.abs
+import kotlin.math.floor
 
 /** 助手页面的纯逻辑(doc/33 八之 2),单测直接引 */
 object AssistantLogic {
@@ -110,6 +115,73 @@ object AssistantLogic {
         if (info == null) return null
         val out = SendArgs.ModelInfo(contextWindow = info.contextWindow, maxOutput = info.maxOutput, vision = info.vision, thinking = info.thinking)
         return if (out == SendArgs.ModelInfo()) null else out
+    }
+
+    // ---------- 花费(doc/41),写法和网页 models.ts 的 money / cost / formatTokens 一样 ----------
+
+    private val CURRENCY = mapOf("USD" to "$", "CNY" to "¥", "RMB" to "¥")
+
+    /** 一笔钱:≥ 100 不留小数,≥ 1 留两位,不到 1 留四位,去掉末尾的 0;认得的币种写符号,别的写代码 */
+    fun money(amount: Double, currency: String?): String {
+        val code = (currency?.ifBlank { null } ?: "USD").uppercase()
+        val a = abs(amount)
+        val digits = when {
+            a >= 100 -> 0
+            a >= 1 -> 2
+            amount == 0.0 -> 2
+            else -> 4
+        }
+        var v = BigDecimal(amount).setScale(digits, RoundingMode.HALF_UP).toPlainString()
+        if ('.' in v) v = v.trimEnd('0').trimEnd('.')
+        val sym = CURRENCY[code]
+        return if (sym != null) "$sym$v" else "$v $code"
+    }
+
+    /** 花了多少:不到一分的写「< $0.01」,免得看着像没花钱 */
+    fun cost(amount: Double, currency: String?): String = if (amount > 0 && amount < 0.01) "< ${money(0.01, currency)}" else money(amount, currency)
+
+    private fun moneyParts(u: AiConversationUsage): List<String> = u.cost.filter { it.amount > 0 }.map { cost(it.amount, it.currency) }
+
+    /** 对话记录里那段的花费:「约 $0.02」,几种币种用「+」连起来,用过直连加「起」;没花费返回 null */
+    fun costText(u: AiConversationUsage): String? {
+        val parts = moneyParts(u)
+        if (parts.isEmpty()) return null
+        return "约 " + parts.joinToString(" + ") + if (u.direct) " 起" else ""
+    }
+
+    /** token 数:一万以上写「3.4 万」(和网页一样四舍五入到 0.1 万) */
+    fun formatTokenCount(n: Long): String {
+        if (n < 10000) return n.toString()
+        val w = Math.round(n / 1000.0) / 10.0
+        return (if (w == floor(w)) w.toLong().toString() else w.toString()) + " 万"
+    }
+
+    /**
+     * 当前对话的明细:「这段约 $0.02 · 3.4 万 token(缓存 2.1 万)」;用过直连加「 · 直连的部分没算」。
+     * 什么都没有时说清楚(还没经服务器的用量 / 只用了直连)。
+     */
+    fun usageDetail(u: AiConversationUsage): String {
+        val money = moneyParts(u)
+        val tokens = u.inputTokens + u.outputTokens
+        if (money.isEmpty() && tokens == 0L) return if (u.direct) "这段用的是直连,花费没算" else "这段还没有经服务器的用量"
+        val sb = StringBuilder("这段")
+        if (money.isNotEmpty()) sb.append("约 ").append(money.joinToString(" + ")).append(if (u.direct) " 起" else "")
+        if (tokens > 0) {
+            sb.append(if (money.isNotEmpty()) " · " else " ").append(formatTokenCount(tokens)).append(" token")
+            if (u.cachedTokens > 0) sb.append("(缓存 ").append(formatTokenCount(u.cachedTokens)).append(")")
+        }
+        if (u.direct) sb.append(" · 直连的部分没算")
+        return sb.toString()
+    }
+
+    /** 余额提醒线输入框:空 = 不变(返回 null,调用方另判空),合法的非负数原样返回,别的返回 null */
+    fun parseBalanceAlert(raw: String): Double? = raw.trim().toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() }
+
+    /** 余额提醒线下面那行说明:现在按多少提醒 / 不提醒 / 这家查不了余额 */
+    fun balanceAlertHint(hasBalance: Boolean, alert: Double?, currency: String?): String = when {
+        !hasBalance -> "还没查到这家的余额(查不了余额的不会提醒)"
+        alert == null || alert <= 0.0 -> "现在不提醒;填一个数就在余额低于它时提醒,0 = 不提醒"
+        else -> "现在低于 ${money(alert, currency)} 时提醒;0 = 不提醒"
     }
 
     /** 交给模型的「你在看什么」,与网页 state.ts 的 describeContext 同一个说法 */

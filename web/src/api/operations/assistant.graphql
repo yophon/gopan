@@ -36,7 +36,7 @@ fragment AiProviderFields on AiProvider {
   newModels
   syncedAt
   health { lastOkAt lastErrorAt lastError latencyMs }
-  balance { amount used currency unlimited at }
+  balance { amount used currency unlimited at alert low }
   updatedAt
   # 启用的模型和资料(选模型面板、交给 tau 用)
   modelList { ...AiModelFields }
@@ -140,11 +140,14 @@ query AiUsageReport($providerId: ID!, $days: Int) {
     userId
     userName
     model
+    purpose
     requests
     inputTokens
+    cachedTokens
     outputTokens
     cost
     currency
+    estimated
   }
 }
 
@@ -188,6 +191,11 @@ fragment AiConversationFields on AiConversation {
   entries
   runner
   runStatus
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost { amount currency }
+  direct
   createdAt
   updatedAt
 }
@@ -218,6 +226,11 @@ mutation UpdateAiConversation($id: ID!, $title: String, $providerId: ID, $model:
 
 mutation DeleteAiConversation($id: ID!) {
   deleteAiConversation(id: $id)
+}
+
+# 这段对话用过直连(doc/41):那部分花费服务器算不到
+mutation MarkAiConversationDirect($id: ID!) {
+  markAiConversationDirect(id: $id)
 }
 
 # 服务器上运行(doc/34)

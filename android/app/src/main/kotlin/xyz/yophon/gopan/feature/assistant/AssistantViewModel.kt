@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.yophon.gopan.core.assistant.AiConversationRow
+import xyz.yophon.gopan.core.assistant.AiConversationUsage
 import xyz.yophon.gopan.core.assistant.AiProvider
 import xyz.yophon.gopan.core.assistant.AssistantEngine
 import xyz.yophon.gopan.core.assistant.AssistantRepository
@@ -52,6 +53,8 @@ data class AssistantUi(
     val favorites: List<String> = emptyList(),
     /** 打开的旧对话用的模型不能用了:「gpt-x(已停用)」,发之前要先换一个 */
     val stale: String? = null,
+    /** 当前对话经服务器转发的用量和花费(doc/41);没有对话或还没取到为 null */
+    val usage: AiConversationUsage? = null,
 ) {
     /** 能选的服务:停用的(自己停掉的也是)不出现 */
     val available: List<AiProvider> get() = AssistantLogic.pickable(providers.orEmpty())
@@ -92,6 +95,12 @@ class AssistantViewModel @Inject constructor(
             runCatching { repo.runAvailable() }.onSuccess { a -> _ui.update { it.copy(serverAvailable = a) } }
         }
         route.conversation?.let { engine.open(it) }
+        // 当前对话的花费(doc/41):换了对话、一轮结束时重新取
+        viewModelScope.launch {
+            chat.map { it.conversation?.id to it.running }.distinctUntilChanged().collect { (id, running) ->
+                if (id == null) _ui.update { it.copy(usage = null) } else if (!running) refreshUsage(id)
+            }
+        }
         // 回答里引用的文件:出现新的 id 就查(doc/35 六)
         viewModelScope.launch {
             chat.map { s -> (s.items.filter { it.kind == "assistant" }.map { it.text } + s.live).flatMap { AssistantLogic.refsIn(it) }.map { it.id }.toSet() }
@@ -152,6 +161,20 @@ class AssistantViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { repo.pickerPrefs() }.onSuccess { p -> _ui.update { it.copy(default = p.default, favorites = p.favorites) } }
         }
+    }
+
+    private fun refreshUsage(id: String) {
+        viewModelScope.launch {
+            runCatching { repo.conversationUsage(id) }.onSuccess { u ->
+                if (chat.value.conversation?.id == id) _ui.update { it.copy(usage = u) }
+            }
+        }
+    }
+
+    /** 长按标题 / 点花费:把这段对话的明细用一条提示说出来 */
+    fun showUsage() {
+        val u = _ui.value.usage ?: AiConversationUsage()
+        _ui.update { it.copy(message = AssistantLogic.usageDetail(u)) }
     }
 
     fun pick(provider: AiProvider, model: String) {

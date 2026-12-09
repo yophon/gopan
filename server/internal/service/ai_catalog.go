@@ -39,9 +39,10 @@ type mdModel struct {
 		Output  float64 `json:"output"`
 	} `json:"limit"`
 	Cost *struct {
-		Input     *float64 `json:"input"`
-		Output    *float64 `json:"output"`
-		CacheRead *float64 `json:"cache_read"`
+		Input      *float64 `json:"input"`
+		Output     *float64 `json:"output"`
+		CacheRead  *float64 `json:"cache_read"`
+		CacheWrite *float64 `json:"cache_write"`
 	} `json:"cost"`
 }
 
@@ -89,7 +90,7 @@ func (m mdModel) meta() AIModelMeta {
 		}
 	}
 	if c := m.Cost; c != nil && (c.Input != nil || c.Output != nil) {
-		out.Price = &AIPrice{In: c.Input, Out: c.Output, Cache: c.CacheRead, Currency: "USD"}
+		out.Price = &AIPrice{In: c.Input, Out: c.Output, Cache: c.CacheRead, CacheWrite: c.CacheWrite, Currency: "USD"}
 	}
 	return out
 }

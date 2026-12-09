@@ -4,6 +4,7 @@ package graph
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -42,7 +43,8 @@ func gqlAiProvider(p service.AIProvider, used map[uuid.UUID]int64, manage bool) 
 		}
 		out.Health = h
 		if b := p.Balance; b != nil {
-			out.Balance = &AiBalance{Amount: b.Amount, Used: b.Used, Currency: b.Currency, Unlimited: b.Unlimited, At: b.At}
+			out.Balance = &AiBalance{Amount: b.Amount, Used: b.Used, Currency: b.Currency, Unlimited: b.Unlimited, At: b.At,
+				Alert: service.BalanceAlertLine(&p), Low: service.BalanceLow(&p)}
 		}
 	}
 	return out
@@ -125,7 +127,8 @@ func aiOverride(in *AiModelOverrideInput) *service.AIModelMeta {
 
 func gqlAiUsage(r service.AIUsageRow) *AiUsageRow {
 	out := &AiUsageRow{Day: r.Day.Format("2006-01-02"), UserID: r.UserID.String(), UserName: r.UserName, Model: r.Model,
-		Requests: int(r.Requests), InputTokens: r.InputTokens, OutputTokens: r.OutputTokens, Cost: r.Cost}
+		Purpose: strings.ToUpper(r.Purpose), Requests: int(r.Requests), InputTokens: r.InputTokens, CachedTokens: r.CachedTokens,
+		OutputTokens: r.OutputTokens, Cost: r.Cost, Estimated: r.Estimated}
 	if r.Cost != nil {
 		cur := r.Currency
 		if cur == "" {
@@ -144,7 +147,8 @@ func gqlAiModelRef(r *service.AIModelRef) *AiModelRef {
 }
 
 func aiInput(in AiProviderInput) service.AIProviderInput {
-	out := service.AIProviderInput{Name: in.Name, Kind: aiKindFromGQL(in.Kind), BaseURL: in.BaseURL, Models: in.Models, Key: in.Key}
+	out := service.AIProviderInput{Name: in.Name, Kind: aiKindFromGQL(in.Kind), BaseURL: in.BaseURL, Models: in.Models, Key: in.Key,
+		BalanceAlert: in.BalanceAlert}
 	if in.DailyTokens != nil {
 		out.DailyTokens = *in.DailyTokens
 	}
@@ -166,7 +170,17 @@ func gqlAssistantAccess(a service.AssistantAccess) *AssistantAccess {
 func gqlAiConversation(c service.AIConversation) *AiConversation {
 	out := &AiConversation{
 		ID: c.ID.String(), Title: c.Title, Model: c.Model, Entries: int(c.Entries), Runner: AiRunner(strings.ToUpper(c.Runner)),
-		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		InputTokens: c.InputTokens, OutputTokens: c.OutputTokens, CachedTokens: c.CachedTokens, Direct: c.Direct,
+		Cost: []*AiMoney{}, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
+	// 按币种分开,币种排好序(界面上顺序稳定)
+	curs := make([]string, 0, len(c.Cost))
+	for cur := range c.Cost {
+		curs = append(curs, cur)
+	}
+	slices.Sort(curs)
+	for _, cur := range curs {
+		out.Cost = append(out.Cost, &AiMoney{Amount: c.Cost[cur], Currency: cur})
 	}
 	if c.ProviderID != nil {
 		s := c.ProviderID.String()

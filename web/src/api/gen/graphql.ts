@@ -153,9 +153,11 @@ export type AdminUser = {
 
 export type AiBalance = {
   __typename?: 'AiBalance';
+  alert?: Maybe<Scalars['Float']['output']>;
   amount?: Maybe<Scalars['Float']['output']>;
   at: Scalars['Time']['output'];
   currency: Scalars['String']['output'];
+  low: Scalars['Boolean']['output'];
   unlimited: Scalars['Boolean']['output'];
   used?: Maybe<Scalars['Float']['output']>;
 };
@@ -173,10 +175,15 @@ export type AiCheckResult = {
 
 export type AiConversation = {
   __typename?: 'AiConversation';
+  cachedTokens: Scalars['Int64']['output'];
+  cost: Array<AiMoney>;
   createdAt: Scalars['Time']['output'];
+  direct: Scalars['Boolean']['output'];
   entries: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
+  inputTokens: Scalars['Int64']['output'];
   model: Scalars['String']['output'];
+  outputTokens: Scalars['Int64']['output'];
   providerId?: Maybe<Scalars['ID']['output']>;
   runStatus?: Maybe<AiRunStatus>;
   runner: AiRunner;
@@ -242,6 +249,12 @@ export type AiModelSource =
   | 'MANUAL'
   | 'UPSTREAM';
 
+export type AiMoney = {
+  __typename?: 'AiMoney';
+  amount: Scalars['Float']['output'];
+  currency: Scalars['String']['output'];
+};
+
 export type AiPrice = {
   __typename?: 'AiPrice';
   cacheRead?: Maybe<Scalars['Float']['output']>;
@@ -280,6 +293,7 @@ export type AiProviderModelListArgs = {
 };
 
 export type AiProviderInput = {
+  balanceAlert?: InputMaybe<Scalars['Float']['input']>;
   baseUrl: Scalars['String']['input'];
   dailyTokens?: InputMaybe<Scalars['Int64']['input']>;
   key?: InputMaybe<Scalars['String']['input']>;
@@ -325,12 +339,15 @@ export type AiRunner =
 
 export type AiUsageRow = {
   __typename?: 'AiUsageRow';
+  cachedTokens: Scalars['Int64']['output'];
   cost?: Maybe<Scalars['Float']['output']>;
   currency?: Maybe<Scalars['String']['output']>;
   day: Scalars['String']['output'];
+  estimated: Scalars['Boolean']['output'];
   inputTokens: Scalars['Int64']['output'];
   model: Scalars['String']['output'];
   outputTokens: Scalars['Int64']['output'];
+  purpose: Scalars['String']['output'];
   requests: Scalars['Int']['output'];
   userId: Scalars['ID']['output'];
   userName: Scalars['String']['output'];
@@ -989,6 +1006,7 @@ export type Mutation = {
   initUpload: UploadInit;
   login: AuthPayload;
   logout: Scalars['Boolean']['output'];
+  markAiConversationDirect: Scalars['Boolean']['output'];
   markAiModelsReviewed: Scalars['Boolean']['output'];
   markClipRead: Clip;
   markFileRequestSeen: Scalars['Boolean']['output'];
@@ -1327,6 +1345,11 @@ export type MutationInitUploadArgs = {
 export type MutationLoginArgs = {
   password: Scalars['String']['input'];
   username: Scalars['String']['input'];
+};
+
+
+export type MutationMarkAiConversationDirectArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -2652,21 +2675,21 @@ export type ExtractArchiveMutation = { __typename?: 'Mutation', extractArchive: 
 
 export type AiModelFieldsFragment = { __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null };
 
-export type AiProviderFieldsFragment = { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> };
+export type AiProviderFieldsFragment = { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> };
 
-export type AiProviderDetailFieldsFragment = { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> };
+export type AiProviderDetailFieldsFragment = { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> };
 
 export type AiCheckResultFieldsFragment = { __typename?: 'AiCheckResult', ok: boolean, status: number, message: string, latencyMs: number, keyUnverified: boolean, reply: string, models: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> };
 
 export type AiProvidersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type AiProvidersQuery = { __typename?: 'Query', aiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> }> };
+export type AiProvidersQuery = { __typename?: 'Query', aiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> }> };
 
 export type AdminAiProvidersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type AdminAiProvidersQuery = { __typename?: 'Query', adminAiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> }> };
+export type AdminAiProvidersQuery = { __typename?: 'Query', adminAiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> }> };
 
 export type AiProviderKeyQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2680,14 +2703,14 @@ export type CreateAiProviderMutationVariables = Exact<{
 }>;
 
 
-export type CreateAiProviderMutation = { __typename?: 'Mutation', createAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type CreateAiProviderMutation = { __typename?: 'Mutation', createAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type AdminCreateAiProviderMutationVariables = Exact<{
   input: AiProviderInput;
 }>;
 
 
-export type AdminCreateAiProviderMutation = { __typename?: 'Mutation', adminCreateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type AdminCreateAiProviderMutation = { __typename?: 'Mutation', adminCreateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type UpdateAiProviderMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2695,7 +2718,7 @@ export type UpdateAiProviderMutationVariables = Exact<{
 }>;
 
 
-export type UpdateAiProviderMutation = { __typename?: 'Mutation', updateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type UpdateAiProviderMutation = { __typename?: 'Mutation', updateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type DeleteAiProviderMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2710,7 +2733,7 @@ export type SetAiProviderStateMutationVariables = Exact<{
 }>;
 
 
-export type SetAiProviderStateMutation = { __typename?: 'Mutation', setAiProviderState: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type SetAiProviderStateMutation = { __typename?: 'Mutation', setAiProviderState: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type ReorderAiProvidersMutationVariables = Exact<{
   ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
@@ -2724,7 +2747,7 @@ export type AiProviderQueryVariables = Exact<{
 }>;
 
 
-export type AiProviderQuery = { __typename?: 'Query', aiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type AiProviderQuery = { __typename?: 'Query', aiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type CheckAiProviderMutationVariables = Exact<{
   id?: InputMaybe<Scalars['ID']['input']>;
@@ -2739,7 +2762,7 @@ export type SyncAiModelsMutationVariables = Exact<{
 }>;
 
 
-export type SyncAiModelsMutation = { __typename?: 'Mutation', syncAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type SyncAiModelsMutation = { __typename?: 'Mutation', syncAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type AddAiModelsMutationVariables = Exact<{
   providerId: Scalars['ID']['input'];
@@ -2747,7 +2770,7 @@ export type AddAiModelsMutationVariables = Exact<{
 }>;
 
 
-export type AddAiModelsMutation = { __typename?: 'Mutation', addAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type AddAiModelsMutation = { __typename?: 'Mutation', addAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type UpdateAiModelsMutationVariables = Exact<{
   providerId: Scalars['ID']['input'];
@@ -2755,7 +2778,7 @@ export type UpdateAiModelsMutationVariables = Exact<{
 }>;
 
 
-export type UpdateAiModelsMutation = { __typename?: 'Mutation', updateAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type UpdateAiModelsMutation = { __typename?: 'Mutation', updateAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type ReorderAiModelsMutationVariables = Exact<{
   providerId: Scalars['ID']['input'];
@@ -2763,7 +2786,7 @@ export type ReorderAiModelsMutationVariables = Exact<{
 }>;
 
 
-export type ReorderAiModelsMutation = { __typename?: 'Mutation', reorderAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type ReorderAiModelsMutation = { __typename?: 'Mutation', reorderAiModels: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type MarkAiModelsReviewedMutationVariables = Exact<{
   providerId: Scalars['ID']['input'];
@@ -2785,7 +2808,7 @@ export type RefreshAiBalanceMutationVariables = Exact<{
 }>;
 
 
-export type RefreshAiBalanceMutation = { __typename?: 'Mutation', refreshAiBalance: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
+export type RefreshAiBalanceMutation = { __typename?: 'Mutation', refreshAiBalance: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, modelCount: number, newModels: number, syncedAt?: string | null, updatedAt: string, allModels: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, health?: { __typename?: 'AiHealth', lastOkAt?: string | null, lastErrorAt?: string | null, lastError: string, latencyMs?: number | null } | null, balance?: { __typename?: 'AiBalance', amount?: number | null, used?: number | null, currency: string, unlimited: boolean, at: string, alert?: number | null, low: boolean } | null, modelList: Array<{ __typename?: 'AiModel', id: string, name: string, enabled: boolean, source: AiModelSource, isNew: boolean, missing: boolean, vision?: boolean | null, tools?: boolean | null, reasoning?: Array<string> | null, contextWindow?: number | null, maxOutput?: number | null, thinking?: string | null, metaSource: string, overridden: Array<string>, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }> } };
 
 export type AiUsageReportQueryVariables = Exact<{
   providerId: Scalars['ID']['input'];
@@ -2793,7 +2816,7 @@ export type AiUsageReportQueryVariables = Exact<{
 }>;
 
 
-export type AiUsageReportQuery = { __typename?: 'Query', aiUsageReport: Array<{ __typename?: 'AiUsageRow', day: string, userId: string, userName: string, model: string, requests: number, inputTokens: number, outputTokens: number, cost?: number | null, currency?: string | null }> };
+export type AiUsageReportQuery = { __typename?: 'Query', aiUsageReport: Array<{ __typename?: 'AiUsageRow', day: string, userId: string, userName: string, model: string, purpose: string, requests: number, inputTokens: number, cachedTokens: number, outputTokens: number, cost?: number | null, currency?: string | null, estimated: boolean }> };
 
 export type AiPickerPrefsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2830,7 +2853,7 @@ export type SetAssistantAccessMutationVariables = Exact<{
 
 export type SetAssistantAccessMutation = { __typename?: 'Mutation', setAssistantAccess: { __typename?: 'AssistantAccess', disabled: boolean, groups: Array<{ __typename?: 'AssistantGroup', key: string, label: string, scopes: Array<string>, permission: AssistantPermission, defaultPermission: AssistantPermission, outbound: boolean }> } };
 
-export type AiConversationFieldsFragment = { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, createdAt: string, updatedAt: string };
+export type AiConversationFieldsFragment = { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> };
 
 export type AiConversationsQueryVariables = Exact<{
   before?: InputMaybe<Scalars['Time']['input']>;
@@ -2838,14 +2861,14 @@ export type AiConversationsQueryVariables = Exact<{
 }>;
 
 
-export type AiConversationsQuery = { __typename?: 'Query', aiConversations: Array<{ __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, createdAt: string, updatedAt: string }> };
+export type AiConversationsQuery = { __typename?: 'Query', aiConversations: Array<{ __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> };
 
 export type AiConversationQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type AiConversationQuery = { __typename?: 'Query', aiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, createdAt: string, updatedAt: string } };
+export type AiConversationQuery = { __typename?: 'Query', aiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type AiEntriesQueryVariables = Exact<{
   conversationId: Scalars['ID']['input'];
@@ -2862,7 +2885,7 @@ export type CreateAiConversationMutationVariables = Exact<{
 }>;
 
 
-export type CreateAiConversationMutation = { __typename?: 'Mutation', createAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, createdAt: string, updatedAt: string } };
+export type CreateAiConversationMutation = { __typename?: 'Mutation', createAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type AppendAiEntriesMutationVariables = Exact<{
   conversationId: Scalars['ID']['input'];
@@ -2871,7 +2894,7 @@ export type AppendAiEntriesMutationVariables = Exact<{
 }>;
 
 
-export type AppendAiEntriesMutation = { __typename?: 'Mutation', appendAiEntries: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, createdAt: string, updatedAt: string } };
+export type AppendAiEntriesMutation = { __typename?: 'Mutation', appendAiEntries: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type UpdateAiConversationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2881,7 +2904,7 @@ export type UpdateAiConversationMutationVariables = Exact<{
 }>;
 
 
-export type UpdateAiConversationMutation = { __typename?: 'Mutation', updateAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, createdAt: string, updatedAt: string } };
+export type UpdateAiConversationMutation = { __typename?: 'Mutation', updateAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type DeleteAiConversationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2889,6 +2912,13 @@ export type DeleteAiConversationMutationVariables = Exact<{
 
 
 export type DeleteAiConversationMutation = { __typename?: 'Mutation', deleteAiConversation: boolean };
+
+export type MarkAiConversationDirectMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type MarkAiConversationDirectMutation = { __typename?: 'Mutation', markAiConversationDirect: boolean };
 
 export type AiRunFieldsFragment = { __typename?: 'AiRun', id: string, conversationId: string, status: AiRunStatus, approval?: string | null, error: string };
 
@@ -4212,6 +4242,8 @@ export const AiProviderFieldsFragmentDoc = new TypedDocumentString(`
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -4298,6 +4330,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -4360,6 +4394,14 @@ export const AiConversationFieldsFragmentDoc = new TypedDocumentString(`
   entries
   runner
   runStatus
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost {
+    amount
+    currency
+  }
+  direct
   createdAt
   updatedAt
 }
@@ -5005,6 +5047,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5068,6 +5112,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5136,6 +5182,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5199,6 +5247,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5262,6 +5312,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5330,6 +5382,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5398,6 +5452,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5506,6 +5562,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5575,6 +5633,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5644,6 +5704,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5713,6 +5775,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5826,6 +5890,8 @@ fragment AiProviderFields on AiProvider {
     currency
     unlimited
     at
+    alert
+    low
   }
   updatedAt
   modelList {
@@ -5845,11 +5911,14 @@ export const AiUsageReportDocument = new TypedDocumentString(`
     userId
     userName
     model
+    purpose
     requests
     inputTokens
+    cachedTokens
     outputTokens
     cost
     currency
+    estimated
   }
 }
     `) as unknown as TypedDocumentString<AiUsageReportQuery, AiUsageReportQueryVariables>;
@@ -5923,6 +5992,14 @@ export const AiConversationsDocument = new TypedDocumentString(`
   entries
   runner
   runStatus
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost {
+    amount
+    currency
+  }
+  direct
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<AiConversationsQuery, AiConversationsQueryVariables>;
@@ -5940,6 +6017,14 @@ export const AiConversationDocument = new TypedDocumentString(`
   entries
   runner
   runStatus
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost {
+    amount
+    currency
+  }
+  direct
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<AiConversationQuery, AiConversationQueryVariables>;
@@ -5962,6 +6047,14 @@ export const CreateAiConversationDocument = new TypedDocumentString(`
   entries
   runner
   runStatus
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost {
+    amount
+    currency
+  }
+  direct
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<CreateAiConversationMutation, CreateAiConversationMutationVariables>;
@@ -5983,6 +6076,14 @@ export const AppendAiEntriesDocument = new TypedDocumentString(`
   entries
   runner
   runStatus
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost {
+    amount
+    currency
+  }
+  direct
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<AppendAiEntriesMutation, AppendAiEntriesMutationVariables>;
@@ -6005,6 +6106,14 @@ export const UpdateAiConversationDocument = new TypedDocumentString(`
   entries
   runner
   runStatus
+  inputTokens
+  outputTokens
+  cachedTokens
+  cost {
+    amount
+    currency
+  }
+  direct
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<UpdateAiConversationMutation, UpdateAiConversationMutationVariables>;
@@ -6013,6 +6122,11 @@ export const DeleteAiConversationDocument = new TypedDocumentString(`
   deleteAiConversation(id: $id)
 }
     `) as unknown as TypedDocumentString<DeleteAiConversationMutation, DeleteAiConversationMutationVariables>;
+export const MarkAiConversationDirectDocument = new TypedDocumentString(`
+    mutation MarkAiConversationDirect($id: ID!) {
+  markAiConversationDirect(id: $id)
+}
+    `) as unknown as TypedDocumentString<MarkAiConversationDirectMutation, MarkAiConversationDirectMutationVariables>;
 export const AiRunAvailableDocument = new TypedDocumentString(`
     query AiRunAvailable {
   aiRunAvailable

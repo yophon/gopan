@@ -5,6 +5,7 @@ import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
 import xyz.yophon.gopan.core.network.requireData
 import xyz.yophon.gopan.graphql.AiConversationRunnerQuery
+import xyz.yophon.gopan.graphql.AiConversationUsageQuery
 import xyz.yophon.gopan.graphql.AiConversationsQuery
 import xyz.yophon.gopan.graphql.AiRunAvailableQuery
 import xyz.yophon.gopan.graphql.AiRunQuery
@@ -24,6 +25,7 @@ import xyz.yophon.gopan.graphql.AiProvidersQuery
 import xyz.yophon.gopan.graphql.MarkAiModelsReviewedMutation
 import xyz.yophon.gopan.graphql.SyncAiModelsMutation
 import xyz.yophon.gopan.graphql.UpdateAiModelsMutation
+import xyz.yophon.gopan.graphql.fragment.AiConversationUsageFields
 import xyz.yophon.gopan.graphql.fragment.AiModelRowFields
 import xyz.yophon.gopan.graphql.type.AiModelChange
 import xyz.yophon.gopan.graphql.type.AiModelSource
@@ -61,6 +63,11 @@ data class AiProvider(
     val stateReason: String = "",
     /** 启用的模型和资料(doc/40),和 [models] 同序 */
     val modelInfos: List<AiModelInfo> = emptyList(),
+    /** 查得到余额(doc/41,能管的人才有;自己的服务):不知道的为 false */
+    val hasBalance: Boolean = false,
+    /** 余额低于多少提醒(生效的:自己设的或按币种默认);null = 不提醒 */
+    val balanceAlert: Double? = null,
+    val balanceCurrency: String? = null,
 ) {
     fun info(model: String): AiModelInfo? = modelInfos.firstOrNull { it.id == model }
 }
@@ -107,6 +114,21 @@ data class AiConversationRow(
     val updatedAt: String,
     val runner: String = "DEVICE",
     val runStatus: String? = null,
+    val usage: AiConversationUsage = AiConversationUsage(),
+)
+
+/** 一笔钱(doc/41):按币种分开,不换算 */
+@Immutable
+data class AiMoney(val amount: Double, val currency: String)
+
+/** 一段对话经服务器转发的用量和花费(doc/41);输入含缓存命中的部分。[direct]:用过直连,那部分没算进来 */
+@Immutable
+data class AiConversationUsage(
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cachedTokens: Long = 0,
+    val cost: List<AiMoney> = emptyList(),
+    val direct: Boolean = false,
 )
 
 /** 服务器上跑的一轮(doc/34);[status] 小写(queued / running / waiting / done / failed / stopped),[approval] 是确认卡的 JSON */
@@ -138,7 +160,15 @@ data class AssistantAccess(val disabled: Boolean, val groups: List<AssistantGrou
 
 /** 新建 / 修改模型服务;[key] 为 null 时修改不动 key */
 /** [models]:新建时是手填的模型(都启用);修改时为 null,模型在模型页里管 */
-data class AiProviderDraft(val name: String, val kind: String, val baseUrl: String, val models: List<String>?, val key: String?)
+/** [balanceAlert]:余额低于多少提醒(doc/41);null = 不变,0 = 不提醒 */
+data class AiProviderDraft(
+    val name: String,
+    val kind: String,
+    val baseUrl: String,
+    val models: List<String>?,
+    val key: String?,
+    val balanceAlert: Double? = null,
+)
 
 interface AssistantRepository {
     suspend fun providers(): List<AiProvider>
@@ -156,6 +186,7 @@ interface AssistantRepository {
     suspend fun updateProvider(id: String, draft: AiProviderDraft)
     suspend fun deleteProvider(id: String)
     suspend fun conversations(): List<AiConversationRow>
+    suspend fun conversationUsage(id: String): AiConversationUsage
     suspend fun deleteConversation(id: String)
     suspend fun access(): AssistantAccess
     suspend fun setAccess(disabled: Boolean, changes: Map<String, String>): AssistantAccess
@@ -187,6 +218,9 @@ class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloCl
             it.id, it.name, it.kind.rawValue, it.baseUrl, it.models, it.hasKey, it.site, it.dailyTokens, it.usedTokens, it.state.rawValue,
             stateReason = it.stateReason,
             modelInfos = it.modelList.map { m -> AiModelInfo(m.id, m.name, m.vision, m.tools, m.reasoning, m.contextWindow, m.maxOutput, m.thinking) },
+            hasBalance = it.balance != null,
+            balanceAlert = it.balance?.alert,
+            balanceCurrency = it.balance?.currency,
         )
     }
 
@@ -229,6 +263,7 @@ class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloCl
         // 修改时不带:模型在模型页里管,带了会把没列的都停掉
         models = Optional.presentIfNotNull(models),
         key = Optional.presentIfNotNull(key),
+        balanceAlert = Optional.presentIfNotNull(balanceAlert),
     )
 
     override suspend fun createProvider(draft: AiProviderDraft) {
@@ -247,8 +282,14 @@ class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloCl
 
     override suspend fun conversations(): List<AiConversationRow> =
         apollo.query(AiConversationsQuery(limit = Optional.present(100))).execute().requireData().aiConversations.map {
-            AiConversationRow(it.id, it.title, it.providerId, it.model, it.updatedAt, it.runner.rawValue, it.runStatus?.rawValue)
+            AiConversationRow(it.id, it.title, it.providerId, it.model, it.updatedAt, it.runner.rawValue, it.runStatus?.rawValue, it.aiConversationUsageFields.usage())
         }
+
+    override suspend fun conversationUsage(id: String): AiConversationUsage =
+        apollo.query(AiConversationUsageQuery(id)).execute().requireData().aiConversation.aiConversationUsageFields.usage()
+
+    private fun AiConversationUsageFields.usage() =
+        AiConversationUsage(inputTokens, outputTokens, cachedTokens, cost.map { AiMoney(it.amount, it.currency) }, direct)
 
     override suspend fun deleteConversation(id: String) {
         apollo.mutation(DeleteAiConversationMutation(id)).execute().requireData()

@@ -102,6 +102,8 @@ export class AssistantRuntime {
   private handle: AssistantHandle | null = null
   private built = ''
   private items: ViewItem[] = []
+  /** 已告诉服务端用过直连的对话(doc/41) */
+  private readonly markedDirect = new Set<string>()
 
   constructor(host: RuntimeHost) {
     this.host = host
@@ -191,6 +193,12 @@ export class AssistantRuntime {
       '{ assistantAccess { disabled groups { key scopes permission } } }',
     )
     if (assistantAccess.disabled) throw new Error('助手已停用:在「Agent 接入 → 助手」里打开')
+    // 直连的请求不经过服务器,花费算不到:告诉服务端这段对话用过直连,界面上写「起」(doc/41);同一段只说一次,失败忽略
+    const convId = this.conversation.id
+    if (!args.provider.site && args.mode === 'direct' && !this.markedDirect.has(convId)) {
+      this.markedDirect.add(convId)
+      this.gql('mutation($id: ID!) { markAiConversationDirect(id: $id) }', { id: convId }).catch(() => this.markedDirect.delete(convId))
+    }
     const groups: AccessGroup[] = assistantAccess.groups.map((g) => ({ key: g.key, scopes: g.scopes, permission: g.permission.toLowerCase() as Permission }))
     this.handle = await createAssistant(
       {

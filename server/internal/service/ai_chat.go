@@ -33,9 +33,15 @@ type AIConversation struct {
 	Model      string
 	Entries    int32
 	// Runner 在哪跑:device(客户端)/ server(服务器,doc/34)
-	Runner    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Runner string
+	// 经服务器转发的用量和花费(doc/41);Cost 按币种累计;Direct = 用过直连(那部分算不到)
+	InputTokens  int64
+	OutputTokens int64
+	CachedTokens int64
+	Cost         map[string]float64
+	Direct       bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 type AIChats struct {
@@ -44,12 +50,26 @@ type AIChats struct {
 
 func NewAIChats(pool *pgxpool.Pool) *AIChats { return &AIChats{pool: pool} }
 
-const aiConvCols = `id, title, provider_id, model, entries, runner, created_at, updated_at`
+const aiConvCols = `id, title, provider_id, model, entries, runner, input_tokens, output_tokens, cached_tokens, cost, direct,
+	created_at, updated_at`
 
 func scanAIConv(row pgx.Row) (AIConversation, error) {
 	var c AIConversation
-	err := row.Scan(&c.ID, &c.Title, &c.ProviderID, &c.Model, &c.Entries, &c.Runner, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.Title, &c.ProviderID, &c.Model, &c.Entries, &c.Runner,
+		&c.InputTokens, &c.OutputTokens, &c.CachedTokens, &c.Cost, &c.Direct, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
+}
+
+// MarkDirect 这段对话用过直连(doc/41):那部分没经过服务器,花费算不到。只能标自己的。
+func (c *AIChats) MarkDirect(ctx context.Context, user, id uuid.UUID) error {
+	tag, err := c.pool.Exec(ctx, `UPDATE ai_conversations SET direct = true WHERE id = $1 AND user_id = $2`, id, user)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func cleanAITitle(t string) string {

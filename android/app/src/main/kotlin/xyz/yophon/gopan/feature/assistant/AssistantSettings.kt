@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -435,6 +437,9 @@ private fun ProviderDialog(existing: AiProvider?, onDismiss: () -> Unit, onSave:
     var baseUrl by remember { mutableStateOf(existing?.baseUrl.orEmpty()) }
     var models by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
+    // 余额提醒线(doc/41):留空 = 不变,0 = 不提醒;只在修改时有
+    var alert by remember { mutableStateOf("") }
+    val alertValue = AssistantLogic.parseBalanceAlert(alert)
     val kindLabels = mapOf(
         "OPENAI" to stringResource(R.string.assistant_kind_openai),
         "ANTHROPIC" to "Anthropic(Claude)",
@@ -468,11 +473,24 @@ private fun ProviderDialog(existing: AiProvider?, onDismiss: () -> Unit, onSave:
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (existing != null) {
+                    OutlinedTextField(
+                        alert,
+                        { alert = it },
+                        label = { Text(stringResource(R.string.assistant_field_balance_alert)) },
+                        placeholder = { Text(stringResource(R.string.assistant_balance_alert_keep)) },
+                        supportingText = { Text(AssistantLogic.balanceAlertHint(existing.hasBalance, existing.balanceAlert, existing.balanceCurrency)) },
+                        isError = alertValue == null && alert.isNotBlank(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && (existing != null || AssistantLogic.parseModels(models).isNotEmpty()),
+                enabled = name.isNotBlank() && (existing != null || AssistantLogic.parseModels(models).isNotEmpty()) && (alert.isBlank() || alertValue != null),
                 onClick = {
                     onSave(
                         AiProviderDraft(
@@ -481,6 +499,7 @@ private fun ProviderDialog(existing: AiProvider?, onDismiss: () -> Unit, onSave:
                             baseUrl = baseUrl.trim().ifEmpty { placeholder },
                             models = if (existing == null) AssistantLogic.parseModels(models) else null,
                             key = if (existing != null && key.isEmpty()) null else key.trim(),
+                            balanceAlert = if (existing != null && alert.isNotBlank()) alertValue else null,
                         ),
                     )
                 },

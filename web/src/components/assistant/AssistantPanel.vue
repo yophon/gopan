@@ -19,7 +19,7 @@ import {
 import { canSend, chat, newChat, openChat, send, setOnServer, stop } from '@/assistant/controller'
 import { toolLabel } from '@/assistant/describe'
 import { fitBudget, MAX_IMAGES, shrinkImage, type PendingImage } from '@/assistant/images'
-import { modelInfoOf } from '@/assistant/models'
+import { conversationCost, conversationCostTitle, modelInfoOf } from '@/assistant/models'
 import { assistantContext, loadMode, loadPick, pickable, resolvePick, savePick, staleReason, toggleAssistant, type ConnectionMode } from '@/assistant/state'
 import { useBreakpoints } from '@/composables/breakpoints'
 import { formatTime } from '@/utils/format'
@@ -71,6 +71,9 @@ const mode = ref<ConnectionMode>(loadMode())
 // 在服务器上运行(doc/34):服务器装了运行环境才显示开关
 const { data: runAvailable } = useQuery({ queryKey: ['aiRunAvailable'], queryFn: () => request(AiRunAvailableDocument), staleTime: 10 * 60_000 })
 const serverAvailable = computed(() => runAvailable.value?.aiRunAvailable === true)
+// 这段对话经服务器的花费(doc/41):标题栏模型名旁边写「约 $0.02」,停住看明细
+const convCost = computed(() => (chat.conversation ? conversationCost(chat.conversation.cost, chat.conversation.direct) : ''))
+const convCostTitle = computed(() => conversationCostTitle(chat.conversation))
 const runBadge = (status: string | null | undefined) =>
   status === 'WAITING' ? '等你确认' : status === 'RUNNING' || status === 'QUEUED' ? '运行中' : ''
 
@@ -233,6 +236,7 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
           @pick="choose"
           @favorite="setFavorite"
         />
+        <span v-if="convCost" class="conv-cost" :title="convCostTitle">{{ convCost }}</span>
       </div>
       <span class="head-actions">
         <el-button link :icon="Clock" :class="{ on: showHistory }" title="对话记录" @click="showHistory = !showHistory" />
@@ -250,7 +254,9 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
             {{ c.title || '(没有标题)' }}
             <span v-if="runBadge(c.runStatus)" class="badge" :class="{ waiting: c.runStatus === 'WAITING' }">{{ runBadge(c.runStatus) }}</span>
           </div>
-          <div class="conv-time">{{ formatTime(c.updatedAt) }}</div>
+          <div class="conv-time">
+            {{ formatTime(c.updatedAt) }}<template v-if="conversationCost(c.cost, c.direct)"> · <span :title="conversationCostTitle(c)">{{ conversationCost(c.cost, c.direct) }}</span></template>
+          </div>
         </div>
         <el-button link size="small" :icon="Delete" title="删除" class="conv-delete" @click.stop="removeConversation(c.id)" />
       </div>
@@ -409,6 +415,13 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
   flex: none;
   font-size: 16px;
   font-weight: 600;
+}
+.conv-cost {
+  flex: none;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
 }
 .head-actions {
   display: flex;

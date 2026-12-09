@@ -132,6 +132,8 @@ function gopanFetch(origin: string, base: PlatformFetch, deps: AssistantDeps, ex
       for (const k of Object.keys(headers)) if (/^(authorization|x-api-key|x-goog-api-key)$/i.test(k)) delete headers[k]
       if (token) headers.Authorization = `Bearer ${token}`
       if (path === '/mcp') Object.assign(headers, extra())
+      // 经服务器转发的模型请求带上对话 id:服务端按对话累计用量和花费(doc/41),转发时不传给上游
+      else if (path.startsWith('/api/ai/')) headers['X-Gopan-Conversation'] = extra()['X-Gopan-Assistant']!
       const next: PlatformRequestInit = { ...init, headers }
       return base(full, next)
     }

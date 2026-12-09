@@ -28,7 +28,9 @@ import {
   type AiProviderKind,
 } from '@/api/gen/graphql'
 import {
+  cacheHitRate,
   capLabels,
+  cost,
   filterModels,
   formatBalance,
   formatContext,
@@ -37,8 +39,8 @@ import {
   healthState,
   KIND_DEFAULT_URL,
   KIND_LABELS,
-  cost,
   parseModelIds,
+  purposeLabel,
   TAU_THINKING_LEVELS,
   type ModelFilter,
 } from '@/assistant/models'
@@ -409,6 +411,27 @@ watch(
     if (!at || Date.now() - Date.parse(at) > 3_600_000) void refreshBalance(false)
   },
 )
+// 余额提醒线(doc/41):填 0 不提醒,「恢复默认」按币种(人民币 10、美元 2);存的时候只带这一项,连接页没存的改动不跟着存
+const alertInput = ref<number | undefined>(undefined)
+watch(
+  () => [provider.value?.id, provider.value?.balance?.alert] as const,
+  () => (alertInput.value = provider.value?.balance?.alert ?? 0),
+  { immediate: true },
+)
+const alertDirty = computed(() => provider.value?.balance != null && (alertInput.value ?? 0) !== (provider.value.balance.alert ?? 0))
+async function saveAlert(v: number) {
+  const p = provider.value
+  if (!p) return
+  const ok = await run('alert', async () => {
+    await request(UpdateAiProviderDocument, {
+      id: p.id,
+      input: { name: p.name, kind: p.kind, baseUrl: p.baseUrl, key: null, dailyTokens: p.dailyTokens, balanceAlert: v },
+    })
+    return (await request(AiProviderDocument, { id: p.id })).aiProvider
+  }, '没存上')
+  if (ok) ElMessage.success(v < 0 ? '恢复成默认了' : v === 0 ? '不再提醒' : '存好了')
+}
+
 const health = computed(() => provider.value?.health ?? null)
 const healthCls = computed(() => healthState(health.value))
 
@@ -423,21 +446,27 @@ interface Agg {
   key: string
   requests: number
   input: number
+  cached: number
   output: number
   cost: number | null
   currency: string | null
+  /** 里面有按现在价格估的旧记录 */
+  estimated: boolean
 }
-function aggregate(by: (r: { model: string; userName: string }) => string): Agg[] {
+type UsageRow = { model: string; userName: string; purpose: string }
+function aggregate(by: (r: UsageRow) => string): Agg[] {
   const map = new Map<string, Agg>()
   for (const r of usageData.value?.aiUsageReport ?? []) {
     const k = by(r)
-    const a = map.get(k) ?? { key: k, requests: 0, input: 0, output: 0, cost: null, currency: null }
+    const a = map.get(k) ?? { key: k, requests: 0, input: 0, cached: 0, output: 0, cost: null, currency: null, estimated: false }
     a.requests += r.requests
     a.input += r.inputTokens
+    a.cached += r.cachedTokens
     a.output += r.outputTokens
     if (typeof r.cost === 'number') {
       a.cost = (a.cost ?? 0) + r.cost
       a.currency = a.currency ?? r.currency ?? null
+      if (r.estimated) a.estimated = true
     }
     map.set(k, a)
   }
@@ -445,6 +474,9 @@ function aggregate(by: (r: { model: string; userName: string }) => string): Agg[
 }
 const byModel = computed(() => aggregate((r) => r.model || '(没记模型)'))
 const byUser = computed(() => aggregate((r) => r.userName))
+// 按用途(聊天 / 试一下 / 图片识字):只有一种时不单列
+const byPurpose = computed(() => aggregate((r) => purposeLabel(r.purpose)))
+const anyEstimated = computed(() => byModel.value.some((a) => a.estimated))
 const totalCost = computed(() => {
   const withCost = byModel.value.filter((a) => a.cost !== null)
   if (!withCost.length) return ''
@@ -458,7 +490,13 @@ const totalCost = computed(() => {
 // el-table 的行类型是它自己的 DefaultRow
 const costText = (row: object) => {
   const a = row as Agg
-  return a.cost === null ? '—' : cost(a.cost, a.currency)
+  return a.cost === null ? '—' : `${cost(a.cost, a.currency)}${a.estimated ? '(估)' : ''}`
+}
+const cachedText = (row: object) => {
+  const a = row as Agg
+  if (!a.cached) return '—'
+  const rate = cacheHitRate(a.input, a.cached)
+  return rate ? `${formatTokens(a.cached)}(${rate})` : formatTokens(a.cached)
 }
 </script>
 
@@ -613,9 +651,20 @@ const costText = (row: object) => {
 
             <h4 class="sub-title">余额</h4>
             <div class="line">
-              <span v-if="provider.balance">{{ formatBalance(provider.balance) }}<span class="note inline">查于 {{ formatRelative(provider.balance.at) }}</span></span>
+              <span v-if="provider.balance"
+                ><span :class="{ low: provider.balance.low }">{{ formatBalance(provider.balance) }}</span
+                ><span class="note inline">查于 {{ formatRelative(provider.balance.at) }}</span></span
+              >
               <span v-else class="note inline">这家查不了余额(或者还没查过)</span>
               <el-button link size="small" :icon="Refresh" :loading="refreshingBalance" @click="refreshBalance(true)">刷新</el-button>
+            </div>
+            <div v-if="provider.balance && !provider.balance.unlimited" class="line alert-line">
+              <span>低于</span>
+              <el-input-number v-model="alertInput" :min="0" :precision="2" :step="1" size="small" controls-position="right" class="alert-input" />
+              <span>{{ provider.balance.currency }} 时提醒</span>
+              <el-button v-if="alertDirty" link size="small" type="primary" :loading="busy === 'alert'" @click="saveAlert(alertInput ?? 0)">保存</el-button>
+              <el-button link size="small" :disabled="busy === 'alert'" @click="saveAlert(-1)">恢复默认</el-button>
+              <span class="note inline">0 = 不提醒;默认人民币 10、美元 2。低于时通知{{ site ? '管理员' : '你' }}一次,回到线上后再低才再提醒</span>
             </div>
 
             <h4 class="sub-title">最近状态</h4>
@@ -635,21 +684,43 @@ const costText = (row: object) => {
 
           <el-tab-pane label="用量" name="usage">
             <div v-loading="usageLoading" class="usage">
-              <p class="note">最近 30 天经服务器转发的用量;花费按模型现在的价格估,没有价格的不算。{{ site ? '' : '只有你自己的。' }}</p>
+              <p class="note">
+                最近 30 天经服务器转发的用量;花费按记账时的价格算,缓存命中的按缓存价,没有价格的不算。<template v-if="anyEstimated"
+                  >标「估」的是之前的记录,当时没存价格,按现在的价格估。</template
+                >{{ site ? '' : '只有你自己的。' }}
+              </p>
               <template v-if="byModel.length">
+                <template v-if="byPurpose.length > 1">
+                  <h4 class="sub-title">按用途</h4>
+                  <el-table :data="byPurpose" size="small" class="table">
+                    <el-table-column prop="key" label="用途" min-width="120" />
+                    <el-table-column label="请求" width="70" align="right">
+                      <template #default="{ row }">{{ row.requests }}</template>
+                    </el-table-column>
+                    <el-table-column label="token" width="110" align="right">
+                      <template #default="{ row }">{{ formatTokens(row.input + row.output) }}</template>
+                    </el-table-column>
+                    <el-table-column label="花费" width="100" align="right">
+                      <template #default="{ row }">{{ costText(row) }}</template>
+                    </el-table-column>
+                  </el-table>
+                </template>
                 <h4 class="sub-title">按模型<span v-if="totalCost" class="note inline">共约 {{ totalCost }}</span></h4>
                 <el-table :data="byModel" size="small" class="table">
                   <el-table-column prop="key" label="模型" min-width="160" show-overflow-tooltip />
                   <el-table-column label="请求" width="70" align="right">
                     <template #default="{ row }">{{ row.requests }}</template>
                   </el-table-column>
-                  <el-table-column label="输入" width="90" align="right">
+                  <el-table-column label="输入" width="80" align="right">
                     <template #default="{ row }">{{ formatTokens(row.input) }}</template>
                   </el-table-column>
-                  <el-table-column label="输出" width="90" align="right">
+                  <el-table-column label="缓存(命中率)" width="110" align="right">
+                    <template #default="{ row }">{{ cachedText(row) }}</template>
+                  </el-table-column>
+                  <el-table-column label="输出" width="80" align="right">
                     <template #default="{ row }">{{ formatTokens(row.output) }}</template>
                   </el-table-column>
-                  <el-table-column label="花费" width="90" align="right">
+                  <el-table-column label="花费" width="100" align="right">
                     <template #default="{ row }">{{ costText(row) }}</template>
                   </el-table-column>
                 </el-table>
@@ -663,7 +734,7 @@ const costText = (row: object) => {
                     <el-table-column label="token" width="110" align="right">
                       <template #default="{ row }">{{ formatTokens(row.input + row.output) }}</template>
                     </el-table-column>
-                    <el-table-column label="花费" width="90" align="right">
+                    <el-table-column label="花费" width="100" align="right">
                       <template #default="{ row }">{{ costText(row) }}</template>
                     </el-table-column>
                   </el-table>
@@ -940,5 +1011,17 @@ const costText = (row: object) => {
 }
 .ov-price .cur {
   width: 90px;
+}
+.low {
+  color: var(--el-color-danger);
+}
+.alert-line {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.alert-input {
+  width: 120px;
 }
 </style>

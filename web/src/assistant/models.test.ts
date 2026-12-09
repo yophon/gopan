@@ -16,7 +16,14 @@ import {
   money,
   parseModelIds,
   PROVIDER_PRESETS,
-  tauModelConfig, cost } from './models'
+  tauModelConfig,
+  cost,
+  conversationCost,
+  conversationCostTitle,
+  purposeLabel,
+  cacheHitRate,
+  balanceAlertText,
+} from './models'
 
 describe('模型资料交给 tau(doc/40 四)', () => {
   it('不知道的不给', () => {
@@ -159,5 +166,36 @@ describe('花费', () => {
     expect(cost(0.0000138, 'USD')).toBe('< $0.01')
     expect(cost(0, 'USD')).toBe('$0')
     expect(cost(1.5, 'USD')).toBe('$1.5')
+  })
+})
+
+describe('对话花费(doc/41)', () => {
+  it('按币种写,几种用 + 连,直连加「起」,没算到钱为空', () => {
+    expect(conversationCost([{ amount: 0.02, currency: 'USD' }])).toBe('约 $0.02')
+    expect(conversationCost([{ amount: 0.02, currency: 'USD' }, { amount: 0.3, currency: 'CNY' }], true)).toBe('约 $0.02 + ¥0.3 起')
+    expect(conversationCost([{ amount: 0.000004, currency: 'USD' }])).toBe('约 < $0.01')
+    expect(conversationCost([], true)).toBe('')
+    expect(conversationCost([{ amount: 0, currency: 'USD' }])).toBe('')
+  })
+
+  it('明细:花费、token、缓存、直连', () => {
+    const base = { inputTokens: 30000, outputTokens: 4000, cachedTokens: 21000, cost: [{ amount: 0.02, currency: 'USD' }], direct: false }
+    expect(conversationCostTitle(base)).toBe('这段约 $0.02 · 3.4 万 token(缓存 2.1 万)')
+    expect(conversationCostTitle({ ...base, direct: true })).toBe('这段约 $0.02 · 3.4 万 token(缓存 2.1 万) · 直连的部分没算')
+    expect(conversationCostTitle({ inputTokens: 0, outputTokens: 0, cachedTokens: 0, cost: [], direct: true })).toBe('这段用过直连,花费没算')
+    expect(conversationCostTitle({ inputTokens: 0, outputTokens: 0, cachedTokens: 0, cost: [], direct: false })).toBe('')
+  })
+
+  it('用途名、命中率、提醒线', () => {
+    expect(purposeLabel('CHAT')).toBe('聊天')
+    expect(purposeLabel('vision_text')).toBe('图片识字')
+    expect(purposeLabel('TEST')).toBe('试一下')
+    expect(purposeLabel('OTHER')).toBe('OTHER')
+    expect(cacheHitRate(1000, 620)).toBe('62%')
+    expect(cacheHitRate(0, 0)).toBe('')
+    expect(cacheHitRate(1000, 0)).toBe('')
+    expect(balanceAlertText({ currency: 'CNY', unlimited: false, alert: 10 })).toBe('低于 ¥10 时提醒')
+    expect(balanceAlertText({ currency: 'USD', unlimited: false, alert: null })).toBe('不提醒')
+    expect(balanceAlertText({ currency: 'USD', unlimited: true, alert: 2 })).toBe('')
   })
 })

@@ -69,8 +69,11 @@ type AIProvider struct {
 	ReviewedAt *time.Time
 	Health     AIHealth
 	Balance    *AIBalance
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// BalanceAlert 余额低于多少提醒(doc/41):nil = 按币种默认,0 = 不提醒;BalanceAlertedAt = 提醒过、还没回到线上
+	BalanceAlert     *float64
+	BalanceAlertedAt *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // AIHealth 转发时顺手记的(doc/40 三)。
@@ -102,6 +105,8 @@ type AIProviderInput struct {
 	Models      []string
 	Key         *string // nil = 不变;"" = 清掉
 	DailyTokens int64
+	// BalanceAlert 余额提醒线(doc/41):nil = 不变,0 = 不提醒,< 0 = 恢复按币种默认
+	BalanceAlert *float64
 }
 
 type AIUsageItem struct {
@@ -197,14 +202,14 @@ const aiProviderCols = `p.id, p.owner_id, p.name, p.kind, p.base_url,
 	(SELECT count(*) FROM ai_models m WHERE m.provider_id = p.id AND m.source = 'upstream' AND NOT m.enabled
 		AND m.first_seen_at > COALESCE(p.reviewed_at, '-infinity'))::int,
 	p.synced_at, p.reviewed_at, p.last_ok_at, p.last_error_at, p.last_error, p.latency_ms, p.balance,
-	p.created_at, p.updated_at`
+	p.balance_alert::float8, p.balance_alerted_at, p.created_at, p.updated_at`
 
 func scanAIProvider(row pgx.Row) (AIProvider, error) {
 	var p AIProvider
 	err := row.Scan(&p.ID, &p.OwnerID, &p.Name, &p.Kind, &p.BaseURL, &p.Models, &p.HasKey, &p.DailyTokens,
 		&p.State, &p.StateReason, &p.StateAt, &p.Sort, &p.ModelCount, &p.NewModels,
 		&p.SyncedAt, &p.ReviewedAt, &p.Health.LastOKAt, &p.Health.LastErrorAt, &p.Health.LastError, &p.Health.LatencyMs, &p.Balance,
-		&p.CreatedAt, &p.UpdatedAt)
+		&p.BalanceAlert, &p.BalanceAlertedAt, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
 
@@ -323,6 +328,9 @@ func normalizeAIInput(in *AIProviderInput, site bool) error {
 	if in.DailyTokens < 0 {
 		return errf("INVALID_INPUT", "每日额度不能是负数")
 	}
+	if in.BalanceAlert != nil && *in.BalanceAlert > 1e9 {
+		return errf("INVALID_INPUT", "余额提醒线太大了")
+	}
 	if !site {
 		in.DailyTokens = 0
 	}
@@ -367,10 +375,11 @@ func (a *AI) CreateProvider(ctx context.Context, caller uuid.UUID, site bool, in
 	defer func() { _ = tx.Rollback(ctx) }()
 	id := uuid.Must(uuid.NewV7())
 	// 新的排在最后
-	if _, err := tx.Exec(ctx, `INSERT INTO ai_providers (id, owner_id, name, kind, base_url, key_enc, daily_tokens, sort)
-		VALUES ($1, $2, $3, $4, $5, $6, $7,
+	_, alert := balanceAlertArg(in.BalanceAlert)
+	if _, err := tx.Exec(ctx, `INSERT INTO ai_providers (id, owner_id, name, kind, base_url, key_enc, daily_tokens, balance_alert, sort)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
 			(SELECT COALESCE(max(sort) + 1, 0) FROM ai_providers WHERE owner_id IS NOT DISTINCT FROM $2))`,
-		id, owner, in.Name, in.Kind, in.BaseURL, a.keyArg(in.Key), in.DailyTokens); err != nil {
+		id, owner, in.Name, in.Kind, in.BaseURL, a.keyArg(in.Key), in.DailyTokens, alert); err != nil {
 		return AIProvider{}, err
 	}
 	if err := a.setEnabledModels(ctx, tx, id, in.BaseURL, in.Models); err != nil {
@@ -419,10 +428,12 @@ func (a *AI) UpdateProvider(ctx context.Context, caller, id uuid.UUID, in AIProv
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	// key 留空(nil)就是不变
+	setAlert, alert := balanceAlertArg(in.BalanceAlert)
 	if _, err := tx.Exec(ctx, `UPDATE ai_providers SET name = $2, kind = $3, base_url = $4,
-		key_enc = CASE WHEN $5 THEN $6 ELSE key_enc END, daily_tokens = $7, updated_at = now()
+		key_enc = CASE WHEN $5 THEN $6 ELSE key_enc END, daily_tokens = $7,
+		balance_alert = CASE WHEN $8 THEN $9::numeric ELSE balance_alert END, updated_at = now()
 		WHERE id = $1`,
-		id, in.Name, in.Kind, in.BaseURL, in.Key != nil, a.keyArg(in.Key), in.DailyTokens); err != nil {
+		id, in.Name, in.Kind, in.BaseURL, in.Key != nil, a.keyArg(in.Key), in.DailyTokens, setAlert, alert); err != nil {
 		return cur, err
 	}
 	if in.Models != nil {
@@ -433,7 +444,24 @@ func (a *AI) UpdateProvider(ctx context.Context, caller, id uuid.UUID, in AIProv
 	if err := tx.Commit(ctx); err != nil {
 		return cur, err
 	}
+	// 提醒线改了:按存着的余额马上重判一次(不去查余额)
+	if setAlert {
+		if p, err := a.getProvider(ctx, a.pool, id); err == nil {
+			a.checkBalanceAlert(ctx, &p)
+		}
+	}
 	return a.getProvider(ctx, a.pool, id)
+}
+
+// balanceAlertArg 提醒线怎么存:nil = 不改;< 0 = 恢复默认(存空);否则存这个数(0 = 不提醒)。
+func balanceAlertArg(v *float64) (set bool, arg any) {
+	if v == nil {
+		return false, nil
+	}
+	if *v < 0 {
+		return true, nil
+	}
+	return true, *v
 }
 
 func (a *AI) DeleteProvider(ctx context.Context, caller, id uuid.UUID) error {
@@ -662,9 +690,10 @@ func (a *AI) ProxyTarget(ctx context.Context, user, id uuid.UUID) (*AIProxyTarge
 		}
 	}
 	if p.Site() && p.DailyTokens > 0 {
+		// 每日额度只算聊天(doc/41):试一下、图片识字不占
 		var used int64
 		if err := a.pool.QueryRow(ctx, `SELECT COALESCE(sum(input_tokens + output_tokens), 0) FROM ai_usage
-			WHERE user_id = $1 AND provider_id = $2 AND day = current_date`, user, id).Scan(&used); err != nil {
+			WHERE user_id = $1 AND provider_id = $2 AND day = current_date AND purpose = 'chat'`, user, id).Scan(&used); err != nil {
 			return nil, err
 		}
 		if used >= p.DailyTokens {
@@ -674,23 +703,10 @@ func (a *AI) ProxyTarget(ctx context.Context, user, id uuid.UUID) (*AIProxyTarge
 	return t, nil
 }
 
-// RecordUsage 一次转发结束后记账(按模型);请求没拿到用量时也记一次请求数。
-func (a *AI) RecordUsage(ctx context.Context, user, provider uuid.UUID, model string, input, output int64) error {
-	if len(model) > 200 {
-		model = model[:200]
-	}
-	_, err := a.pool.Exec(ctx, `INSERT INTO ai_usage (user_id, provider_id, day, model, requests, input_tokens, output_tokens)
-		VALUES ($1, $2, current_date, $3, 1, $4, $5)
-		ON CONFLICT (user_id, provider_id, day, model) DO UPDATE SET requests = ai_usage.requests + 1,
-			input_tokens = ai_usage.input_tokens + EXCLUDED.input_tokens,
-			output_tokens = ai_usage.output_tokens + EXCLUDED.output_tokens`, user, provider, model, input, output)
-	return err
-}
-
-// Usage 今天的用量,按服务。
+// Usage 今天聊天的用量,按服务(和每日额度一个口径)。
 func (a *AI) Usage(ctx context.Context, user uuid.UUID) ([]AIUsageItem, error) {
 	rows, err := a.pool.Query(ctx, `SELECT provider_id, sum(requests)::int, sum(input_tokens)::bigint, sum(output_tokens)::bigint FROM ai_usage
-		WHERE user_id = $1 AND day = current_date GROUP BY provider_id ORDER BY provider_id`, user)
+		WHERE user_id = $1 AND day = current_date AND purpose = 'chat' GROUP BY provider_id ORDER BY provider_id`, user)
 	if err != nil {
 		return nil, err
 	}
@@ -706,14 +722,14 @@ func (a *AI) Usage(ctx context.Context, user uuid.UUID) ([]AIUsageItem, error) {
 	return out, rows.Err()
 }
 
-// UsageByUser 管理员看:每个用户今天经站点服务用了多少 token。
+// UsageByUser 管理员看:每个用户今天经站点服务聊天用了多少 token。
 func (a *AI) UsageByUser(ctx context.Context, caller uuid.UUID) (map[uuid.UUID]int64, error) {
 	if err := a.admin.Require(ctx, caller); err != nil {
 		return nil, err
 	}
 	rows, err := a.pool.Query(ctx, `SELECT u.user_id, sum(u.input_tokens + u.output_tokens) FROM ai_usage u
 		JOIN ai_providers p ON p.id = u.provider_id AND p.owner_id IS NULL
-		WHERE u.day = current_date GROUP BY u.user_id`)
+		WHERE u.day = current_date AND u.purpose = 'chat' GROUP BY u.user_id`)
 	if err != nil {
 		return nil, err
 	}

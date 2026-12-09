@@ -134,9 +134,11 @@ type ComplexityRoot struct {
 	}
 
 	AiBalance struct {
+		Alert     func(childComplexity int) int
 		Amount    func(childComplexity int) int
 		At        func(childComplexity int) int
 		Currency  func(childComplexity int) int
+		Low       func(childComplexity int) int
 		Unlimited func(childComplexity int) int
 		Used      func(childComplexity int) int
 	}
@@ -152,15 +154,20 @@ type ComplexityRoot struct {
 	}
 
 	AiConversation struct {
-		CreatedAt  func(childComplexity int) int
-		Entries    func(childComplexity int) int
-		ID         func(childComplexity int) int
-		Model      func(childComplexity int) int
-		ProviderID func(childComplexity int) int
-		RunStatus  func(childComplexity int) int
-		Runner     func(childComplexity int) int
-		Title      func(childComplexity int) int
-		UpdatedAt  func(childComplexity int) int
+		CachedTokens func(childComplexity int) int
+		Cost         func(childComplexity int) int
+		CreatedAt    func(childComplexity int) int
+		Direct       func(childComplexity int) int
+		Entries      func(childComplexity int) int
+		ID           func(childComplexity int) int
+		InputTokens  func(childComplexity int) int
+		Model        func(childComplexity int) int
+		OutputTokens func(childComplexity int) int
+		ProviderID   func(childComplexity int) int
+		RunStatus    func(childComplexity int) int
+		Runner       func(childComplexity int) int
+		Title        func(childComplexity int) int
+		UpdatedAt    func(childComplexity int) int
 	}
 
 	AiHealth struct {
@@ -191,6 +198,11 @@ type ComplexityRoot struct {
 	AiModelRef struct {
 		Model      func(childComplexity int) int
 		ProviderID func(childComplexity int) int
+	}
+
+	AiMoney struct {
+		Amount   func(childComplexity int) int
+		Currency func(childComplexity int) int
 	}
 
 	AiPrice struct {
@@ -235,12 +247,15 @@ type ComplexityRoot struct {
 	}
 
 	AiUsageRow struct {
+		CachedTokens func(childComplexity int) int
 		Cost         func(childComplexity int) int
 		Currency     func(childComplexity int) int
 		Day          func(childComplexity int) int
+		Estimated    func(childComplexity int) int
 		InputTokens  func(childComplexity int) int
 		Model        func(childComplexity int) int
 		OutputTokens func(childComplexity int) int
+		Purpose      func(childComplexity int) int
 		Requests     func(childComplexity int) int
 		UserID       func(childComplexity int) int
 		UserName     func(childComplexity int) int
@@ -743,6 +758,7 @@ type ComplexityRoot struct {
 		InitUpload               func(childComplexity int, parentID *string, name string, sha256 string, size int64, replace *bool) int
 		Login                    func(childComplexity int, username string, password string) int
 		Logout                   func(childComplexity int) int
+		MarkAiConversationDirect func(childComplexity int, id string) int
 		MarkAiModelsReviewed     func(childComplexity int, providerID string) int
 		MarkClipRead             func(childComplexity int, id string, read *bool) int
 		MarkFileRequestSeen      func(childComplexity int, id string) int
@@ -1330,6 +1346,7 @@ type MutationResolver interface {
 	MarkAiModelsReviewed(ctx context.Context, providerID string) (bool, error)
 	TestAiModel(ctx context.Context, providerID string, model string) (*AiCheckResult, error)
 	RefreshAiBalance(ctx context.Context, id string) (*AiProvider, error)
+	MarkAiConversationDirect(ctx context.Context, id string) (bool, error)
 	SetAssistantAccess(ctx context.Context, disabled bool, groups []*AssistantGroupInput) (*AssistantAccess, error)
 	SetAiMemory(ctx context.Context, name *string, content string) (bool, error)
 	CreateAiConversation(ctx context.Context, title string, providerID *string, model *string) (*AiConversation, error)
@@ -1838,6 +1855,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AdminUser.Username(childComplexity), true
 
+	case "AiBalance.alert":
+		if e.ComplexityRoot.AiBalance.Alert == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiBalance.Alert(childComplexity), true
 	case "AiBalance.amount":
 		if e.ComplexityRoot.AiBalance.Amount == nil {
 			break
@@ -1856,6 +1879,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiBalance.Currency(childComplexity), true
+	case "AiBalance.low":
+		if e.ComplexityRoot.AiBalance.Low == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiBalance.Low(childComplexity), true
 	case "AiBalance.unlimited":
 		if e.ComplexityRoot.AiBalance.Unlimited == nil {
 			break
@@ -1912,12 +1941,30 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AiCheckResult.Status(childComplexity), true
 
+	case "AiConversation.cachedTokens":
+		if e.ComplexityRoot.AiConversation.CachedTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiConversation.CachedTokens(childComplexity), true
+	case "AiConversation.cost":
+		if e.ComplexityRoot.AiConversation.Cost == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiConversation.Cost(childComplexity), true
 	case "AiConversation.createdAt":
 		if e.ComplexityRoot.AiConversation.CreatedAt == nil {
 			break
 		}
 
 		return e.ComplexityRoot.AiConversation.CreatedAt(childComplexity), true
+	case "AiConversation.direct":
+		if e.ComplexityRoot.AiConversation.Direct == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiConversation.Direct(childComplexity), true
 	case "AiConversation.entries":
 		if e.ComplexityRoot.AiConversation.Entries == nil {
 			break
@@ -1930,12 +1977,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiConversation.ID(childComplexity), true
+	case "AiConversation.inputTokens":
+		if e.ComplexityRoot.AiConversation.InputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiConversation.InputTokens(childComplexity), true
 	case "AiConversation.model":
 		if e.ComplexityRoot.AiConversation.Model == nil {
 			break
 		}
 
 		return e.ComplexityRoot.AiConversation.Model(childComplexity), true
+	case "AiConversation.outputTokens":
+		if e.ComplexityRoot.AiConversation.OutputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiConversation.OutputTokens(childComplexity), true
 	case "AiConversation.providerId":
 		if e.ComplexityRoot.AiConversation.ProviderID == nil {
 			break
@@ -2095,6 +2154,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiModelRef.ProviderID(childComplexity), true
+
+	case "AiMoney.amount":
+		if e.ComplexityRoot.AiMoney.Amount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiMoney.Amount(childComplexity), true
+	case "AiMoney.currency":
+		if e.ComplexityRoot.AiMoney.Currency == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiMoney.Currency(childComplexity), true
 
 	case "AiPrice.cacheRead":
 		if e.ComplexityRoot.AiPrice.CacheRead == nil {
@@ -2296,6 +2368,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AiRun.Status(childComplexity), true
 
+	case "AiUsageRow.cachedTokens":
+		if e.ComplexityRoot.AiUsageRow.CachedTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiUsageRow.CachedTokens(childComplexity), true
 	case "AiUsageRow.cost":
 		if e.ComplexityRoot.AiUsageRow.Cost == nil {
 			break
@@ -2314,6 +2392,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiUsageRow.Day(childComplexity), true
+	case "AiUsageRow.estimated":
+		if e.ComplexityRoot.AiUsageRow.Estimated == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiUsageRow.Estimated(childComplexity), true
 	case "AiUsageRow.inputTokens":
 		if e.ComplexityRoot.AiUsageRow.InputTokens == nil {
 			break
@@ -2332,6 +2416,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiUsageRow.OutputTokens(childComplexity), true
+	case "AiUsageRow.purpose":
+		if e.ComplexityRoot.AiUsageRow.Purpose == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiUsageRow.Purpose(childComplexity), true
 	case "AiUsageRow.requests":
 		if e.ComplexityRoot.AiUsageRow.Requests == nil {
 			break
@@ -4729,6 +4819,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.Logout(childComplexity), true
+	case "Mutation.markAiConversationDirect":
+		if e.ComplexityRoot.Mutation.MarkAiConversationDirect == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_markAiConversationDirect_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.MarkAiConversationDirect(childComplexity, args["id"].(string)), true
 	case "Mutation.markAiModelsReviewed":
 		if e.ComplexityRoot.Mutation.MarkAiModelsReviewed == nil {
 			break
@@ -9005,6 +9106,16 @@ type AiBalance {
   # 中转站的 key 不限额
   unlimited: Boolean!
   at: Time!
+  # 低于多少提醒(doc/41):自己设的,没设按币种默认(CNY 10、USD 2);null = 不提醒
+  alert: Float
+  # 现在低于提醒线
+  low: Boolean!
+}
+
+# 一笔钱(doc/41):按币种分开,不换算
+type AiMoney {
+  amount: Float!
+  currency: String!
 }
 
 # 检查连接 / 试一下的结果
@@ -9029,12 +9140,17 @@ type AiUsageRow {
   userId: ID!
   userName: String!
   model: String!
+  # 用途(doc/41):CHAT(聊天,含服务器上运行)/ TEST(试一下)/ VISION_TEXT(图片识字,doc/37)
+  purpose: String!
   requests: Int!
+  # 输入含缓存命中的部分
   inputTokens: Int64!
+  cachedTokens: Int64!
   outputTokens: Int64!
-  # 按模型现在的价格估的;没有价格为 null
+  # 记账时按当时价格算好存下的;旧记录没存,按现在的价格估(estimated = true);没有价格为 null
   cost: Float
   currency: String
+  estimated: Boolean!
 }
 
 input AiModelChange {
@@ -9076,6 +9192,8 @@ input AiProviderInput {
   models: [String!]
   key: String
   dailyTokens: Int64 = 0
+  # 余额低于多少提醒(doc/41):null = 不变,0 = 不提醒,< 0 = 恢复按币种默认
+  balanceAlert: Float
 }
 
 enum AssistantPermission { ALLOW, ASK, DENY }
@@ -9112,6 +9230,14 @@ type AiConversation {
   runner: AiRunner!
   # 服务器上没跑完的这一轮的状态(列表上的「运行中」「等你确认」);没有为 null
   runStatus: AiRunStatus
+  # 这段对话经服务器转发的用量和花费(doc/41);输入含缓存命中的部分
+  inputTokens: Int64!
+  outputTokens: Int64!
+  cachedTokens: Int64!
+  # 按币种分开累计;没有价格的模型不算钱
+  cost: [AiMoney!]!
+  # 用过直连:那部分没经过服务器,没算进来
+  direct: Boolean!
   createdAt: Time!
   updatedAt: Time!
 }
@@ -9192,6 +9318,8 @@ extend type Mutation {
   testAiModel(providerId: ID!, model: String!): AiCheckResult!
   # 查余额(免费的查询接口);查不了 balance 为 null
   refreshAiBalance(id: ID!): AiProvider!
+  # 这段对话用过直连(doc/41):那部分花费服务器算不到,界面上写「起」
+  markAiConversationDirect(id: ID!): Boolean!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
   # 整份替换(空串 = 清空),最多 64 KB
@@ -9405,6 +9533,10 @@ func (ec *executionContext) childFields_AiBalance(ctx context.Context, field gra
 		return ec.fieldContext_AiBalance_unlimited(ctx, field)
 	case "at":
 		return ec.fieldContext_AiBalance_at(ctx, field)
+	case "alert":
+		return ec.fieldContext_AiBalance_alert(ctx, field)
+	case "low":
+		return ec.fieldContext_AiBalance_low(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AiBalance", field.Name)
 }
@@ -9445,6 +9577,16 @@ func (ec *executionContext) childFields_AiConversation(ctx context.Context, fiel
 		return ec.fieldContext_AiConversation_runner(ctx, field)
 	case "runStatus":
 		return ec.fieldContext_AiConversation_runStatus(ctx, field)
+	case "inputTokens":
+		return ec.fieldContext_AiConversation_inputTokens(ctx, field)
+	case "outputTokens":
+		return ec.fieldContext_AiConversation_outputTokens(ctx, field)
+	case "cachedTokens":
+		return ec.fieldContext_AiConversation_cachedTokens(ctx, field)
+	case "cost":
+		return ec.fieldContext_AiConversation_cost(ctx, field)
+	case "direct":
+		return ec.fieldContext_AiConversation_direct(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_AiConversation_createdAt(ctx, field)
 	case "updatedAt":
@@ -9511,6 +9653,16 @@ func (ec *executionContext) childFields_AiModelRef(ctx context.Context, field gr
 		return ec.fieldContext_AiModelRef_model(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AiModelRef", field.Name)
+}
+
+func (ec *executionContext) childFields_AiMoney(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "amount":
+		return ec.fieldContext_AiMoney_amount(ctx, field)
+	case "currency":
+		return ec.fieldContext_AiMoney_currency(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiMoney", field.Name)
 }
 
 func (ec *executionContext) childFields_AiPrice(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -9605,16 +9757,22 @@ func (ec *executionContext) childFields_AiUsageRow(ctx context.Context, field gr
 		return ec.fieldContext_AiUsageRow_userName(ctx, field)
 	case "model":
 		return ec.fieldContext_AiUsageRow_model(ctx, field)
+	case "purpose":
+		return ec.fieldContext_AiUsageRow_purpose(ctx, field)
 	case "requests":
 		return ec.fieldContext_AiUsageRow_requests(ctx, field)
 	case "inputTokens":
 		return ec.fieldContext_AiUsageRow_inputTokens(ctx, field)
+	case "cachedTokens":
+		return ec.fieldContext_AiUsageRow_cachedTokens(ctx, field)
 	case "outputTokens":
 		return ec.fieldContext_AiUsageRow_outputTokens(ctx, field)
 	case "cost":
 		return ec.fieldContext_AiUsageRow_cost(ctx, field)
 	case "currency":
 		return ec.fieldContext_AiUsageRow_currency(ctx, field)
+	case "estimated":
+		return ec.fieldContext_AiUsageRow_estimated(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AiUsageRow", field.Name)
 }
@@ -12194,6 +12352,20 @@ func (ec *executionContext) field_Mutation_login_args(ctx context.Context, rawAr
 		return nil, err
 	}
 	args["password"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_markAiConversationDirect_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
 	return args, nil
 }
 
@@ -16086,6 +16258,52 @@ func (ec *executionContext) fieldContext_AiBalance_at(_ context.Context, field g
 	return graphql.NewScalarFieldContext("AiBalance", field, false, false, errors.New("field of type Time does not have child fields"))
 }
 
+func (ec *executionContext) _AiBalance_alert(ctx context.Context, field graphql.CollectedField, obj *AiBalance) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiBalance_alert(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Alert, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *float64) graphql.Marshaler {
+			return ec.marshalOFloat2ᚖfloat64(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiBalance_alert(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiBalance", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _AiBalance_low(ctx context.Context, field graphql.CollectedField, obj *AiBalance) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiBalance_low(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Low, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiBalance_low(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiBalance", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
 func (ec *executionContext) _AiCheckResult_ok(ctx context.Context, field graphql.CollectedField, obj *AiCheckResult) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16415,6 +16633,130 @@ func (ec *executionContext) _AiConversation_runStatus(ctx context.Context, field
 }
 func (ec *executionContext) fieldContext_AiConversation_runStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type AiRunStatus does not have child fields"))
+}
+
+func (ec *executionContext) _AiConversation_inputTokens(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiConversation_inputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiConversation_inputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AiConversation_outputTokens(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiConversation_outputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OutputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiConversation_outputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AiConversation_cachedTokens(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiConversation_cachedTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CachedTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiConversation_cachedTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AiConversation_cost(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiConversation_cost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cost, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiMoney) graphql.Marshaler {
+			return ec.marshalNAiMoney2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoneyᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiConversation_cost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiConversation",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiConversation_direct(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiConversation_direct(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Direct, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiConversation_direct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
 func (ec *executionContext) _AiConversation_createdAt(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
@@ -16953,6 +17295,52 @@ func (ec *executionContext) _AiModelRef_model(ctx context.Context, field graphql
 }
 func (ec *executionContext) fieldContext_AiModelRef_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AiModelRef", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiMoney_amount(ctx context.Context, field graphql.CollectedField, obj *AiMoney) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiMoney_amount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Amount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiMoney_amount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiMoney", field, false, false, errors.New("field of type Float does not have child fields"))
+}
+
+func (ec *executionContext) _AiMoney_currency(ctx context.Context, field graphql.CollectedField, obj *AiMoney) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiMoney_currency(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Currency, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiMoney_currency(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiMoney", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _AiPrice_input(ctx context.Context, field graphql.CollectedField, obj *AiPrice) (ret graphql.Marshaler) {
@@ -17822,6 +18210,29 @@ func (ec *executionContext) fieldContext_AiUsageRow_model(_ context.Context, fie
 	return graphql.NewScalarFieldContext("AiUsageRow", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _AiUsageRow_purpose(ctx context.Context, field graphql.CollectedField, obj *AiUsageRow) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiUsageRow_purpose(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Purpose, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiUsageRow_purpose(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiUsageRow", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _AiUsageRow_requests(ctx context.Context, field graphql.CollectedField, obj *AiUsageRow) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17865,6 +18276,29 @@ func (ec *executionContext) _AiUsageRow_inputTokens(ctx context.Context, field g
 	)
 }
 func (ec *executionContext) fieldContext_AiUsageRow_inputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiUsageRow", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AiUsageRow_cachedTokens(ctx context.Context, field graphql.CollectedField, obj *AiUsageRow) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiUsageRow_cachedTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CachedTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiUsageRow_cachedTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AiUsageRow", field, false, false, errors.New("field of type Int64 does not have child fields"))
 }
 
@@ -17935,6 +18369,29 @@ func (ec *executionContext) _AiUsageRow_currency(ctx context.Context, field grap
 }
 func (ec *executionContext) fieldContext_AiUsageRow_currency(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AiUsageRow", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiUsageRow_estimated(ctx context.Context, field graphql.CollectedField, obj *AiUsageRow) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiUsageRow_estimated(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Estimated, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiUsageRow_estimated(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiUsageRow", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
 func (ec *executionContext) _AppPassword_id(ctx context.Context, field graphql.CollectedField, obj *AppPassword) (ret graphql.Marshaler) {
@@ -29552,6 +30009,50 @@ func (ec *executionContext) fieldContext_Mutation_refreshAiBalance(ctx context.C
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_markAiConversationDirect(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_markAiConversationDirect(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().MarkAiConversationDirect(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_markAiConversationDirect(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_markAiConversationDirect_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_setAssistantAccess(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -39232,7 +39733,7 @@ func (ec *executionContext) unmarshalInputAiProviderInput(ctx context.Context, o
 		asMap["dailyTokens"] = 0
 	}
 
-	fieldsInOrder := [...]string{"name", "kind", "baseUrl", "models", "key", "dailyTokens"}
+	fieldsInOrder := [...]string{"name", "kind", "baseUrl", "models", "key", "dailyTokens", "balanceAlert"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -39281,6 +39782,13 @@ func (ec *executionContext) unmarshalInputAiProviderInput(ctx context.Context, o
 				return it, err
 			}
 			it.DailyTokens = data
+		case "balanceAlert":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("balanceAlert"))
+			data, err := ec.unmarshalOFloat2ᚖfloat64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.BalanceAlert = data
 		}
 	}
 	return it, nil
@@ -40669,6 +41177,16 @@ func (ec *executionContext) _AiBalance(ctx context.Context, sel ast.SelectionSet
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "alert":
+			out.Values[i] = ec._AiBalance_alert(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "low":
+			out.Values[i] = ec._AiBalance_low(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -40803,6 +41321,31 @@ func (ec *executionContext) _AiConversation(ctx context.Context, sel ast.Selecti
 		case "runStatus":
 			out.Values[i] = ec._AiConversation_runStatus(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "inputTokens":
+			out.Values[i] = ec._AiConversation_inputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "outputTokens":
+			out.Values[i] = ec._AiConversation_outputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cachedTokens":
+			out.Values[i] = ec._AiConversation_cachedTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cost":
+			out.Values[i] = ec._AiConversation_cost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "direct":
+			out.Values[i] = ec._AiConversation_direct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "createdAt":
@@ -41016,6 +41559,49 @@ func (ec *executionContext) _AiModelRef(ctx context.Context, sel ast.SelectionSe
 			}
 		case "model":
 			out.Values[i] = ec._AiModelRef_model(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var aiMoneyImplementors = []string{"AiMoney"}
+
+func (ec *executionContext) _AiMoney(ctx context.Context, sel ast.SelectionSet, obj *AiMoney) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiMoneyImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiMoney")
+		case "amount":
+			out.Values[i] = ec._AiMoney_amount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "currency":
+			out.Values[i] = ec._AiMoney_currency(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -41364,6 +41950,11 @@ func (ec *executionContext) _AiUsageRow(ctx context.Context, sel ast.SelectionSe
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "purpose":
+			out.Values[i] = ec._AiUsageRow_purpose(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "requests":
 			out.Values[i] = ec._AiUsageRow_requests(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -41371,6 +41962,11 @@ func (ec *executionContext) _AiUsageRow(ctx context.Context, sel ast.SelectionSe
 			}
 		case "inputTokens":
 			out.Values[i] = ec._AiUsageRow_inputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cachedTokens":
+			out.Values[i] = ec._AiUsageRow_cachedTokens(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -41387,6 +41983,11 @@ func (ec *executionContext) _AiUsageRow(ctx context.Context, sel ast.SelectionSe
 		case "currency":
 			out.Values[i] = ec._AiUsageRow_currency(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "estimated":
+			out.Values[i] = ec._AiUsageRow_estimated(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		default:
@@ -45501,6 +46102,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "refreshAiBalance":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_refreshAiBalance(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "markAiConversationDirect":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_markAiConversationDirect(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -50689,6 +51297,32 @@ func (ec *executionContext) unmarshalNAiModelSource2githubᚗcomᚋyophonᚋgopa
 
 func (ec *executionContext) marshalNAiModelSource2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiModelSource(ctx context.Context, sel ast.SelectionSet, v AiModelSource) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNAiMoney2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoneyᚄ(ctx context.Context, sel ast.SelectionSet, v []*AiMoney) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAiMoney2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoney(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAiMoney2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoney(ctx context.Context, sel ast.SelectionSet, v *AiMoney) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiMoney(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNAiProvider2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProvider(ctx context.Context, sel ast.SelectionSet, v AiProvider) graphql.Marshaler {

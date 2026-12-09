@@ -94,7 +94,8 @@ func TestAIProviders(t *testing.T) {
 	if err != nil || tg.Key != key {
 		t.Fatalf("proxy target: %+v %v", tg, err)
 	}
-	if err := ai.RecordUsage(ctx, kid.User.ID, site.ID, "deepseek-chat", 60, 50); err != nil {
+	if err := ai.RecordUsage(ctx, service.AIUsageRecord{User: kid.User.ID, Provider: site.ID, Model: "deepseek-chat",
+		Purpose: service.PurposeChat, Usage: service.AIUsage{Input: 60, Output: 50}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ai.ProxyTarget(ctx, kid.User.ID, site.ID); aiCode(err) != "AI_QUOTA" {

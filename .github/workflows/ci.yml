@@ -123,6 +123,14 @@ jobs:
           pnpm codegen
           git diff --exit-code -- src/api/gen
 
+      # 助手运行时也是入库的产物:安卓 App 的 QuickJS 和服务器上运行的 qjs 用的是它,不是网页构建。
+      # 改了 src/assistant(或 vendor 的 tau)要重跑生成;3.30.0 漏了这一步,安卓和服务器上运行没带上模型资料。
+      - name: assistant runtime is up to date
+        working-directory: web
+        run: |
+          node scripts/build-assistant-runtime.mjs
+          git diff --exit-code -- ../android/app/src/main/assets/assistant/runtime.js ../server/internal/service/airun/runtime.js
+
       - name: typecheck
         working-directory: web
         run: pnpm typecheck

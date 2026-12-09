@@ -343,7 +343,8 @@ func TestAIModelsSyncAndManage(t *testing.T) {
 	}
 
 	// 用量报表:管理员看所有人;普通用户看不了站点的;价格齐的估花费
-	if err := ai.RecordUsage(ctx, f.kid, site.ID, "m-up1", 1_000_000, 500_000); err != nil {
+	if err := ai.RecordUsage(ctx, service.AIUsageRecord{User: f.kid, Provider: site.ID, Model: "m-up1", Purpose: service.PurposeChat,
+		Usage: service.AIUsage{Input: 1_000_000, Output: 500_000}}); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := ai.UsageReport(ctx, f.boss, site.ID, 30)
@@ -356,7 +357,7 @@ func TestAIModelsSyncAndManage(t *testing.T) {
 			kidRow = &rows[i]
 		}
 	}
-	if kidRow == nil || kidRow.Cost == nil || *kidRow.Cost != 2 || kidRow.Currency != "USD" || len(rows) < 3 {
+	if kidRow == nil || kidRow.Cost == nil || *kidRow.Cost != 2 || kidRow.Currency != "USD" || kidRow.Estimated || kidRow.Purpose != "chat" || len(rows) < 3 {
 		t.Fatalf("usage report: %+v", rows)
 	}
 	if _, err := ai.UsageReport(ctx, f.kid, site.ID, 30); aiCode(err) != "FORBIDDEN" {

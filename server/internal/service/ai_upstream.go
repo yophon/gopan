@@ -375,11 +375,15 @@ func priceFromUpstream(pr map[string]any) *AIPrice {
 	p.In = perM("input_per_m", "input_per_million", "input")
 	p.Out = perM("output_per_m", "output_per_million", "output")
 	p.Cache = perM("cached_input_per_m", "cache_read_per_m", "cache_read")
+	p.CacheWrite = perM("cache_write_per_m", "cache_creation_per_m", "cache_write")
 	if p.In == nil && p.Out == nil {
 		p.In = perToken("prompt")
 		p.Out = perToken("completion")
 		if p.Cache == nil {
 			p.Cache = perToken("input_cache_read")
+		}
+		if p.CacheWrite == nil {
+			p.CacheWrite = perToken("input_cache_write")
 		}
 	}
 	if p.In == nil && p.Out == nil && p.Cache == nil {
@@ -693,10 +697,10 @@ func testRequest(kind, base, model string, completionField bool) (string, []byte
 }
 
 // testReply 从回应里抠出回的字和用量。
-func testReply(kind string, body []byte) (reply string, in, out int64) {
+func testReply(kind string, body []byte) (reply string, usage AIUsage) {
 	var v map[string]any
 	if json.Unmarshal(body, &v) != nil {
-		return "", 0, 0
+		return "", usage
 	}
 	switch kind {
 	case "anthropic":
@@ -733,24 +737,11 @@ func testReply(kind string, body []byte) (reply string, in, out int64) {
 		}
 	}
 	for _, u := range []any{v["usage"], v["usageMetadata"]} {
-		obj, ok := u.(map[string]any)
-		if !ok {
-			continue
-		}
-		for _, k := range []string{"prompt_tokens", "input_tokens", "promptTokenCount"} {
-			if f, ok := numOf(obj[k]); ok {
-				in = int64(f)
-				break
-			}
-		}
-		for _, k := range []string{"completion_tokens", "output_tokens", "candidatesTokenCount"} {
-			if f, ok := numOf(obj[k]); ok {
-				out = int64(f)
-				break
-			}
+		if obj, ok := u.(map[string]any); ok {
+			usage.Max(ParseUsage(obj))
 		}
 	}
-	return strings.TrimSpace(reply), in, out
+	return strings.TrimSpace(reply), usage
 }
 
 // TestModel 试一下(doc/40,会花一点钱):真发一句 hi,最多回 1 个 token。记用量(记在 caller 名下)和健康。
@@ -791,7 +782,7 @@ func (a *AI) TestModel(ctx context.Context, caller, provider uuid.UUID, model st
 		a.RecordFailure(context.WithoutCancel(ctx), p.ID, r.status, r.body, nil)
 		return res, nil
 	}
-	reply, in, out := testReply(p.Kind, r.body)
+	reply, usage := testReply(p.Kind, r.body)
 	res.OK, res.Reply = true, reply
 	if reply != "" {
 		res.Message = fmt.Sprintf("能用 · 回了「%s」· %s", truncRunes(reply, 20), secs(r.latency))
@@ -799,7 +790,7 @@ func (a *AI) TestModel(ctx context.Context, caller, provider uuid.UUID, model st
 		res.Message = "能用 · " + secs(r.latency)
 	}
 	bg := context.WithoutCancel(ctx)
-	_ = a.RecordUsage(bg, caller, p.ID, model, in, out)
+	_ = a.RecordUsage(bg, AIUsageRecord{User: caller, Provider: p.ID, Model: model, Purpose: PurposeTest, Usage: usage})
 	a.RecordOK(bg, p.ID, r.latency)
 	return res, nil
 }

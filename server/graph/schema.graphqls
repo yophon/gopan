@@ -1544,6 +1544,16 @@ type AiBalance {
   # 中转站的 key 不限额
   unlimited: Boolean!
   at: Time!
+  # 低于多少提醒(doc/41):自己设的,没设按币种默认(CNY 10、USD 2);null = 不提醒
+  alert: Float
+  # 现在低于提醒线
+  low: Boolean!
+}
+
+# 一笔钱(doc/41):按币种分开,不换算
+type AiMoney {
+  amount: Float!
+  currency: String!
 }
 
 # 检查连接 / 试一下的结果
@@ -1568,12 +1578,17 @@ type AiUsageRow {
   userId: ID!
   userName: String!
   model: String!
+  # 用途(doc/41):CHAT(聊天,含服务器上运行)/ TEST(试一下)/ VISION_TEXT(图片识字,doc/37)
+  purpose: String!
   requests: Int!
+  # 输入含缓存命中的部分
   inputTokens: Int64!
+  cachedTokens: Int64!
   outputTokens: Int64!
-  # 按模型现在的价格估的;没有价格为 null
+  # 记账时按当时价格算好存下的;旧记录没存,按现在的价格估(estimated = true);没有价格为 null
   cost: Float
   currency: String
+  estimated: Boolean!
 }
 
 input AiModelChange {
@@ -1615,6 +1630,8 @@ input AiProviderInput {
   models: [String!]
   key: String
   dailyTokens: Int64 = 0
+  # 余额低于多少提醒(doc/41):null = 不变,0 = 不提醒,< 0 = 恢复按币种默认
+  balanceAlert: Float
 }
 
 enum AssistantPermission { ALLOW, ASK, DENY }
@@ -1651,6 +1668,14 @@ type AiConversation {
   runner: AiRunner!
   # 服务器上没跑完的这一轮的状态(列表上的「运行中」「等你确认」);没有为 null
   runStatus: AiRunStatus
+  # 这段对话经服务器转发的用量和花费(doc/41);输入含缓存命中的部分
+  inputTokens: Int64!
+  outputTokens: Int64!
+  cachedTokens: Int64!
+  # 按币种分开累计;没有价格的模型不算钱
+  cost: [AiMoney!]!
+  # 用过直连:那部分没经过服务器,没算进来
+  direct: Boolean!
   createdAt: Time!
   updatedAt: Time!
 }
@@ -1731,6 +1756,8 @@ extend type Mutation {
   testAiModel(providerId: ID!, model: String!): AiCheckResult!
   # 查余额(免费的查询接口);查不了 balance 为 null
   refreshAiBalance(id: ID!): AiProvider!
+  # 这段对话用过直连(doc/41):那部分花费服务器算不到,界面上写「起」
+  markAiConversationDirect(id: ID!): Boolean!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
   # 整份替换(空串 = 清空),最多 64 KB

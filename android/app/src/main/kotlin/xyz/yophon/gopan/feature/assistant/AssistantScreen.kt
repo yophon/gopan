@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,7 +146,9 @@ fun AssistantScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.drive_nav_back))
                     }
                 },
-                title = { TitleWithModel(ui, enabled = !chat.running, onPick = viewModel::pick, onFavorite = viewModel::setFavorite) },
+                title = {
+                    TitleWithModel(ui, enabled = !chat.running, onPick = viewModel::pick, onFavorite = viewModel::setFavorite, onUsage = if (chat.conversation != null) viewModel::showUsage else null)
+                },
                 actions = {
                     IconButton(onClick = { historyOpen = true; viewModel.loadHistory() }, modifier = Modifier.testTag("assistant_history")) {
                         Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.assistant_history))
@@ -226,7 +229,8 @@ fun AssistantScreen(
                                 "RUNNING", "QUEUED" -> stringResource(R.string.assistant_run_running)
                                 else -> null
                             }
-                            Text(if (badge != null) "$badge · ${formatRelativeTime(row.updatedAt)}" else formatRelativeTime(row.updatedAt))
+                            // 这段花了多少(doc/41):没花费不写
+                            Text(listOfNotNull(badge, formatRelativeTime(row.updatedAt), AssistantLogic.costText(row.usage)).joinToString(" · "))
                         },
                         trailingContent = {
                             IconButton(onClick = { viewModel.delete(row) }) {
@@ -244,32 +248,55 @@ fun AssistantScreen(
     }
 }
 
-/** 标题:大字「助手」,下面一行小字是模型名,点开从下面拉出选模型(doc/40) */
+/**
+ * 标题:大字「助手」,下面一行小字是模型名,点开从下面拉出选模型(doc/40)。
+ * 模型名后面是这段对话花了多少(doc/41),点它或长按标题看明细([onUsage] 为 null = 没有打开的对话)。
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TitleWithModel(
     ui: AssistantUi,
     enabled: Boolean,
     onPick: (xyz.yophon.gopan.core.assistant.AiProvider, String) -> Unit,
     onFavorite: (String, Boolean) -> Unit,
+    onUsage: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
     val current = ui.current
     Column {
-        Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.assistant_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = if (onUsage != null) Modifier.combinedClickable(onClick = {}, onLongClick = onUsage).testTag("assistant_title") else Modifier,
+        )
         if (ui.available.isNotEmpty() || ui.stale != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable(enabled = enabled) { open = true }.testTag("assistant_model"),
-            ) {
-                Text(
-                    ui.stale ?: current?.second.orEmpty(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (ui.stale != null) StarTint else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 220.dp),
-                )
-                Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable(enabled = enabled) { open = true }.testTag("assistant_model"),
+                ) {
+                    Text(
+                        ui.stale ?: current?.second.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (ui.stale != null) StarTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 220.dp),
+                    )
+                    Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                }
+                // 这段对话花了多少(doc/41),点它看明细
+                val spent = ui.usage?.let { AssistantLogic.costText(it) }
+                if (spent != null && onUsage != null) {
+                    Text(
+                        spent,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.clickable(onClick = onUsage).padding(start = 6.dp).testTag("assistant_usage"),
+                    )
+                }
             }
         }
     }
