@@ -17,11 +17,14 @@ import xyz.yophon.gopan.graphql.SetAiConversationRunnerMutation
 import xyz.yophon.gopan.graphql.StartAiRunMutation
 import xyz.yophon.gopan.graphql.StopAiRunMutation
 import xyz.yophon.gopan.graphql.type.AiRunner
+import xyz.yophon.gopan.graphql.AiPickerPrefsQuery
 import xyz.yophon.gopan.graphql.AiProvidersQuery
 import xyz.yophon.gopan.graphql.AssistantAccessQuery
 import xyz.yophon.gopan.graphql.CreateAiProviderMutation
 import xyz.yophon.gopan.graphql.DeleteAiConversationMutation
 import xyz.yophon.gopan.graphql.DeleteAiProviderMutation
+import xyz.yophon.gopan.graphql.SetAiFavoritesMutation
+import xyz.yophon.gopan.graphql.SetAiProviderStateMutation
 import xyz.yophon.gopan.graphql.SetAssistantAccessMutation
 import xyz.yophon.gopan.graphql.UpdateAiProviderMutation
 import xyz.yophon.gopan.graphql.type.AiProviderInput
@@ -44,7 +47,13 @@ data class AiProvider(
     val site: Boolean,
     val dailyTokens: Long,
     val usedTokens: Long,
+    /** ON / OFF(手动停用)/ AUTO_OFF(自动停用,doc/40);停用的站点服务服务端不给,自己的停了也在列表里 */
+    val state: String = "ON",
 )
+
+/** 选模型(doc/40):站点默认模型(没设或已不可用为 null)、收藏(「服务 id|模型」,跟账号走) */
+@Immutable
+data class AiPickerPrefs(val default: Pair<String, String>?, val favorites: List<String>)
 
 /** [runner] 是 DEVICE / SERVER;[runStatus] 是服务器上没跑完的这一轮(QUEUED / RUNNING / WAITING),没有为 null */
 @Immutable
@@ -90,6 +99,9 @@ data class AiProviderDraft(val name: String, val kind: String, val baseUrl: Stri
 
 interface AssistantRepository {
     suspend fun providers(): List<AiProvider>
+    suspend fun pickerPrefs(): AiPickerPrefs
+    suspend fun setFavorites(keys: List<String>): List<String>
+    suspend fun setProviderState(id: String, on: Boolean)
     suspend fun createProvider(draft: AiProviderDraft)
     suspend fun updateProvider(id: String, draft: AiProviderDraft)
     suspend fun deleteProvider(id: String)
@@ -121,7 +133,18 @@ interface AssistantRepository {
 @Singleton
 class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloClient) : AssistantRepository {
     override suspend fun providers(): List<AiProvider> = apollo.query(AiProvidersQuery()).execute().requireData().aiProviders.map {
-        AiProvider(it.id, it.name, it.kind.rawValue, it.baseUrl, it.models, it.hasKey, it.site, it.dailyTokens, it.usedTokens)
+        AiProvider(it.id, it.name, it.kind.rawValue, it.baseUrl, it.models, it.hasKey, it.site, it.dailyTokens, it.usedTokens, it.state.rawValue)
+    }
+
+    override suspend fun pickerPrefs(): AiPickerPrefs = apollo.query(AiPickerPrefsQuery()).execute().requireData().let { d ->
+        AiPickerPrefs(d.aiDefaultModel?.let { it.providerId to it.model }, d.aiFavorites)
+    }
+
+    override suspend fun setFavorites(keys: List<String>): List<String> =
+        apollo.mutation(SetAiFavoritesMutation(keys)).execute().requireData().setAiFavorites
+
+    override suspend fun setProviderState(id: String, on: Boolean) {
+        apollo.mutation(SetAiProviderStateMutation(id, on)).execute().requireData()
     }
 
     private fun AiProviderDraft.input() = AiProviderInput(

@@ -26,6 +26,76 @@ type Activity struct {
 	UndoneAt   pgtype.Timestamptz
 }
 
+type AiConversation struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Title      string
+	ProviderID *uuid.UUID
+	Model      string
+	Entries    int32
+	CreatedAt  pgtype.Timestamptz
+	UpdatedAt  pgtype.Timestamptz
+	Runner     string
+}
+
+type AiEntry struct {
+	ConversationID uuid.UUID
+	Seq            int32
+	Entry          []byte
+}
+
+type AiMemory struct {
+	UserID    uuid.UUID
+	Name      string
+	Content   string
+	UpdatedAt pgtype.Timestamptz
+}
+
+type AiPref struct {
+	UserID    uuid.UUID
+	Favorites []string
+	UpdatedAt pgtype.Timestamptz
+}
+
+type AiProvider struct {
+	ID          uuid.UUID
+	OwnerID     *uuid.UUID
+	Name        string
+	Kind        string
+	BaseUrl     string
+	Models      []string
+	KeyEnc      []byte
+	DailyTokens int64
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	State       string
+	StateReason string
+	StateAt     pgtype.Timestamptz
+	Sort        int32
+}
+
+type AiRun struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	ConversationID uuid.UUID
+	Status         string
+	Input          []byte
+	Approval       []byte
+	Error          string
+	CreatedAt      pgtype.Timestamptz
+	StartedAt      pgtype.Timestamptz
+	FinishedAt     pgtype.Timestamptz
+}
+
+type AiUsage struct {
+	UserID       uuid.UUID
+	ProviderID   uuid.UUID
+	Day          pgtype.Date
+	Requests     int32
+	InputTokens  int64
+	OutputTokens int64
+}
+
 type AppPassword struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
@@ -48,6 +118,13 @@ type ArchiveEntry struct {
 	Mtime      pgtype.Timestamptz
 	Flag       string
 	Cost       int64
+}
+
+type AssistantAccess struct {
+	UserID    uuid.UUID
+	Disabled  bool
+	Policy    []byte
+	UpdatedAt pgtype.Timestamptz
 }
 
 type Blob struct {
@@ -125,6 +202,21 @@ type Derivative struct {
 	MinioKey  string
 	Size      int64
 	CreatedAt pgtype.Timestamptz
+}
+
+type DesknoteReminder struct {
+	NodeID    uuid.UUID
+	ItemKey   string
+	OwnerID   uuid.UUID
+	NoteTitle string
+	RemindAt  pgtype.Timestamptz
+	Repeat    string
+	FiredAt   pgtype.Timestamptz
+}
+
+type DesknoteScan struct {
+	ID           int32
+	ScannedUntil pgtype.Timestamptz
 }
 
 type Feed struct {
@@ -209,6 +301,20 @@ type FileRequestVisitor struct {
 	Ip        *string
 	UserAgent *string
 	CreatedAt pgtype.Timestamptz
+}
+
+type IDLogin struct {
+	State     string
+	Verifier  string
+	Nonce     string
+	ReturnTo  string
+	ExpiresAt pgtype.Timestamptz
+}
+
+type IDSession struct {
+	FamilyID  uuid.UUID
+	Tokens    []byte
+	ExpiresAt pgtype.Timestamptz
 }
 
 type InstanceState struct {

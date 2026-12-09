@@ -10,16 +10,66 @@ import xyz.yophon.gopan.core.assistant.AiProvider
 
 /** 助手页面的纯逻辑(doc/33 八之 2),单测直接引 */
 object AssistantLogic {
-    /** 这台设备上次选的「服务 id|模型」;不在了就用第一个服务的默认模型 */
-    fun resolvePick(providers: List<AiProvider>, raw: String): Pair<AiProvider, String>? {
+    /** 能选的服务(doc/40):启用着、至少有一个模型;和网页 state.ts 的 pickable 一样 */
+    fun pickable(providers: List<AiProvider>): List<AiProvider> = providers.filter { it.state == "ON" && it.models.isNotEmpty() }
+
+    /**
+     * 选哪个(doc/40):这台设备上次选的「服务 id|模型」→ 站点默认 → 第一个能用的;
+     * 上次选的服务还在、模型没了,用这家的第一个。[available] 是 [pickable] 过的。
+     */
+    fun resolvePick(available: List<AiProvider>, raw: String, default: Pair<String, String>? = null): Pair<AiProvider, String>? {
         val id = raw.substringBefore('|', "")
         val model = raw.substringAfter('|', "")
-        val provider = providers.firstOrNull { it.id == id } ?: providers.firstOrNull() ?: return null
-        val chosen = if (model in provider.models) model else provider.models.firstOrNull() ?: return null
-        return provider to chosen
+        available.firstOrNull { it.id == id }?.let { p ->
+            return p to (if (model in p.models) model else p.models.firstOrNull() ?: return null)
+        }
+        if (default != null) {
+            available.firstOrNull { it.id == default.first && default.second in it.models }?.let { return it to default.second }
+        }
+        val first = available.firstOrNull() ?: return null
+        return first to (first.models.firstOrNull() ?: return null)
+    }
+
+    /**
+     * 打开的旧对话用的模型还能不能用:能用返回 null,不能用返回为什么。和网页 state.ts 的 staleReason 一样:
+     * 服务删了 provider_id 会被置空;还在却不在能选的里,就是停用了(停用的站点服务大家看不到)。
+     */
+    fun staleReason(available: List<AiProvider>, providerId: String?, model: String): String? {
+        val p = available.firstOrNull { it.id == providerId }
+        if (p != null && model in p.models) return null
+        return when {
+            providerId.isNullOrEmpty() -> "已删除"
+            p != null -> "已不在列表里"
+            else -> "已停用"
+        }
     }
 
     fun pickValue(provider: AiProvider, model: String) = "${provider.id}|$model"
+
+    fun pickValue(providerId: String, model: String) = "$providerId|$model"
+
+    /** 选模型面板的分组:收藏在前,再按服务;[query] 按模型名和服务名过滤(不分大小写) */
+    data class PickerRow(val key: String, val provider: AiProvider, val model: String, val favorite: Boolean, val inFavorites: Boolean)
+    data class PickerGroup(val id: String, val title: String, val rows: List<PickerRow>)
+
+    fun pickerGroups(available: List<AiProvider>, favorites: List<String>, query: String, siteLabel: String, mineLabel: String, favLabel: String): List<PickerGroup> {
+        val q = query.trim().lowercase()
+        fun match(p: AiProvider, m: String) = q.isEmpty() || q in m.lowercase() || q in p.name.lowercase()
+        val favSet = favorites.toSet()
+        val byId = available.associateBy { it.id }
+        val out = mutableListOf<PickerGroup>()
+        val favRows = favorites.mapNotNull { key ->
+            val p = byId[key.substringBefore('|', "")] ?: return@mapNotNull null
+            val m = key.substringAfter('|', "")
+            if (m in p.models && match(p, m)) PickerRow(key, p, m, favorite = true, inFavorites = true) else null
+        }
+        if (favRows.isNotEmpty()) out += PickerGroup("fav", favLabel, favRows)
+        available.forEach { p ->
+            val rows = p.models.filter { match(p, it) }.map { m -> pickValue(p, m).let { PickerRow(it, p, m, it in favSet, inFavorites = false) } }
+            if (rows.isNotEmpty()) out += PickerGroup(p.id, "${if (p.site) siteLabel else mineLabel} · ${p.name}", rows)
+        }
+        return out
+    }
 
     /** 交给模型的「你在看什么」,与网页 state.ts 的 describeContext 同一个说法 */
     fun contextText(path: String, folderId: String?, selection: List<Selected>): String {

@@ -10,6 +10,10 @@ fragment AiProviderFields on AiProvider {
   site
   dailyTokens
   usedTokens
+  state
+  stateReason
+  stateAt
+  sort
   updatedAt
 }
 
@@ -39,6 +43,35 @@ mutation UpdateAiProvider($id: ID!, $input: AiProviderInput!) {
 
 mutation DeleteAiProvider($id: ID!) {
   deleteAiProvider(id: $id)
+}
+
+mutation SetAiProviderState($id: ID!, $on: Boolean!) {
+  setAiProviderState(id: $id, on: $on) {
+    ...AiProviderFields
+  }
+}
+
+mutation ReorderAiProviders($ids: [ID!]!) {
+  reorderAiProviders(ids: $ids)
+}
+
+query AiPickerPrefs {
+  aiDefaultModel {
+    providerId
+    model
+  }
+  aiFavorites
+}
+
+mutation SetAiDefaultModel($providerId: ID!, $model: String!) {
+  setAiDefaultModel(providerId: $providerId, model: $model) {
+    providerId
+    model
+  }
+}
+
+mutation SetAiFavorites($keys: [String!]!) {
+  setAiFavorites(keys: $keys)
 }
 
 fragment AssistantAccessFields on AssistantAccess {

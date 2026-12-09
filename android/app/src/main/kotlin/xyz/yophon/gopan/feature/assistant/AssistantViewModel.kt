@@ -46,8 +46,16 @@ data class AssistantUi(
     val pendingImages: List<String> = emptyList(),
     /** 回答里引用的文件,按 id;null = 查不到(删了、没权限),不在表里 = 还没查 */
     val refs: Map<String, RefNode?> = emptyMap(),
+    /** 站点默认模型(服务 id 到模型),没选过的设备用它(doc/40) */
+    val default: Pair<String, String>? = null,
+    /** 收藏,「服务 id|模型」,跟账号走 */
+    val favorites: List<String> = emptyList(),
+    /** 打开的旧对话用的模型不能用了:「gpt-x(已停用)」,发之前要先换一个 */
+    val stale: String? = null,
 ) {
-    val current: Pair<AiProvider, String>? get() = providers?.let { AssistantLogic.resolvePick(it, pick) }
+    /** 能选的服务:停用的(自己停掉的也是)不出现 */
+    val available: List<AiProvider> get() = AssistantLogic.pickable(providers.orEmpty())
+    val current: Pair<AiProvider, String>? get() = if (stale != null) null else AssistantLogic.resolvePick(available, pick, default)
 }
 
 /**
@@ -133,10 +141,27 @@ class AssistantViewModel @Inject constructor(
                 .onSuccess { list -> _ui.update { it.copy(providers = list) } }
                 .onFailure { e -> _ui.update { it.copy(providers = it.providers ?: emptyList(), message = e.userText()) } }
         }
+        // 站点默认和收藏取不到不碍事:退回第一个、没有收藏
+        viewModelScope.launch {
+            runCatching { repo.pickerPrefs() }.onSuccess { p -> _ui.update { it.copy(default = p.default, favorites = p.favorites) } }
+        }
     }
 
     fun pick(provider: AiProvider, model: String) {
+        _ui.update { it.copy(stale = null) }
         viewModelScope.launch { prefs.setAssistantPick(AssistantLogic.pickValue(provider, model)) }
+    }
+
+    /** 收藏 / 取消收藏:先改界面,存不上再改回去 */
+    fun setFavorite(key: String, on: Boolean) {
+        val before = _ui.value.favorites
+        val next = if (on) before.filterNot { it == key } + key else before.filterNot { it == key }
+        _ui.update { it.copy(favorites = next) }
+        viewModelScope.launch {
+            runCatching { repo.setFavorites(next) }
+                .onSuccess { saved -> _ui.update { it.copy(favorites = saved) } }
+                .onFailure { e -> _ui.update { it.copy(favorites = before, message = e.userText()) } }
+        }
     }
 
     /** 发出去了返回 true(图太大时不发,输入框里的字留着) */
@@ -165,7 +190,10 @@ class AssistantViewModel @Inject constructor(
 
     fun answer(answer: String) = engine.answer(answer)
 
-    fun newChat() = engine.newChat()
+    fun newChat() {
+        _ui.update { it.copy(stale = null) }
+        engine.newChat()
+    }
 
     fun loadHistory() {
         viewModelScope.launch {
@@ -177,9 +205,16 @@ class AssistantViewModel @Inject constructor(
 
     fun open(row: AiConversationRow) {
         engine.open(row.id, server = row.runner == "SERVER")
-        val providers = _ui.value.providers.orEmpty()
-        val p = providers.firstOrNull { it.id == row.providerId }
-        if (p != null && row.model in p.models) pick(p, row.model)
+        _ui.update { it.copy(stale = null) }
+        if (row.providerId.isNullOrEmpty() && row.model.isEmpty()) return
+        // 原来的模型不能用了就标出来,不悄悄换成别的(doc/40)
+        val available = _ui.value.available
+        val why = AssistantLogic.staleReason(available, row.providerId, row.model)
+        if (why != null) {
+            _ui.update { it.copy(stale = "${row.model.ifEmpty { "原来的模型" }}($why)") }
+            return
+        }
+        available.firstOrNull { it.id == row.providerId }?.let { pick(it, row.model) }
     }
 
     fun delete(row: AiConversationRow) {

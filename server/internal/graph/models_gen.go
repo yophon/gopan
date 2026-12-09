@@ -124,17 +124,26 @@ type AiConversation struct {
 	UpdatedAt  time.Time    `json:"updatedAt"`
 }
 
+type AiModelRef struct {
+	ProviderID string `json:"providerId"`
+	Model      string `json:"model"`
+}
+
 type AiProvider struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Kind        AiProviderKind `json:"kind"`
-	BaseURL     string         `json:"baseUrl"`
-	Models      []string       `json:"models"`
-	HasKey      bool           `json:"hasKey"`
-	Site        bool           `json:"site"`
-	DailyTokens int64          `json:"dailyTokens"`
-	UsedTokens  int64          `json:"usedTokens"`
-	UpdatedAt   time.Time      `json:"updatedAt"`
+	ID          string          `json:"id"`
+	Name        string          `json:"name"`
+	Kind        AiProviderKind  `json:"kind"`
+	BaseURL     string          `json:"baseUrl"`
+	Models      []string        `json:"models"`
+	HasKey      bool            `json:"hasKey"`
+	Site        bool            `json:"site"`
+	DailyTokens int64           `json:"dailyTokens"`
+	UsedTokens  int64           `json:"usedTokens"`
+	State       AiProviderState `json:"state"`
+	StateReason string          `json:"stateReason"`
+	StateAt     *time.Time      `json:"stateAt,omitempty"`
+	Sort        int             `json:"sort"`
+	UpdatedAt   time.Time       `json:"updatedAt"`
 }
 
 type AiProviderInput struct {
@@ -1227,6 +1236,63 @@ func (e *AiProviderKind) UnmarshalJSON(b []byte) error {
 }
 
 func (e AiProviderKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type AiProviderState string
+
+const (
+	AiProviderStateOn      AiProviderState = "ON"
+	AiProviderStateOff     AiProviderState = "OFF"
+	AiProviderStateAutoOff AiProviderState = "AUTO_OFF"
+)
+
+var AllAiProviderState = []AiProviderState{
+	AiProviderStateOn,
+	AiProviderStateOff,
+	AiProviderStateAutoOff,
+}
+
+func (e AiProviderState) IsValid() bool {
+	switch e {
+	case AiProviderStateOn, AiProviderStateOff, AiProviderStateAutoOff:
+		return true
+	}
+	return false
+}
+
+func (e AiProviderState) String() string {
+	return string(e)
+}
+
+func (e *AiProviderState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AiProviderState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AiProviderState", str)
+	}
+	return nil
+}
+
+func (e AiProviderState) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AiProviderState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AiProviderState) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

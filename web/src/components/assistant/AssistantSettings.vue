@@ -2,12 +2,21 @@
 import { computed, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Edit, Plus } from '@element-plus/icons-vue'
+import { Delete, Edit, Plus, Rank } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 
-import { request } from '@/api/client'
+import { getErrorMessage, request } from '@/api/client'
 import { errorText } from '@/api/errors'
-import { AiMemoryDocument, AiProvidersDocument, DeleteAiProviderDocument, SetAiMemoryDocument, type AiProviderFieldsFragment } from '@/api/gen/graphql'
+import {
+  AiMemoryDocument,
+  AiProvidersDocument,
+  DeleteAiProviderDocument,
+  ReorderAiProvidersDocument,
+  SetAiMemoryDocument,
+  SetAiProviderStateDocument,
+  type AiProviderFieldsFragment,
+} from '@/api/gen/graphql'
+import { moved, useDragSort } from '@/composables/dragSort'
 import { loadMode, saveMode, type ConnectionMode } from '@/assistant/state'
 import { isDesktop } from '@/desktop/bridge'
 import AiProviderForm from './AiProviderForm.vue'
@@ -20,7 +29,13 @@ const router = useRouter()
 const queryClient = useQueryClient()
 const { data } = useQuery({ queryKey: ['aiProviders'], queryFn: () => request(AiProvidersDocument), enabled: visible })
 const site = computed(() => data.value?.aiProviders.filter((p) => p.site) ?? [])
-const mine = computed(() => data.value?.aiProviders.filter((p) => !p.site) ?? [])
+// 拖动时先按新顺序显示,存好再以服务端为准
+const mine = ref<AiProviderFieldsFragment[]>([])
+watch(
+  () => data.value?.aiProviders,
+  (v) => (mine.value = v?.filter((p) => !p.site) ?? []),
+  { immediate: true },
+)
 
 const mode = ref<ConnectionMode>(loadMode())
 function setMode(v: ConnectionMode) {
@@ -39,13 +54,33 @@ function edit(p: AiProviderFieldsFragment) {
   editing.value = p
   formOpen.value = true
 }
+// 启停、排序(doc/40):停用的不出现在选模型面板里
+const switching = ref<string | null>(null)
+async function setOn(p: AiProviderFieldsFragment, on: boolean) {
+  switching.value = p.id
+  try {
+    await request(SetAiProviderStateDocument, { id: p.id, on })
+    void queryClient.invalidateQueries({ queryKey: ['aiProviders'] })
+  } catch (err) {
+    ElMessage.error(getErrorMessage(err) ?? errorText(err, on ? '没启用上' : '没停用上'))
+  } finally {
+    switching.value = null
+  }
+}
+const sorter = useDragSort((from, to) => {
+  mine.value = moved(mine.value, from, to)
+  request(ReorderAiProvidersDocument, { ids: mine.value.map((p) => p.id) })
+    .catch((err) => ElMessage.error(getErrorMessage(err) ?? errorText(err, '没排上')))
+    .finally(() => void queryClient.invalidateQueries({ queryKey: ['aiProviders'] }))
+})
+
 async function remove(p: AiProviderFieldsFragment) {
   try {
     await ElMessageBox.confirm(`删除「${p.name}」?用它的对话之后要换个服务接着聊。`, '删除模型服务', { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' })
     await request(DeleteAiProviderDocument, { id: p.id })
     void queryClient.invalidateQueries({ queryKey: ['aiProviders'] })
   } catch (err) {
-    if (err !== 'cancel' && err !== 'close') ElMessage.error(errorText(err, '删除失败'))
+    if (err !== 'cancel' && err !== 'close') ElMessage.error(getErrorMessage(err) ?? errorText(err, '删除失败'))
   }
 }
 
@@ -136,11 +171,38 @@ const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : St
 
     <section class="block">
       <h4>我的模型服务</h4>
-      <div v-for="p in mine" :key="p.id" class="row">
+      <div
+        v-for="(p, i) in mine"
+        :key="p.id"
+        :ref="(el) => sorter.setEl(i, el)"
+        class="row"
+        :class="{ off: p.state !== 'ON', dragging: sorter.drag.from === i, moving: sorter.dragging.value }"
+        :style="{ transform: sorter.shift(i) }"
+      >
+        <span
+          v-if="mine.length > 1"
+          class="grip"
+          title="拖动排序"
+          @pointerdown="sorter.down(i, $event)"
+          @pointermove="sorter.move"
+          @pointerup="sorter.up"
+          @pointercancel="sorter.up"
+        >
+          <el-icon><Rank /></el-icon>
+        </span>
         <div class="main">
-          <div class="name">{{ p.name }}<el-tag v-if="!p.hasKey" size="small" type="warning" class="tag">没填 key</el-tag></div>
+          <div class="name">
+            {{ p.name }}<el-tag v-if="!p.hasKey" size="small" type="warning" class="tag">没填 key</el-tag>
+            <el-tag v-if="p.state !== 'ON'" size="small" type="info" class="tag">已停用</el-tag>
+          </div>
           <div class="meta">{{ p.baseUrl }} · {{ p.models.join('、') }}</div>
         </div>
+        <el-switch
+          :model-value="p.state === 'ON'"
+          :loading="switching === p.id"
+          :title="p.state === 'ON' ? '停用:选模型面板里不出现' : '启用'"
+          @update:model-value="(v) => setOn(p, v as boolean)"
+        />
         <el-button text :icon="Edit" title="修改" @click="edit(p)" />
         <el-button text :icon="Delete" title="删除" @click="remove(p)" />
       </div>
@@ -169,11 +231,36 @@ h4 {
   font-size: 12px;
 }
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 6px 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
+  background: var(--el-dialog-bg-color, var(--el-bg-color));
+}
+.row.moving:not(.dragging) {
+  transition: transform 0.15s ease;
+}
+.row.dragging {
+  z-index: 1;
+  box-shadow: var(--el-box-shadow-light);
+}
+.row.off .name,
+.row.off .meta {
+  color: var(--el-text-color-placeholder);
+}
+.grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 4px 2px;
+  color: var(--el-text-color-placeholder);
+  cursor: grab;
+  touch-action: none;
+}
+.el-switch {
+  margin: 0 6px;
 }
 .main {
   flex: 1;

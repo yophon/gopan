@@ -5,7 +5,7 @@ import { localPath } from './agent'
 import { describeCall, toolLabel } from './describe'
 import { decide, mcpToolName, scopePermissions, toolMetas } from './policy'
 import { ConflictError, GopanSessionStore } from './session'
-import { describeContext } from './state'
+import { describeContext, pickable, resolvePick, staleReason } from './state'
 import { buildTranscript, changedContext, friendlyError, lastContext, stripContext, titleFrom, withContext } from './transcript'
 
 const metas = toolMetas([
@@ -170,5 +170,37 @@ describe('同源判断(不用 URL 类,QuickJS 里没有)', () => {
     expect(localPath(o, o)).toBe('/')
     expect(localPath('https://drive.example.com.evil.com/mcp', o)).toBeNull()
     expect(localPath('https://api.deepseek.com/v1/chat/completions', o)).toBeNull()
+  })
+})
+
+describe('选哪个模型(doc/40)', () => {
+  const p = (id: string, models: string[], state = 'ON') => ({ id, state, models })
+  const a = p('a', ['a1', 'a2'])
+  const b = p('b', ['b1'])
+  const off = p('off', ['x'], 'OFF')
+  const empty = p('empty', [])
+
+  it('只留启用着、有模型的', () => {
+    expect(pickable([a, off, empty, b]).map((x) => x.id)).toEqual(['a', 'b'])
+  })
+
+  it('上次选的 → 站点默认 → 第一个', () => {
+    const list = [a, b]
+    expect(resolvePick(list, { provider: 'b', model: 'b1' }, { providerId: 'a', model: 'a2' })).toEqual({ provider: b, model: 'b1' })
+    // 上次选的服务还在、模型没了:这家的第一个
+    expect(resolvePick(list, { provider: 'a', model: 'gone' }, null)).toEqual({ provider: a, model: 'a1' })
+    // 上次选的服务停了:站点默认
+    expect(resolvePick(list, { provider: 'off', model: 'x' }, { providerId: 'b', model: 'b1' })).toEqual({ provider: b, model: 'b1' })
+    // 站点默认不能用了:第一个
+    expect(resolvePick(list, null, { providerId: 'b', model: 'gone' })).toEqual({ provider: a, model: 'a1' })
+    expect(resolvePick([], null, null)).toBeNull()
+  })
+
+  it('旧对话的模型不能用了说清为什么', () => {
+    const list = [a]
+    expect(staleReason(list, 'a', 'a2')).toBe('')
+    expect(staleReason(list, null, 'a1')).toBe('已删除')
+    expect(staleReason(list, 'a', 'gone')).toBe('已不在列表里')
+    expect(staleReason(list, 'off', 'x')).toBe('已停用')
   })
 })

@@ -4,6 +4,8 @@ package service_test
 
 import (
 	"errors"
+	"os"
+	"strconv"
 	"testing"
 
 	"github.com/google/uuid"
@@ -124,6 +126,148 @@ func TestAIProviders(t *testing.T) {
 	}
 	if err := ai.DeleteProvider(ctx, kid.User.ID, mine.ID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// 启停、排序、站点默认模型、收藏(doc/40)
+func TestAIProviderStateDefaultFavorites(t *testing.T) {
+	pool := setup(t)
+	ctx := t.Context()
+	auth := newAuth(pool)
+	admin := service.NewAdmin(store.New(pool), 1<<30)
+	ai := service.NewAI(pool, admin, []byte("test-secret-0123456789abcdef0123"))
+	boss, err := auth.Register(ctx, "boss_"+uuid.NewString()[:6], "password123", "1.1.1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET is_admin = true WHERE id = $1`, boss.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	kid, err := auth.Register(ctx, "kid_"+uuid.NewString()[:6], "password123", "1.1.1.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "sk"
+	site := func(name string, models ...string) service.AIProvider {
+		p, err := ai.CreateProvider(ctx, boss.User.ID, true, service.AIProviderInput{Name: name, Kind: "openai", BaseURL: "https://api.example.com/v1", Models: models, Key: &key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	a, b := site("A", "a1", "a2"), site("B", "b1")
+	if a.State != "on" || a.Sort != 0 || b.Sort != 1 {
+		t.Fatalf("new providers: %+v %+v", a, b)
+	}
+	mine, err := ai.CreateProvider(ctx, kid.User.ID, false, service.AIProviderInput{Name: "我的", Kind: "openai", BaseURL: "https://api.example.com/v1", Models: []string{"m"}, Key: &key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mine.Sort != 0 {
+		t.Fatalf("own provider sorts on its own: %d", mine.Sort)
+	}
+
+	// 排序:管理员排站点的;普通用户排不了站点的
+	if err := ai.ReorderProviders(ctx, kid.User.ID, []uuid.UUID{b.ID, a.ID}); aiCode(err) != "FORBIDDEN" {
+		t.Fatalf("kid reorders site: %v", err)
+	}
+	if err := ai.ReorderProviders(ctx, boss.User.ID, []uuid.UUID{b.ID, a.ID}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := ai.Providers(ctx, kid.User.ID)
+	if err != nil || len(list) != 3 || list[0].ID != b.ID || list[1].ID != a.ID || list[2].ID != mine.ID {
+		t.Fatalf("order after reorder: %+v %v", list, err)
+	}
+
+	// 站点默认:要管理员、要是启用着的站点服务里的模型
+	if _, err := ai.SetDefaultModel(ctx, kid.User.ID, a.ID, "a2"); aiCode(err) != "FORBIDDEN" {
+		t.Fatalf("kid sets default: %v", err)
+	}
+	if _, err := ai.SetDefaultModel(ctx, boss.User.ID, a.ID, "nope"); aiCode(err) != "INVALID_INPUT" {
+		t.Fatalf("default not in list: %v", err)
+	}
+	if _, err := ai.SetDefaultModel(ctx, boss.User.ID, mine.ID, "m"); aiCode(err) != "INVALID_INPUT" {
+		t.Fatalf("default on own provider: %v", err)
+	}
+	if _, err := ai.SetDefaultModel(ctx, boss.User.ID, a.ID, "a2"); err != nil {
+		t.Fatal(err)
+	}
+	if def, err := ai.DefaultModel(ctx); err != nil || def == nil || def.ProviderID != a.ID || def.Model != "a2" {
+		t.Fatalf("default: %+v %v", def, err)
+	}
+	// 默认所在的服务停不了、删不了,模型也不能从列表里拿掉
+	if _, err := ai.SetProviderState(ctx, boss.User.ID, a.ID, false); aiCode(err) != "INVALID_INPUT" {
+		t.Fatalf("disable default provider: %v", err)
+	}
+	if err := ai.DeleteProvider(ctx, boss.User.ID, a.ID); aiCode(err) != "INVALID_INPUT" {
+		t.Fatalf("delete default provider: %v", err)
+	}
+	if _, err := ai.UpdateProvider(ctx, boss.User.ID, a.ID, service.AIProviderInput{Name: "A", Kind: "openai", BaseURL: "https://api.example.com/v1", Models: []string{"a1"}}); aiCode(err) != "INVALID_INPUT" {
+		t.Fatalf("drop default model: %v", err)
+	}
+
+	// 停用:普通用户停不了站点的;停了的站点服务别人看不到、转发和直连都拒绝,管理员列表里还在
+	if _, err := ai.SetProviderState(ctx, kid.User.ID, b.ID, false); aiCode(err) != "FORBIDDEN" {
+		t.Fatalf("kid disables site: %v", err)
+	}
+	off, err := ai.SetProviderState(ctx, boss.User.ID, b.ID, false)
+	if err != nil || off.State != "off" || off.StateAt == nil {
+		t.Fatalf("disable: %+v %v", off, err)
+	}
+	if list, _ := ai.Providers(ctx, kid.User.ID); len(list) != 2 || list[0].ID != a.ID {
+		t.Fatalf("disabled site provider still listed: %+v", list)
+	}
+	if all, _ := ai.SiteProviders(ctx, boss.User.ID); len(all) != 2 || all[0].ID != b.ID || all[0].State != "off" {
+		t.Fatalf("admin list: %+v", all)
+	}
+	if _, err := ai.ProxyTarget(ctx, kid.User.ID, b.ID); aiCode(err) != "AI_PROVIDER_OFF" {
+		t.Fatalf("proxy to disabled: %v", err)
+	}
+	// 自己的停了:自己还看得到(设置里要能再打开),直连拿不到 key
+	if _, err := ai.SetProviderState(ctx, kid.User.ID, mine.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := ai.Providers(ctx, kid.User.ID); len(list) != 2 || list[1].ID != mine.ID || list[1].State != "off" {
+		t.Fatalf("own disabled provider: %+v", list)
+	}
+	if _, err := ai.ProviderKey(ctx, kid.User.ID, mine.ID); aiCode(err) != "AI_PROVIDER_OFF" {
+		t.Fatalf("key of disabled own provider: %v", err)
+	}
+	// 服务器上运行也拒绝
+	exe, _ := os.Executable()
+	runs := service.NewAIRuns(pool, service.NewAIChats(pool), auth, nil, nil, service.AIRunsConfig{QJS: exe})
+	if _, _, err := runs.Start(ctx, kid.User.ID, nil, "hi", "", nil, b.ID, ""); aiCode(err) != "AI_PROVIDER_OFF" {
+		t.Fatalf("run on disabled: %v", err)
+	}
+	// 再打开就好了
+	if p, err := ai.SetProviderState(ctx, boss.User.ID, b.ID, true); err != nil || p.State != "on" {
+		t.Fatalf("enable: %+v %v", p, err)
+	}
+	if _, err := ai.ProxyTarget(ctx, kid.User.ID, b.ID); err != nil {
+		t.Fatalf("proxy after enable: %v", err)
+	}
+
+	// 收藏:去重、校验格式、最多 30 个
+	if got, err := ai.Favorites(ctx, kid.User.ID); err != nil || len(got) != 0 {
+		t.Fatalf("no favorites yet: %v %v", got, err)
+	}
+	fav := a.ID.String() + "|a1"
+	got, err := ai.SetFavorites(ctx, kid.User.ID, []string{fav, " " + fav + " ", b.ID.String() + "|b1"})
+	if err != nil || len(got) != 2 || got[0] != fav {
+		t.Fatalf("set favorites: %v %v", got, err)
+	}
+	if again, _ := ai.Favorites(ctx, kid.User.ID); len(again) != 2 {
+		t.Fatalf("favorites stored: %v", again)
+	}
+	if _, err := ai.SetFavorites(ctx, kid.User.ID, []string{"not-a-key"}); aiCode(err) != "INVALID_INPUT" {
+		t.Fatalf("bad favorite: %v", err)
+	}
+	many := make([]string, 31)
+	for i := range many {
+		many[i] = a.ID.String() + "|m" + strconv.Itoa(i)
+	}
+	if _, err := ai.SetFavorites(ctx, kid.User.ID, many); aiCode(err) != "INVALID_INPUT" {
+		t.Fatalf("too many favorites: %v", err)
 	}
 }
 

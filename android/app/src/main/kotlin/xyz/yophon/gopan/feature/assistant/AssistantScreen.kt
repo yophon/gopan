@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -34,17 +36,19 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -54,6 +58,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -61,6 +66,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +93,7 @@ import xyz.yophon.gopan.core.assistant.ChatImages
 import xyz.yophon.gopan.core.assistant.RefNode
 import xyz.yophon.gopan.core.ui.format.formatRelativeTime
 import xyz.yophon.gopan.feature.drive.NestedScreenInsets
+import xyz.yophon.gopan.feature.drive.StarTint
 import xyz.yophon.gopan.feature.drive.TopBarInsets
 
 /**
@@ -133,7 +140,7 @@ fun AssistantScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.drive_nav_back))
                     }
                 },
-                title = { TitleWithModel(ui, enabled = !chat.running, onPick = viewModel::pick) },
+                title = { TitleWithModel(ui, enabled = !chat.running, onPick = viewModel::pick, onFavorite = viewModel::setFavorite) },
                 actions = {
                     IconButton(onClick = { historyOpen = true; viewModel.loadHistory() }, modifier = Modifier.testTag("assistant_history")) {
                         Icon(Icons.Outlined.History, contentDescription = stringResource(R.string.assistant_history))
@@ -156,7 +163,7 @@ fun AssistantScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (ui.providers?.isEmpty() == true) {
+                if (ui.providers != null && ui.available.isEmpty() && ui.stale == null) {
                     item("empty") {
                         Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(stringResource(R.string.assistant_no_provider), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -186,6 +193,7 @@ fun AssistantScreen(
                 onToggleServer = { viewModel.setOnServer(!chat.onServer) },
                 running = chat.running,
                 canSend = ui.current != null && !chat.loading && !chat.conflict,
+                stale = ui.stale != null,
                 pendingImages = ui.pendingImages,
                 onPickImages = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onRemoveImage = viewModel::removeImage,
@@ -231,47 +239,137 @@ fun AssistantScreen(
     }
 }
 
-/** 标题:大字「助手」,下面一行小字是模型名,点开换 */
+/** 标题:大字「助手」,下面一行小字是模型名,点开从下面拉出选模型(doc/40) */
 @Composable
-private fun TitleWithModel(ui: AssistantUi, enabled: Boolean, onPick: (xyz.yophon.gopan.core.assistant.AiProvider, String) -> Unit) {
+private fun TitleWithModel(
+    ui: AssistantUi,
+    enabled: Boolean,
+    onPick: (xyz.yophon.gopan.core.assistant.AiProvider, String) -> Unit,
+    onFavorite: (String, Boolean) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     val current = ui.current
     Column {
         Text(stringResource(R.string.assistant_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        if (!ui.providers.isNullOrEmpty()) {
-            Box {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable(enabled = enabled) { open = true }.testTag("assistant_model"),
-                ) {
-                    Text(
-                        current?.second.orEmpty(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 200.dp),
-                    )
-                    Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    ui.providers.forEach { p ->
+        if (ui.available.isNotEmpty() || ui.stale != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable(enabled = enabled) { open = true }.testTag("assistant_model"),
+            ) {
+                Text(
+                    ui.stale ?: current?.second.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (ui.stale != null) StarTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 220.dp),
+                )
+                Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+    if (open) {
+        ModelSheet(
+            ui = ui,
+            onDismiss = { open = false },
+            onPick = { p, m ->
+                open = false
+                onPick(p, m)
+            },
+            onFavorite = onFavorite,
+        )
+    }
+}
+
+/** 选模型:收藏在前,再按服务分组(组名吸顶),顶上能搜;每行右边的星标点一下收藏 */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+private fun ModelSheet(
+    ui: AssistantUi,
+    onDismiss: () -> Unit,
+    onPick: (xyz.yophon.gopan.core.assistant.AiProvider, String) -> Unit,
+    onFavorite: (String, Boolean) -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val siteLabel = stringResource(R.string.assistant_picker_site)
+    val mineLabel = stringResource(R.string.assistant_picker_mine)
+    val favLabel = stringResource(R.string.assistant_picker_favorites)
+    val groups = AssistantLogic.pickerGroups(ui.available, ui.favorites, query, siteLabel, mineLabel, favLabel)
+    val currentKey = ui.current?.let { AssistantLogic.pickValue(it.first, it.second) }
+    val favSet = ui.favorites.toSet()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxHeight(0.85f).testTag("assistant_model_sheet")) {
+            Text(
+                stringResource(R.string.assistant_picker_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.assistant_picker_search)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("assistant_model_search"),
+            )
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                groups.forEach { g ->
+                    stickyHeader(key = "h:${g.id}") {
                         Text(
-                            if (p.site) "${p.name}(${stringResource(R.string.assistant_site)})" else p.name,
-                            style = MaterialTheme.typography.labelSmall,
+                            g.title,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
+                            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
                         )
-                        p.models.forEach { m ->
-                            val on = current?.first?.id == p.id && current.second == m
-                            DropdownMenuItem(
-                                text = { Text(m, fontWeight = if (on) FontWeight.SemiBold else null) },
-                                onClick = {
-                                    open = false
-                                    onPick(p, m)
-                                },
+                    }
+                    items(g.rows, key = { (if (it.inFavorites) "f:" else "m:") + it.key }) { r ->
+                        val on = r.key == currentKey
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(r.provider, r.model) }
+                                .padding(start = 16.dp, end = 4.dp),
+                        ) {
+                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                if (on) Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            }
+                            Text(
+                                r.model,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (on) FontWeight.SemiBold else null,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(start = 4.dp),
                             )
+                            if (r.inFavorites) {
+                                Text(
+                                    r.provider.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 120.dp).padding(start = 8.dp),
+                                )
+                            }
+                            val fav = r.key in favSet
+                            IconButton(onClick = { onFavorite(r.key, !fav) }) {
+                                Icon(
+                                    if (fav) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                    contentDescription = stringResource(if (fav) R.string.assistant_picker_unfavorite else R.string.assistant_picker_favorite),
+                                    tint = if (fav) StarTint else MaterialTheme.colorScheme.outline,
+                                )
+                            }
                         }
+                    }
+                }
+                if (groups.isEmpty()) {
+                    item("empty") {
+                        Text(
+                            stringResource(if (query.isBlank()) R.string.assistant_no_provider else R.string.assistant_picker_no_match),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        )
                     }
                 }
             }
@@ -388,6 +486,7 @@ private fun Composer(
     onToggleServer: () -> Unit,
     running: Boolean,
     canSend: Boolean,
+    stale: Boolean,
     pendingImages: List<String>,
     onPickImages: () -> Unit,
     onRemoveImage: (Int) -> Unit,
@@ -430,7 +529,13 @@ private fun Composer(
                         )
                     }
                 }
-                val placeholder = stringResource(if (onServer) R.string.assistant_placeholder_server else R.string.assistant_placeholder)
+                val placeholder = stringResource(
+                    when {
+                        stale -> R.string.assistant_placeholder_stale
+                        onServer -> R.string.assistant_placeholder_server
+                        else -> R.string.assistant_placeholder
+                    },
+                )
                 BasicTextField(
                     value = input,
                     onValueChange = onInput,

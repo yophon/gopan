@@ -13,8 +13,10 @@ import (
 	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +34,7 @@ var (
 	errAIKeyBroken = &Error{Code: "AI_KEY_BROKEN", Message: "这个模型服务的 key 解不开了(服务器密钥换过),请重填"}
 	errAIQuota     = &Error{Code: "AI_QUOTA", Message: "今天的站点额度用完了,可以换自己的 key"}
 	errAISiteKey   = &Error{Code: "FORBIDDEN", Message: "站点提供的模型服务只能经服务器转发"}
+	errAIOff       = &Error{Code: "AI_PROVIDER_OFF", Message: "这个模型服务已停用"}
 )
 
 var aiKinds = map[string]bool{"openai": true, "anthropic": true, "google": true, "openai-responses": true}
@@ -45,11 +48,18 @@ type AIProvider struct {
 	Models      []string
 	HasKey      bool
 	DailyTokens int64
+	// State on / off(手动停用)/ auto_off(自动停用,doc/40)
+	State       string
+	StateReason string
+	StateAt     *time.Time
+	Sort        int32
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
 
 func (p *AIProvider) Site() bool { return p.OwnerID == nil }
+
+func (p *AIProvider) On() bool { return p.State == "on" }
 
 type AIProviderInput struct {
 	Name        string
@@ -113,18 +123,17 @@ func (a *AI) open(sealed []byte) (string, error) {
 	return string(plain), nil
 }
 
-const aiProviderCols = `id, owner_id, name, kind, base_url, models, key_enc IS NOT NULL, daily_tokens, created_at, updated_at`
+const aiProviderCols = `id, owner_id, name, kind, base_url, models, key_enc IS NOT NULL, daily_tokens, state, state_reason, state_at, sort, created_at, updated_at`
 
 func scanAIProvider(row pgx.Row) (AIProvider, error) {
 	var p AIProvider
-	err := row.Scan(&p.ID, &p.OwnerID, &p.Name, &p.Kind, &p.BaseURL, &p.Models, &p.HasKey, &p.DailyTokens, &p.CreatedAt, &p.UpdatedAt)
+	err := row.Scan(&p.ID, &p.OwnerID, &p.Name, &p.Kind, &p.BaseURL, &p.Models, &p.HasKey, &p.DailyTokens,
+		&p.State, &p.StateReason, &p.StateAt, &p.Sort, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
 
-// Providers 自己的 + 站点提供的;站点的排前面。
-func (a *AI) Providers(ctx context.Context, user uuid.UUID) ([]AIProvider, error) {
-	rows, err := a.pool.Query(ctx, `SELECT `+aiProviderCols+` FROM ai_providers
-		WHERE owner_id = $1 OR owner_id IS NULL ORDER BY owner_id NULLS FIRST, created_at`, user)
+func (a *AI) queryProviders(ctx context.Context, sql string, args ...any) ([]AIProvider, error) {
+	rows, err := a.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -140,22 +149,18 @@ func (a *AI) Providers(ctx context.Context, user uuid.UUID) ([]AIProvider, error
 	return out, rows.Err()
 }
 
-// SiteProviders 管理员看的站点提供列表。
+// Providers 站点提供的(只有启用的)+ 自己的(停用的也给,设置里要能再打开);站点的在前,各按排好的顺序。
+func (a *AI) Providers(ctx context.Context, user uuid.UUID) ([]AIProvider, error) {
+	return a.queryProviders(ctx, `SELECT `+aiProviderCols+` FROM ai_providers
+		WHERE owner_id = $1 OR (owner_id IS NULL AND state = 'on') ORDER BY owner_id NULLS FIRST, sort, created_at`, user)
+}
+
+// SiteProviders 管理员看的站点提供列表,停用的也在。
 func (a *AI) SiteProviders(ctx context.Context, caller uuid.UUID) ([]AIProvider, error) {
 	if err := a.admin.Require(ctx, caller); err != nil {
 		return nil, err
 	}
-	all, err := a.Providers(ctx, caller)
-	if err != nil {
-		return nil, err
-	}
-	var out []AIProvider
-	for _, p := range all {
-		if p.Site() {
-			out = append(out, p)
-		}
-	}
-	return out, nil
+	return a.queryProviders(ctx, `SELECT `+aiProviderCols+` FROM ai_providers WHERE owner_id IS NULL ORDER BY sort, created_at`)
 }
 
 func normalizeAIInput(in *AIProviderInput, site bool) error {
@@ -239,8 +244,10 @@ func (a *AI) CreateProvider(ctx context.Context, caller uuid.UUID, site bool, in
 			return AIProvider{}, errf("INVALID_INPUT", "最多 20 个模型服务")
 		}
 	}
-	return scanAIProvider(a.pool.QueryRow(ctx, `INSERT INTO ai_providers (id, owner_id, name, kind, base_url, models, key_enc, daily_tokens)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+aiProviderCols,
+	// 新的排在最后
+	return scanAIProvider(a.pool.QueryRow(ctx, `INSERT INTO ai_providers (id, owner_id, name, kind, base_url, models, key_enc, daily_tokens, sort)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+			(SELECT COALESCE(max(sort) + 1, 0) FROM ai_providers WHERE owner_id IS NOT DISTINCT FROM $2)) RETURNING `+aiProviderCols,
 		uuid.Must(uuid.NewV7()), owner, in.Name, in.Kind, in.BaseURL, in.Models, a.keyArg(in.Key), in.DailyTokens))
 }
 
@@ -271,6 +278,11 @@ func (a *AI) UpdateProvider(ctx context.Context, caller, id uuid.UUID, in AIProv
 	if err := normalizeAIInput(&in, cur.Site()); err != nil {
 		return cur, err
 	}
+	if def, err := a.storedDefault(ctx); err != nil {
+		return cur, err
+	} else if def != nil && def.ProviderID == id && !slices.Contains(in.Models, def.Model) {
+		return cur, errDefaultInUse(def.Model)
+	}
 	// key 留空(nil)就是不变
 	return scanAIProvider(a.pool.QueryRow(ctx, `UPDATE ai_providers SET name = $2, kind = $3, base_url = $4, models = $5,
 		key_enc = CASE WHEN $6 THEN $7 ELSE key_enc END, daily_tokens = $8, updated_at = now()
@@ -282,15 +294,178 @@ func (a *AI) DeleteProvider(ctx context.Context, caller, id uuid.UUID) error {
 	if _, err := a.editable(ctx, caller, id); err != nil {
 		return err
 	}
+	if def, err := a.storedDefault(ctx); err != nil {
+		return err
+	} else if def != nil && def.ProviderID == id {
+		return errDefaultInUse(def.Model)
+	}
 	_, err := a.pool.Exec(ctx, `DELETE FROM ai_providers WHERE id = $1`, id)
 	return err
+}
+
+// SetProviderState 启用 / 停用;停用的站点服务大家的选模型面板里没有,转发也拒绝。
+func (a *AI) SetProviderState(ctx context.Context, caller, id uuid.UUID, on bool) (AIProvider, error) {
+	if _, err := a.editable(ctx, caller, id); err != nil {
+		return AIProvider{}, err
+	}
+	state := "on"
+	if !on {
+		state = "off"
+		if def, err := a.storedDefault(ctx); err != nil {
+			return AIProvider{}, err
+		} else if def != nil && def.ProviderID == id {
+			return AIProvider{}, errDefaultInUse(def.Model)
+		}
+	}
+	return scanAIProvider(a.pool.QueryRow(ctx, `UPDATE ai_providers SET state = $2, state_reason = '', state_at = now(), updated_at = now()
+		WHERE id = $1 RETURNING `+aiProviderCols, id, state))
+}
+
+const maxAIReorder = 100
+
+// ReorderProviders 按给的顺序排;每个都要是 caller 能改的(站点的要管理员)。站点的、自己的各排各的,相对顺序照给的。
+func (a *AI) ReorderProviders(ctx context.Context, caller uuid.UUID, ids []uuid.UUID) error {
+	if len(ids) > maxAIReorder {
+		return errf("INVALID_INPUT", "一次最多排 100 个")
+	}
+	for _, id := range ids {
+		if _, err := a.editable(ctx, caller, id); err != nil {
+			return err
+		}
+	}
+	tx, err := a.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	for i, id := range ids {
+		if _, err := tx.Exec(ctx, `UPDATE ai_providers SET sort = $2 WHERE id = $1`, id, i); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+// ---------- 站点默认模型(doc/40):没选过模型的设备用它 ----------
+
+// AIModelRef 一个服务里的一个模型。
+type AIModelRef struct {
+	ProviderID uuid.UUID
+	Model      string
+}
+
+const aiDefaultKey = "ai.default"
+
+func errDefaultInUse(model string) error {
+	return errf("INVALID_INPUT", "站点默认模型是这里的「%s」,先换一个默认", model)
+}
+
+// storedDefault 存着的那个,不管还在不在。
+func (a *AI) storedDefault(ctx context.Context) (*AIModelRef, error) {
+	var raw struct {
+		Provider string `json:"provider"`
+		Model    string `json:"model"`
+	}
+	err := a.pool.QueryRow(ctx, `SELECT value FROM instance_state WHERE key = $1`, aiDefaultKey).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(raw.Provider)
+	if err != nil || raw.Model == "" {
+		return nil, nil
+	}
+	return &AIModelRef{ProviderID: id, Model: raw.Model}, nil
+}
+
+// DefaultModel 站点默认模型;服务停了、删了或模型不在列表里了就是没有(客户端退回第一个)。
+func (a *AI) DefaultModel(ctx context.Context) (*AIModelRef, error) {
+	def, err := a.storedDefault(ctx)
+	if err != nil || def == nil {
+		return nil, err
+	}
+	var ok bool
+	err = a.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ai_providers WHERE id = $1 AND owner_id IS NULL AND state = 'on' AND $2 = ANY(models))`,
+		def.ProviderID, def.Model).Scan(&ok)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return def, nil
+}
+
+// SetDefaultModel 管理员设站点默认:要是启用着的站点服务里的模型。
+func (a *AI) SetDefaultModel(ctx context.Context, caller, provider uuid.UUID, model string) (AIModelRef, error) {
+	if err := a.admin.Require(ctx, caller); err != nil {
+		return AIModelRef{}, err
+	}
+	model = strings.TrimSpace(model)
+	var ok bool
+	if err := a.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ai_providers WHERE id = $1 AND owner_id IS NULL AND state = 'on' AND $2 = ANY(models))`,
+		provider, model).Scan(&ok); err != nil {
+		return AIModelRef{}, err
+	}
+	if !ok {
+		return AIModelRef{}, errf("INVALID_INPUT", "要选启用着的站点服务里的模型")
+	}
+	raw, _ := json.Marshal(map[string]string{"provider": provider.String(), "model": model})
+	if _, err := a.pool.Exec(ctx, `INSERT INTO instance_state (key, value, updated_at) VALUES ($1, $2, now())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, aiDefaultKey, raw); err != nil {
+		return AIModelRef{}, err
+	}
+	return AIModelRef{ProviderID: provider, Model: model}, nil
+}
+
+// ---------- 收藏(doc/40):选模型面板里置顶,跟账号走 ----------
+
+const maxAIFavorites = 30
+
+// Favorites 「服务 id|模型 id」;服务删了、停了的也留着,客户端只显示还能选的。
+func (a *AI) Favorites(ctx context.Context, user uuid.UUID) ([]string, error) {
+	var out []string
+	err := a.pool.QueryRow(ctx, `SELECT favorites FROM ai_prefs WHERE user_id = $1`, user).Scan(&out)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return []string{}, nil
+	}
+	return out, err
+}
+
+func (a *AI) SetFavorites(ctx context.Context, user uuid.UUID, keys []string) ([]string, error) {
+	out := make([]string, 0, len(keys))
+	seen := map[string]bool{}
+	for _, k := range keys {
+		id, model, ok := strings.Cut(strings.TrimSpace(k), "|")
+		if !ok {
+			return nil, errf("INVALID_INPUT", "收藏的格式是「服务 id|模型 id」")
+		}
+		pid, err := uuid.Parse(id)
+		model = strings.TrimSpace(model)
+		if err != nil || model == "" || len(model) > 200 {
+			return nil, errf("INVALID_INPUT", "收藏的格式是「服务 id|模型 id」")
+		}
+		k = pid.String() + "|" + model
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	if len(out) > maxAIFavorites {
+		return nil, errf("INVALID_INPUT", "最多收藏 30 个模型")
+	}
+	if _, err := a.pool.Exec(ctx, `INSERT INTO ai_prefs (user_id, favorites, updated_at) VALUES ($1, $2, now())
+		ON CONFLICT (user_id) DO UPDATE SET favorites = EXCLUDED.favorites, updated_at = now()`, user, out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // ProviderKey 直连用:只给自己的 key。
 func (a *AI) ProviderKey(ctx context.Context, user, id uuid.UUID) (string, error) {
 	var owner *uuid.UUID
 	var sealed []byte
-	err := a.pool.QueryRow(ctx, `SELECT owner_id, key_enc FROM ai_providers WHERE id = $1`, id).Scan(&owner, &sealed)
+	var state string
+	err := a.pool.QueryRow(ctx, `SELECT owner_id, key_enc, state FROM ai_providers WHERE id = $1`, id).Scan(&owner, &sealed, &state)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
@@ -302,6 +477,9 @@ func (a *AI) ProviderKey(ctx context.Context, user, id uuid.UUID) (string, error
 	}
 	if *owner != user {
 		return "", ErrNotFound
+	}
+	if state != "on" {
+		return "", errAIOff
 	}
 	if sealed == nil {
 		return "", nil
@@ -322,6 +500,9 @@ func (a *AI) ProxyTarget(ctx context.Context, user, id uuid.UUID) (*AIProxyTarge
 	}
 	if err := a.pool.QueryRow(ctx, `SELECT key_enc FROM ai_providers WHERE id = $1`, id).Scan(&sealed); err != nil {
 		return nil, err
+	}
+	if !p.On() {
+		return nil, errAIOff
 	}
 	t := &AIProxyTarget{Provider: p}
 	if sealed != nil {

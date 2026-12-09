@@ -2,19 +2,29 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDown, Clock, Close, Cloudy, Delete, EditPen, Picture, Promotion, Setting, VideoPause } from '@element-plus/icons-vue'
+import { Clock, Close, Cloudy, Delete, EditPen, Picture, Promotion, Setting, VideoPause } from '@element-plus/icons-vue'
 
 import { request } from '@/api/client'
 import { errorText } from '@/api/errors'
-import { AiConversationsDocument, AiProvidersDocument, AiRunAvailableDocument, DeleteAiConversationDocument, NodeDocument } from '@/api/gen/graphql'
+import {
+  AiConversationsDocument,
+  AiPickerPrefsDocument,
+  AiProvidersDocument,
+  AiRunAvailableDocument,
+  DeleteAiConversationDocument,
+  NodeDocument,
+  SetAiFavoritesDocument,
+  type AiPickerPrefsQuery,
+} from '@/api/gen/graphql'
 import { canSend, chat, newChat, openChat, send, setOnServer, stop } from '@/assistant/controller'
 import { toolLabel } from '@/assistant/describe'
 import { fitBudget, MAX_IMAGES, shrinkImage, type PendingImage } from '@/assistant/images'
-import { assistantContext, loadMode, loadPick, savePick, toggleAssistant, type ConnectionMode } from '@/assistant/state'
+import { assistantContext, loadMode, loadPick, pickable, resolvePick, savePick, staleReason, toggleAssistant, type ConnectionMode } from '@/assistant/state'
 import { useBreakpoints } from '@/composables/breakpoints'
 import { formatTime } from '@/utils/format'
 import AssistantReply from './AssistantReply.vue'
 import AssistantSettings from './AssistantSettings.vue'
+import ModelPicker from './ModelPicker.vue'
 
 /**
  * 助手面板(doc/33 一):贴在右边,开着也能继续点文件列表;手机上占满屏。
@@ -29,23 +39,32 @@ const queryClient = useQueryClient()
 const { data: providersData } = useQuery({ queryKey: ['aiProviders'], queryFn: () => request(AiProvidersDocument) })
 const providers = computed(() => providersData.value?.aiProviders ?? [])
 
-// 服务与模型:这台设备上次选的;不在了就用第一个
+// 服务与模型(doc/40):这台设备上次选的 → 站点默认 → 第一个能用的。停用的服务不出现(自己停掉的也是)
+const available = computed(() => pickable(providers.value))
+const { data: prefsData } = useQuery({ queryKey: ['aiPickerPrefs'], queryFn: () => request(AiPickerPrefsDocument) })
+const favorites = computed(() => prefsData.value?.aiFavorites ?? [])
 const pick = ref(loadPick())
-const options = computed(() => providers.value.map((p) => ({ provider: p, models: p.models })))
-const current = computed(() => {
-  const p = providers.value.find((x) => x.id === pick.value?.provider) ?? providers.value[0]
-  if (!p) return null
-  const model = p.models.includes(pick.value?.model ?? '') ? pick.value!.model : p.models[0] ?? ''
-  return { provider: p, model }
-})
-const pickValue = computed({
-  get: () => (current.value ? `${current.value.provider.id}|${current.value.model}` : ''),
-  set: (v: string) => {
-    const [provider = '', model = ''] = v.split('|')
-    pick.value = { provider, model }
-    savePick(provider, model)
-  },
-})
+// 打开的旧对话用的服务 / 模型不能用了:标出来,发之前要先换一个,不悄悄换成别的
+const stale = ref('')
+const current = computed(() => (stale.value ? null : resolvePick(available.value, pick.value, prefsData.value?.aiDefaultModel)))
+function choose(provider: string, model: string) {
+  stale.value = ''
+  pick.value = { provider, model }
+  savePick(provider, model)
+}
+async function setFavorite(key: string, on: boolean) {
+  const before = favorites.value
+  const next = on ? [...before.filter((k) => k !== key), key] : before.filter((k) => k !== key)
+  const patch = (keys: string[]) =>
+    queryClient.setQueryData<AiPickerPrefsQuery>(['aiPickerPrefs'], (old) => (old ? { ...old, aiFavorites: keys } : old))
+  patch(next)
+  try {
+    patch((await request(SetAiFavoritesDocument, { keys: next })).setAiFavorites)
+  } catch (err) {
+    patch(before)
+    ElMessage.error(errorText(err, on ? '没收藏上' : '没取消掉'))
+  }
+}
 const mode = ref<ConnectionMode>(loadMode())
 
 // 在服务器上运行(doc/34):服务器装了运行环境才显示开关
@@ -65,8 +84,11 @@ const conversations = computed(() => convData.value?.aiConversations ?? [])
 function pickConversation(c: (typeof conversations.value)[number]) {
   showHistory.value = false
   void openChat(c)
-  const p = providers.value.find((x) => x.id === c.providerId)
-  if (p && c.model) pickValue.value = `${p.id}|${p.models.includes(c.model) ? c.model : p.models[0]}`
+  stale.value = ''
+  if (!c.providerId && !c.model) return
+  const why = staleReason(available.value, c.providerId, c.model)
+  if (why) stale.value = `${c.model || '原来的模型'}(${why})`
+  else choose(c.providerId!, c.model)
 }
 async function removeConversation(id: string) {
   try {
@@ -80,6 +102,7 @@ async function removeConversation(id: string) {
 }
 function startNew() {
   showHistory.value = false
+  stale.value = ''
   newChat()
 }
 
@@ -151,7 +174,13 @@ const selectionLabel = computed(() => {
   return n ? `选中的 ${n} 项` : ''
 })
 const placeholder = computed(() =>
-  !providers.value.length ? '先添加模型服务' : chat.onServer ? '让助手做点什么,交给服务器跑' : '让助手做点什么',
+  stale.value
+    ? '这个对话原来的模型不能用了,先在上面换一个'
+    : !available.value.length
+      ? '先添加模型服务'
+      : chat.onServer
+        ? '让助手做点什么,交给服务器跑'
+        : '让助手做点什么',
 )
 
 // ---------- 确认卡:把 id 换成名字 ----------
@@ -189,22 +218,17 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
     <header class="head">
       <div class="head-main">
         <span class="title">助手</span>
-        <el-dropdown v-if="options.length" trigger="click" :disabled="chat.running" @command="(v: string) => (pickValue = v)">
-          <button type="button" class="model" :title="current ? `${current.provider.name} · ${current.model}` : ''">
-            <span class="model-name">{{ current?.model ?? '选模型' }}</span>
-            <el-icon><ArrowDown /></el-icon>
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu class="model-menu">
-              <template v-for="o in options" :key="o.provider.id">
-                <li class="model-group">{{ o.provider.site ? `${o.provider.name}(站点提供)` : o.provider.name }}</li>
-                <el-dropdown-item v-for="m in o.models" :key="m" :command="`${o.provider.id}|${m}`" :class="{ on: pickValue === `${o.provider.id}|${m}` }">
-                  {{ m }}
-                </el-dropdown-item>
-              </template>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <ModelPicker
+          v-if="available.length || stale"
+          :providers="available"
+          :current="current ? { providerId: current.provider.id, model: current.model } : null"
+          :stale-label="stale"
+          :favorites="favorites"
+          :disabled="chat.running"
+          :mobile="isMobile"
+          @pick="choose"
+          @favorite="setFavorite"
+        />
       </div>
       <span class="head-actions">
         <el-button link :icon="Clock" :class="{ on: showHistory }" title="对话记录" @click="showHistory = !showHistory" />
@@ -381,27 +405,6 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
   flex: none;
   font-size: 16px;
   font-weight: 600;
-}
-.model {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--el-text-color-secondary);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-.model:hover {
-  color: var(--el-text-color-primary);
-}
-.model-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .head-actions {
   display: flex;
@@ -735,18 +738,5 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
   font-size: 13px;
   line-height: 18px;
   cursor: pointer;
-}
-</style>
-
-<style>
-/* 模型菜单(挂在 body 上):分组名是小字,选中的那个加粗 */
-.model-menu .model-group {
-  padding: 8px 16px 2px;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-  list-style: none;
-}
-.model-menu .el-dropdown-menu__item.on {
-  font-weight: 600;
 }
 </style>

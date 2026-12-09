@@ -43,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,6 +129,11 @@ class AssistantSettingsViewModel @Inject constructor(
         viewModelScope.launch { runCatching { repo.deleteProvider(p.id) }.onSuccess { load() }.onFailure(::fail) }
     }
 
+    /** 启用 / 停用自己的服务(doc/40):停用的不出现在选模型里 */
+    fun setOn(p: AiProvider, on: Boolean) {
+        viewModelScope.launch { runCatching { repo.setProviderState(p.id, on) }.onSuccess { load() }.onFailure(::fail) }
+    }
+
     fun setPermission(key: String, permission: String) {
         val a = _ui.value.access ?: return
         viewModelScope.launch { runCatching { repo.setAccess(a.disabled, mapOf(key to permission)) }.onSuccess { n -> _ui.update { it.copy(access = n) } }.onFailure(::fail) }
@@ -189,10 +196,25 @@ fun AssistantSettingsScreen(onBack: () -> Unit, viewModel: AssistantSettingsView
 
             item { Section(stringResource(R.string.assistant_mine_title)) }
             items(ui.providers.orEmpty().filter { !it.site }, key = { "m" + it.id }) { p ->
+                val on = p.state == "ON"
                 ListItem(
-                    headlineContent = { Text(if (p.hasKey) p.name else p.name + stringResource(R.string.assistant_no_key)) },
+                    headlineContent = {
+                        Text(
+                            buildString {
+                                append(p.name)
+                                if (!p.hasKey) append(stringResource(R.string.assistant_no_key))
+                                if (!on) append(" · ").append(stringResource(R.string.assistant_provider_off))
+                            },
+                            color = if (on) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
                     supportingContent = { Text("${p.baseUrl} · ${p.models.joinToString("、")}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingContent = { IconButton(onClick = { deleting = p }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.assistant_delete)) } },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = on, onCheckedChange = { viewModel.setOn(p, it) }, modifier = Modifier.testTag("assistant_provider_on"))
+                            IconButton(onClick = { deleting = p }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.assistant_delete)) }
+                        }
+                    },
                     modifier = Modifier.clickable { editing = p },
                 )
             }

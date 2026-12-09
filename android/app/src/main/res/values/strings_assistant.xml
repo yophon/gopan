@@ -25,6 +25,16 @@
     <string name="assistant_deny">不行</string>
     <string name="assistant_placeholder">让助手做点什么</string>
     <string name="assistant_placeholder_server">让助手做点什么,交给服务器跑</string>
+    <string name="assistant_placeholder_stale">这个对话原来的模型不能用了,先在上面换一个</string>
+    <string name="assistant_picker_title">选模型</string>
+    <string name="assistant_picker_search">搜模型或服务</string>
+    <string name="assistant_picker_favorites">收藏</string>
+    <string name="assistant_picker_site">站点</string>
+    <string name="assistant_picker_mine">我的</string>
+    <string name="assistant_picker_favorite">收藏</string>
+    <string name="assistant_picker_unfavorite">取消收藏</string>
+    <string name="assistant_picker_no_match">没有匹配的模型</string>
+    <string name="assistant_provider_off">已停用</string>
     <string name="assistant_selection">选中的 %1$d 项</string>
     <string name="assistant_send">发送</string>
     <string name="assistant_stop">停止</string>

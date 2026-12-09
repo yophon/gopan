@@ -144,6 +144,11 @@ type ComplexityRoot struct {
 		UpdatedAt  func(childComplexity int) int
 	}
 
+	AiModelRef struct {
+		Model      func(childComplexity int) int
+		ProviderID func(childComplexity int) int
+	}
+
 	AiProvider struct {
 		BaseURL     func(childComplexity int) int
 		DailyTokens func(childComplexity int) int
@@ -153,6 +158,10 @@ type ComplexityRoot struct {
 		Models      func(childComplexity int) int
 		Name        func(childComplexity int) int
 		Site        func(childComplexity int) int
+		Sort        func(childComplexity int) int
+		State       func(childComplexity int) int
+		StateAt     func(childComplexity int) int
+		StateReason func(childComplexity int) int
 		UpdatedAt   func(childComplexity int) int
 		UsedTokens  func(childComplexity int) int
 	}
@@ -679,6 +688,7 @@ type ComplexityRoot struct {
 		Register                 func(childComplexity int, username string, password string) int
 		RenameNode               func(childComplexity int, id string, name string) int
 		RenameNodes              func(childComplexity int, items []*RenameItem) int
+		ReorderAiProviders       func(childComplexity int, ids []string) int
 		RequestPreview           func(childComplexity int, nodeID string) int
 		RequestRemux             func(childComplexity int, nodeID string) int
 		RestoreFileVersion       func(childComplexity int, id string) int
@@ -695,7 +705,10 @@ type ComplexityRoot struct {
 		SaveTextFile             func(childComplexity int, nodeID string, content string, baseSha256 *string) int
 		SendChatMessage          func(childComplexity int, body *string, nodeID *string) int
 		SetAiConversationRunner  func(childComplexity int, id string, runner AiRunner) int
+		SetAiDefaultModel        func(childComplexity int, providerID string, model string) int
+		SetAiFavorites           func(childComplexity int, keys []string) int
 		SetAiMemory              func(childComplexity int, name *string, content string) int
+		SetAiProviderState       func(childComplexity int, id string, on bool) int
 		SetAssistantAccess       func(childComplexity int, disabled bool, groups []*AssistantGroupInput) int
 		SetClipPrefs             func(childComplexity int, input ClipPrefsInput) int
 		SetLinkPrefs             func(childComplexity int, input LinkPrefsInput) int
@@ -859,7 +872,9 @@ type ComplexityRoot struct {
 		AdminUsers                func(childComplexity int) int
 		AiConversation            func(childComplexity int, id string) int
 		AiConversations           func(childComplexity int, before *time.Time, limit *int) int
+		AiDefaultModel            func(childComplexity int) int
 		AiEntries                 func(childComplexity int, conversationID string, fromSeq *int) int
+		AiFavorites               func(childComplexity int) int
 		AiMemory                  func(childComplexity int, name *string) int
 		AiProviderKey             func(childComplexity int, id string) int
 		AiProviders               func(childComplexity int) int
@@ -1221,6 +1236,10 @@ type MutationResolver interface {
 	AdminCreateAiProvider(ctx context.Context, input AiProviderInput) (*AiProvider, error)
 	UpdateAiProvider(ctx context.Context, id string, input AiProviderInput) (*AiProvider, error)
 	DeleteAiProvider(ctx context.Context, id string) (bool, error)
+	SetAiProviderState(ctx context.Context, id string, on bool) (*AiProvider, error)
+	ReorderAiProviders(ctx context.Context, ids []string) (bool, error)
+	SetAiDefaultModel(ctx context.Context, providerID string, model string) (*AiModelRef, error)
+	SetAiFavorites(ctx context.Context, keys []string) ([]string, error)
 	SetAssistantAccess(ctx context.Context, disabled bool, groups []*AssistantGroupInput) (*AssistantAccess, error)
 	SetAiMemory(ctx context.Context, name *string, content string) (bool, error)
 	CreateAiConversation(ctx context.Context, title string, providerID *string, model *string) (*AiConversation, error)
@@ -1322,6 +1341,8 @@ type QueryResolver interface {
 	AiProviders(ctx context.Context) ([]*AiProvider, error)
 	AdminAiProviders(ctx context.Context) ([]*AiProvider, error)
 	AiProviderKey(ctx context.Context, id string) (string, error)
+	AiDefaultModel(ctx context.Context) (*AiModelRef, error)
+	AiFavorites(ctx context.Context) ([]string, error)
 	AssistantAccess(ctx context.Context) (*AssistantAccess, error)
 	AiMemory(ctx context.Context, name *string) (string, error)
 	AiConversations(ctx context.Context, before *time.Time, limit *int) ([]*AiConversation, error)
@@ -1780,6 +1801,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AiConversation.UpdatedAt(childComplexity), true
 
+	case "AiModelRef.model":
+		if e.ComplexityRoot.AiModelRef.Model == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiModelRef.Model(childComplexity), true
+	case "AiModelRef.providerId":
+		if e.ComplexityRoot.AiModelRef.ProviderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiModelRef.ProviderID(childComplexity), true
+
 	case "AiProvider.baseUrl":
 		if e.ComplexityRoot.AiProvider.BaseURL == nil {
 			break
@@ -1828,6 +1862,30 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiProvider.Site(childComplexity), true
+	case "AiProvider.sort":
+		if e.ComplexityRoot.AiProvider.Sort == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiProvider.Sort(childComplexity), true
+	case "AiProvider.state":
+		if e.ComplexityRoot.AiProvider.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiProvider.State(childComplexity), true
+	case "AiProvider.stateAt":
+		if e.ComplexityRoot.AiProvider.StateAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiProvider.StateAt(childComplexity), true
+	case "AiProvider.stateReason":
+		if e.ComplexityRoot.AiProvider.StateReason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiProvider.StateReason(childComplexity), true
 	case "AiProvider.updatedAt":
 		if e.ComplexityRoot.AiProvider.UpdatedAt == nil {
 			break
@@ -4407,6 +4465,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RenameNodes(childComplexity, args["items"].([]*RenameItem)), true
+	case "Mutation.reorderAiProviders":
+		if e.ComplexityRoot.Mutation.ReorderAiProviders == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_reorderAiProviders_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ReorderAiProviders(childComplexity, args["ids"].([]string)), true
 	case "Mutation.requestPreview":
 		if e.ComplexityRoot.Mutation.RequestPreview == nil {
 			break
@@ -4583,6 +4652,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetAiConversationRunner(childComplexity, args["id"].(string), args["runner"].(AiRunner)), true
+	case "Mutation.setAiDefaultModel":
+		if e.ComplexityRoot.Mutation.SetAiDefaultModel == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAiDefaultModel_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAiDefaultModel(childComplexity, args["providerId"].(string), args["model"].(string)), true
+	case "Mutation.setAiFavorites":
+		if e.ComplexityRoot.Mutation.SetAiFavorites == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAiFavorites_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAiFavorites(childComplexity, args["keys"].([]string)), true
 	case "Mutation.setAiMemory":
 		if e.ComplexityRoot.Mutation.SetAiMemory == nil {
 			break
@@ -4594,6 +4685,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetAiMemory(childComplexity, args["name"].(*string), args["content"].(string)), true
+	case "Mutation.setAiProviderState":
+		if e.ComplexityRoot.Mutation.SetAiProviderState == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAiProviderState_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAiProviderState(childComplexity, args["id"].(string), args["on"].(bool)), true
 	case "Mutation.setAssistantAccess":
 		if e.ComplexityRoot.Mutation.SetAssistantAccess == nil {
 			break
@@ -5420,6 +5522,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AiConversations(childComplexity, args["before"].(*time.Time), args["limit"].(*int)), true
+	case "Query.aiDefaultModel":
+		if e.ComplexityRoot.Query.AiDefaultModel == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AiDefaultModel(childComplexity), true
 	case "Query.aiEntries":
 		if e.ComplexityRoot.Query.AiEntries == nil {
 			break
@@ -5431,6 +5539,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AiEntries(childComplexity, args["conversationId"].(string), args["fromSeq"].(*int)), true
+	case "Query.aiFavorites":
+		if e.ComplexityRoot.Query.AiFavorites == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AiFavorites(childComplexity), true
 	case "Query.aiMemory":
 		if e.ComplexityRoot.Query.AiMemory == nil {
 			break
@@ -8284,6 +8398,9 @@ type MCPAuditEvent { id: Int64!, credentialId: ID!, credentialType: String!, end
 
 enum AiProviderKind { OPENAI, ANTHROPIC, GOOGLE, OPENAI_RESPONSES }
 
+# 启用 / 手动停用 / 自动停用(doc/40);停用的站点服务大家看不到,转发也拒绝
+enum AiProviderState { ON, OFF, AUTO_OFF }
+
 type AiProvider {
   id: ID!
   name: String!
@@ -8298,7 +8415,19 @@ type AiProvider {
   dailyTokens: Int64!
   # 今天经服务器转发用掉的 token(当前用户)
   usedTokens: Int64!
+  state: AiProviderState!
+  # 停用的原因(自动停用时写上游回了什么);启用时为空
+  stateReason: String!
+  stateAt: Time
+  # 排序:站点的、每人自己的各排各的,小的在前
+  sort: Int!
   updatedAt: Time!
+}
+
+# 一个服务里的一个模型
+type AiModelRef {
+  providerId: ID!
+  model: String!
 }
 
 # key:null = 不变,"" = 清掉;dailyTokens 只对站点提供的有效
@@ -8376,6 +8505,10 @@ extend type Query {
   adminAiProviders: [AiProvider!]!
   # 直连用:只给自己的服务的 key;站点提供的一律拒绝
   aiProviderKey(id: ID!): String!
+  # 站点默认模型(doc/40):没选过模型的设备用它;没设或已不可用为 null
+  aiDefaultModel: AiModelRef
+  # 选模型的收藏,「服务 id|模型 id」,跟账号走
+  aiFavorites: [String!]!
   assistantAccess: AssistantAccess!
   # 助手的长期记忆(doc/38):一份 Markdown,没有就是空串;name 这一版只有 USER.md
   aiMemory(name: String = "USER.md"): String!
@@ -8393,6 +8526,14 @@ extend type Mutation {
   # 自己的;管理员也能改 / 删站点提供的
   updateAiProvider(id: ID!, input: AiProviderInput!): AiProvider!
   deleteAiProvider(id: ID!): Boolean!
+  # 启用 / 停用(doc/40):自己的;管理员也能改站点提供的。站点默认模型所在的服务不能停
+  setAiProviderState(id: ID!, on: Boolean!): AiProvider!
+  # 按给的顺序排;站点的要管理员
+  reorderAiProviders(ids: [ID!]!): Boolean!
+  # 管理员:站点默认模型,要是启用着的站点服务里的
+  setAiDefaultModel(providerId: ID!, model: String!): AiModelRef!
+  # 整份替换,最多 30 个
+  setAiFavorites(keys: [String!]!): [String!]!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
   # 整份替换(空串 = 清空),最多 64 KB
@@ -8618,6 +8759,16 @@ func (ec *executionContext) childFields_AiConversation(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type AiConversation", field.Name)
 }
 
+func (ec *executionContext) childFields_AiModelRef(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "providerId":
+		return ec.fieldContext_AiModelRef_providerId(ctx, field)
+	case "model":
+		return ec.fieldContext_AiModelRef_model(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiModelRef", field.Name)
+}
+
 func (ec *executionContext) childFields_AiProvider(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -8638,6 +8789,14 @@ func (ec *executionContext) childFields_AiProvider(ctx context.Context, field gr
 		return ec.fieldContext_AiProvider_dailyTokens(ctx, field)
 	case "usedTokens":
 		return ec.fieldContext_AiProvider_usedTokens(ctx, field)
+	case "state":
+		return ec.fieldContext_AiProvider_state(ctx, field)
+	case "stateReason":
+		return ec.fieldContext_AiProvider_stateReason(ctx, field)
+	case "stateAt":
+		return ec.fieldContext_AiProvider_stateAt(ctx, field)
+	case "sort":
+		return ec.fieldContext_AiProvider_sort(ctx, field)
 	case "updatedAt":
 		return ec.fieldContext_AiProvider_updatedAt(ctx, field)
 	}
@@ -11424,6 +11583,20 @@ func (ec *executionContext) field_Mutation_renameNodes_args(ctx context.Context,
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_reorderAiProviders_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ids",
+		func(ctx context.Context, v any) ([]string, error) {
+			return ec.unmarshalNID2ᚕstringᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ids"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_requestPreview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -11696,6 +11869,42 @@ func (ec *executionContext) field_Mutation_setAiConversationRunner_args(ctx cont
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_setAiDefaultModel_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "providerId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["providerId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "model",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["model"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setAiFavorites_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "keys",
+		func(ctx context.Context, v any) ([]string, error) {
+			return ec.unmarshalNString2ᚕstringᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["keys"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_setAiMemory_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -11715,6 +11924,28 @@ func (ec *executionContext) field_Mutation_setAiMemory_args(ctx context.Context,
 		return nil, err
 	}
 	args["content"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setAiProviderState_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "on",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["on"] = arg1
 	return args, nil
 }
 
@@ -14951,6 +15182,52 @@ func (ec *executionContext) fieldContext_AiConversation_updatedAt(_ context.Cont
 	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type Time does not have child fields"))
 }
 
+func (ec *executionContext) _AiModelRef_providerId(ctx context.Context, field graphql.CollectedField, obj *AiModelRef) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiModelRef_providerId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiModelRef_providerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiModelRef", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AiModelRef_model(ctx context.Context, field graphql.CollectedField, obj *AiModelRef) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiModelRef_model(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Model, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiModelRef_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiModelRef", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _AiProvider_id(ctx context.Context, field graphql.CollectedField, obj *AiProvider) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -15156,6 +15433,98 @@ func (ec *executionContext) _AiProvider_usedTokens(ctx context.Context, field gr
 }
 func (ec *executionContext) fieldContext_AiProvider_usedTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AiProvider", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AiProvider_state(ctx context.Context, field graphql.CollectedField, obj *AiProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiProvider_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v AiProviderState) graphql.Marshaler {
+			return ec.marshalNAiProviderState2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProviderState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiProvider_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiProvider", field, false, false, errors.New("field of type AiProviderState does not have child fields"))
+}
+
+func (ec *executionContext) _AiProvider_stateReason(ctx context.Context, field graphql.CollectedField, obj *AiProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiProvider_stateReason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.StateReason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiProvider_stateReason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiProvider", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiProvider_stateAt(ctx context.Context, field graphql.CollectedField, obj *AiProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiProvider_stateAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.StateAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiProvider_stateAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiProvider", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AiProvider_sort(ctx context.Context, field graphql.CollectedField, obj *AiProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiProvider_sort(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Sort, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiProvider_sort(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiProvider", field, false, false, errors.New("field of type Int does not have child fields"))
 }
 
 func (ec *executionContext) _AiProvider_updatedAt(ctx context.Context, field graphql.CollectedField, obj *AiProvider) (ret graphql.Marshaler) {
@@ -26452,6 +26821,182 @@ func (ec *executionContext) fieldContext_Mutation_deleteAiProvider(ctx context.C
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_setAiProviderState(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAiProviderState(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAiProviderState(ctx, fc.Args["id"].(string), fc.Args["on"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiProvider) graphql.Marshaler {
+			return ec.marshalNAiProvider2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProvider(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAiProviderState(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiProvider(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAiProviderState_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_reorderAiProviders(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_reorderAiProviders(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ReorderAiProviders(ctx, fc.Args["ids"].([]string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_reorderAiProviders(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_reorderAiProviders_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setAiDefaultModel(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAiDefaultModel(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAiDefaultModel(ctx, fc.Args["providerId"].(string), fc.Args["model"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiModelRef) graphql.Marshaler {
+			return ec.marshalNAiModelRef2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiModelRef(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAiDefaultModel(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiModelRef(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAiDefaultModel_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setAiFavorites(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAiFavorites(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAiFavorites(ctx, fc.Args["keys"].([]string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAiFavorites(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAiFavorites_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_setAssistantAccess(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -31987,6 +32532,61 @@ func (ec *executionContext) fieldContext_Query_aiProviderKey(ctx context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_aiDefaultModel(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_aiDefaultModel(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AiDefaultModel(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiModelRef) graphql.Marshaler {
+			return ec.marshalOAiModelRef2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiModelRef(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Query_aiDefaultModel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiModelRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_aiFavorites(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_aiFavorites(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AiFavorites(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_aiFavorites(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Query", field, true, true, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _Query_assistantAccess(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -37316,6 +37916,49 @@ func (ec *executionContext) _AiConversation(ctx context.Context, sel ast.Selecti
 	return out
 }
 
+var aiModelRefImplementors = []string{"AiModelRef"}
+
+func (ec *executionContext) _AiModelRef(ctx context.Context, sel ast.SelectionSet, obj *AiModelRef) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiModelRefImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiModelRef")
+		case "providerId":
+			out.Values[i] = ec._AiModelRef_providerId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "model":
+			out.Values[i] = ec._AiModelRef_model(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var aiProviderImplementors = []string{"AiProvider"}
 
 func (ec *executionContext) _AiProvider(ctx context.Context, sel ast.SelectionSet, obj *AiProvider) graphql.Marshaler {
@@ -37370,6 +38013,26 @@ func (ec *executionContext) _AiProvider(ctx context.Context, sel ast.SelectionSe
 			}
 		case "usedTokens":
 			out.Values[i] = ec._AiProvider_usedTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._AiProvider_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stateReason":
+			out.Values[i] = ec._AiProvider_stateReason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stateAt":
+			out.Values[i] = ec._AiProvider_stateAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "sort":
+			out.Values[i] = ec._AiProvider_sort(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -41483,6 +42146,34 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "setAiProviderState":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAiProviderState(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reorderAiProviders":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_reorderAiProviders(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setAiDefaultModel":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAiDefaultModel(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setAiFavorites":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAiFavorites(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "setAssistantAccess":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setAssistantAccess(ctx, field)
@@ -44483,6 +45174,50 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "aiDefaultModel":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_aiDefaultModel(ctx, field)
+				if res == graphql.RequiredNull {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "aiFavorites":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_aiFavorites(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "assistantAccess":
 			field := field
 
@@ -46498,6 +47233,20 @@ func (ec *executionContext) marshalNAiConversation2ᚖgithubᚗcomᚋyophonᚋgo
 	return ec._AiConversation(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNAiModelRef2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiModelRef(ctx context.Context, sel ast.SelectionSet, v AiModelRef) graphql.Marshaler {
+	return ec._AiModelRef(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAiModelRef2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiModelRef(ctx context.Context, sel ast.SelectionSet, v *AiModelRef) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiModelRef(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNAiProvider2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProvider(ctx context.Context, sel ast.SelectionSet, v AiProvider) graphql.Marshaler {
 	return ec._AiProvider(ctx, sel, &v)
 }
@@ -46540,6 +47289,16 @@ func (ec *executionContext) unmarshalNAiProviderKind2githubᚗcomᚋyophonᚋgop
 }
 
 func (ec *executionContext) marshalNAiProviderKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProviderKind(ctx context.Context, sel ast.SelectionSet, v AiProviderKind) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) unmarshalNAiProviderState2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProviderState(ctx context.Context, v any) (AiProviderState, error) {
+	var res AiProviderState
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAiProviderState2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProviderState(ctx context.Context, sel ast.SelectionSet, v AiProviderState) graphql.Marshaler {
 	return v
 }
 
@@ -48977,6 +49736,13 @@ func (ec *executionContext) marshalOActorKind2ᚖgithubᚗcomᚋyophonᚋgopan�
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOAiModelRef2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiModelRef(ctx context.Context, sel ast.SelectionSet, v *AiModelRef) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AiModelRef(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOAiRun2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiRun(ctx context.Context, sel ast.SelectionSet, v *AiRun) graphql.Marshaler {

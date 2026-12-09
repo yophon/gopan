@@ -75,3 +75,40 @@ export function savePick(provider: string, model: string) {
     // 同上
   }
 }
+
+// ---------- 选哪个模型(doc/40) ----------
+
+interface PickProvider {
+  id: string
+  state: string
+  models: string[]
+}
+
+/** 能选的服务:启用着、至少有一个模型 */
+export function pickable<P extends PickProvider>(providers: readonly P[]): P[] {
+  return providers.filter((p) => p.state === 'ON' && p.models.length > 0)
+}
+
+/** 这台设备上次选的 → 站点默认 → 第一个能用的;上次选的服务还在但模型没了,用这家的第一个 */
+export function resolvePick<P extends PickProvider>(
+  available: readonly P[],
+  pick: { provider: string; model: string } | null,
+  def: { providerId: string; model: string } | null | undefined,
+): { provider: P; model: string } | null {
+  const picked = available.find((p) => p.id === pick?.provider)
+  if (picked) return { provider: picked, model: picked.models.includes(pick!.model) ? pick!.model : picked.models[0]! }
+  const site = available.find((p) => p.id === def?.providerId)
+  if (site && site.models.includes(def!.model)) return { provider: site, model: def!.model }
+  const first = available[0]
+  return first ? { provider: first, model: first.models[0]! } : null
+}
+
+/**
+ * 打开的旧对话用的模型还能不能用:能用返回 '',不能用返回为什么。
+ * 服务删了 provider_id 会被置空;还在却不在能选的里,就是停用了(停用的站点服务大家看不到)。
+ */
+export function staleReason(available: readonly PickProvider[], providerId: string | null | undefined, model: string): string {
+  const p = available.find((x) => x.id === providerId)
+  if (p && p.models.includes(model)) return ''
+  return !providerId ? '已删除' : p ? '已不在列表里' : '已停用'
+}

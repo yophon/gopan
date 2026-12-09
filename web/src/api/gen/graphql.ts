@@ -164,6 +164,12 @@ export type AiConversation = {
   updatedAt: Scalars['Time']['output'];
 };
 
+export type AiModelRef = {
+  __typename?: 'AiModelRef';
+  model: Scalars['String']['output'];
+  providerId: Scalars['ID']['output'];
+};
+
 export type AiProvider = {
   __typename?: 'AiProvider';
   baseUrl: Scalars['String']['output'];
@@ -174,6 +180,10 @@ export type AiProvider = {
   models: Array<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   site: Scalars['Boolean']['output'];
+  sort: Scalars['Int']['output'];
+  state: AiProviderState;
+  stateAt?: Maybe<Scalars['Time']['output']>;
+  stateReason: Scalars['String']['output'];
   updatedAt: Scalars['Time']['output'];
   usedTokens: Scalars['Int64']['output'];
 };
@@ -192,6 +202,11 @@ export type AiProviderKind =
   | 'GOOGLE'
   | 'OPENAI'
   | 'OPENAI_RESPONSES';
+
+export type AiProviderState =
+  | 'AUTO_OFF'
+  | 'OFF'
+  | 'ON';
 
 export type AiRun = {
   __typename?: 'AiRun';
@@ -884,6 +899,7 @@ export type Mutation = {
   register: AuthPayload;
   renameNode: Node;
   renameNodes: Array<Node>;
+  reorderAiProviders: Scalars['Boolean']['output'];
   requestPreview: PreviewInfo;
   requestRemux: RemuxInfo;
   restoreFileVersion: Node;
@@ -900,7 +916,10 @@ export type Mutation = {
   saveTextFile: Node;
   sendChatMessage: ChatMessage;
   setAiConversationRunner: Scalars['Boolean']['output'];
+  setAiDefaultModel: AiModelRef;
+  setAiFavorites: Array<Scalars['String']['output']>;
   setAiMemory: Scalars['Boolean']['output'];
+  setAiProviderState: AiProvider;
   setAssistantAccess: AssistantAccess;
   setClipPrefs: ClipPrefs;
   setLinkPrefs: LinkPrefs;
@@ -1259,6 +1278,11 @@ export type MutationRenameNodesArgs = {
 };
 
 
+export type MutationReorderAiProvidersArgs = {
+  ids: Array<Scalars['ID']['input']>;
+};
+
+
 export type MutationRequestPreviewArgs = {
   nodeId: Scalars['ID']['input'];
 };
@@ -1345,9 +1369,26 @@ export type MutationSetAiConversationRunnerArgs = {
 };
 
 
+export type MutationSetAiDefaultModelArgs = {
+  model: Scalars['String']['input'];
+  providerId: Scalars['ID']['input'];
+};
+
+
+export type MutationSetAiFavoritesArgs = {
+  keys: Array<Scalars['String']['input']>;
+};
+
+
 export type MutationSetAiMemoryArgs = {
   content: Scalars['String']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationSetAiProviderStateArgs = {
+  id: Scalars['ID']['input'];
+  on: Scalars['Boolean']['input'];
 };
 
 
@@ -1704,7 +1745,9 @@ export type Query = {
   adminUsers: Array<AdminUser>;
   aiConversation: AiConversation;
   aiConversations: Array<AiConversation>;
+  aiDefaultModel?: Maybe<AiModelRef>;
   aiEntries: Array<Scalars['String']['output']>;
+  aiFavorites: Array<Scalars['String']['output']>;
   aiMemory: Scalars['String']['output'];
   aiProviderKey: Scalars['String']['output'];
   aiProviders: Array<AiProvider>;
@@ -2437,17 +2480,17 @@ export type ExtractArchiveMutationVariables = Exact<{
 
 export type ExtractArchiveMutation = { __typename?: 'Mutation', extractArchive: { __typename?: 'Job', id: string, status: JobStatus, title: string } };
 
-export type AiProviderFieldsFragment = { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, updatedAt: string };
+export type AiProviderFieldsFragment = { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, updatedAt: string };
 
 export type AiProvidersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type AiProvidersQuery = { __typename?: 'Query', aiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, updatedAt: string }> };
+export type AiProvidersQuery = { __typename?: 'Query', aiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, updatedAt: string }> };
 
 export type AdminAiProvidersQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type AdminAiProvidersQuery = { __typename?: 'Query', adminAiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, updatedAt: string }> };
+export type AdminAiProvidersQuery = { __typename?: 'Query', adminAiProviders: Array<{ __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, updatedAt: string }> };
 
 export type AiProviderKeyQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2461,14 +2504,14 @@ export type CreateAiProviderMutationVariables = Exact<{
 }>;
 
 
-export type CreateAiProviderMutation = { __typename?: 'Mutation', createAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, updatedAt: string } };
+export type CreateAiProviderMutation = { __typename?: 'Mutation', createAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, updatedAt: string } };
 
 export type AdminCreateAiProviderMutationVariables = Exact<{
   input: AiProviderInput;
 }>;
 
 
-export type AdminCreateAiProviderMutation = { __typename?: 'Mutation', adminCreateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, updatedAt: string } };
+export type AdminCreateAiProviderMutation = { __typename?: 'Mutation', adminCreateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, updatedAt: string } };
 
 export type UpdateAiProviderMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2476,7 +2519,7 @@ export type UpdateAiProviderMutationVariables = Exact<{
 }>;
 
 
-export type UpdateAiProviderMutation = { __typename?: 'Mutation', updateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, updatedAt: string } };
+export type UpdateAiProviderMutation = { __typename?: 'Mutation', updateAiProvider: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, updatedAt: string } };
 
 export type DeleteAiProviderMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2484,6 +2527,41 @@ export type DeleteAiProviderMutationVariables = Exact<{
 
 
 export type DeleteAiProviderMutation = { __typename?: 'Mutation', deleteAiProvider: boolean };
+
+export type SetAiProviderStateMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  on: Scalars['Boolean']['input'];
+}>;
+
+
+export type SetAiProviderStateMutation = { __typename?: 'Mutation', setAiProviderState: { __typename?: 'AiProvider', id: string, name: string, kind: AiProviderKind, baseUrl: string, models: Array<string>, hasKey: boolean, site: boolean, dailyTokens: number, usedTokens: number, state: AiProviderState, stateReason: string, stateAt?: string | null, sort: number, updatedAt: string } };
+
+export type ReorderAiProvidersMutationVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type ReorderAiProvidersMutation = { __typename?: 'Mutation', reorderAiProviders: boolean };
+
+export type AiPickerPrefsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type AiPickerPrefsQuery = { __typename?: 'Query', aiFavorites: Array<string>, aiDefaultModel?: { __typename?: 'AiModelRef', providerId: string, model: string } | null };
+
+export type SetAiDefaultModelMutationVariables = Exact<{
+  providerId: Scalars['ID']['input'];
+  model: Scalars['String']['input'];
+}>;
+
+
+export type SetAiDefaultModelMutation = { __typename?: 'Mutation', setAiDefaultModel: { __typename?: 'AiModelRef', providerId: string, model: string } };
+
+export type SetAiFavoritesMutationVariables = Exact<{
+  keys: Array<Scalars['String']['input']> | Scalars['String']['input'];
+}>;
+
+
+export type SetAiFavoritesMutation = { __typename?: 'Mutation', setAiFavorites: Array<string> };
 
 export type AssistantAccessFieldsFragment = { __typename?: 'AssistantAccess', disabled: boolean, groups: Array<{ __typename?: 'AssistantGroup', key: string, label: string, scopes: Array<string>, permission: AssistantPermission, defaultPermission: AssistantPermission, outbound: boolean }> };
 
@@ -3839,6 +3917,10 @@ export const AiProviderFieldsFragmentDoc = new TypedDocumentString(`
   site
   dailyTokens
   usedTokens
+  state
+  stateReason
+  stateAt
+  sort
   updatedAt
 }
     `, {"fragmentName":"AiProviderFields"}) as unknown as TypedDocumentString<AiProviderFieldsFragment, unknown>;
@@ -4468,6 +4550,10 @@ export const AiProvidersDocument = new TypedDocumentString(`
   site
   dailyTokens
   usedTokens
+  state
+  stateReason
+  stateAt
+  sort
   updatedAt
 }`) as unknown as TypedDocumentString<AiProvidersQuery, AiProvidersQueryVariables>;
 export const AdminAiProvidersDocument = new TypedDocumentString(`
@@ -4486,6 +4572,10 @@ export const AdminAiProvidersDocument = new TypedDocumentString(`
   site
   dailyTokens
   usedTokens
+  state
+  stateReason
+  stateAt
+  sort
   updatedAt
 }`) as unknown as TypedDocumentString<AdminAiProvidersQuery, AdminAiProvidersQueryVariables>;
 export const AiProviderKeyDocument = new TypedDocumentString(`
@@ -4509,6 +4599,10 @@ export const CreateAiProviderDocument = new TypedDocumentString(`
   site
   dailyTokens
   usedTokens
+  state
+  stateReason
+  stateAt
+  sort
   updatedAt
 }`) as unknown as TypedDocumentString<CreateAiProviderMutation, CreateAiProviderMutationVariables>;
 export const AdminCreateAiProviderDocument = new TypedDocumentString(`
@@ -4527,6 +4621,10 @@ export const AdminCreateAiProviderDocument = new TypedDocumentString(`
   site
   dailyTokens
   usedTokens
+  state
+  stateReason
+  stateAt
+  sort
   updatedAt
 }`) as unknown as TypedDocumentString<AdminCreateAiProviderMutation, AdminCreateAiProviderMutationVariables>;
 export const UpdateAiProviderDocument = new TypedDocumentString(`
@@ -4545,6 +4643,10 @@ export const UpdateAiProviderDocument = new TypedDocumentString(`
   site
   dailyTokens
   usedTokens
+  state
+  stateReason
+  stateAt
+  sort
   updatedAt
 }`) as unknown as TypedDocumentString<UpdateAiProviderMutation, UpdateAiProviderMutationVariables>;
 export const DeleteAiProviderDocument = new TypedDocumentString(`
@@ -4552,6 +4654,55 @@ export const DeleteAiProviderDocument = new TypedDocumentString(`
   deleteAiProvider(id: $id)
 }
     `) as unknown as TypedDocumentString<DeleteAiProviderMutation, DeleteAiProviderMutationVariables>;
+export const SetAiProviderStateDocument = new TypedDocumentString(`
+    mutation SetAiProviderState($id: ID!, $on: Boolean!) {
+  setAiProviderState(id: $id, on: $on) {
+    ...AiProviderFields
+  }
+}
+    fragment AiProviderFields on AiProvider {
+  id
+  name
+  kind
+  baseUrl
+  models
+  hasKey
+  site
+  dailyTokens
+  usedTokens
+  state
+  stateReason
+  stateAt
+  sort
+  updatedAt
+}`) as unknown as TypedDocumentString<SetAiProviderStateMutation, SetAiProviderStateMutationVariables>;
+export const ReorderAiProvidersDocument = new TypedDocumentString(`
+    mutation ReorderAiProviders($ids: [ID!]!) {
+  reorderAiProviders(ids: $ids)
+}
+    `) as unknown as TypedDocumentString<ReorderAiProvidersMutation, ReorderAiProvidersMutationVariables>;
+export const AiPickerPrefsDocument = new TypedDocumentString(`
+    query AiPickerPrefs {
+  aiDefaultModel {
+    providerId
+    model
+  }
+  aiFavorites
+}
+    `) as unknown as TypedDocumentString<AiPickerPrefsQuery, AiPickerPrefsQueryVariables>;
+export const SetAiDefaultModelDocument = new TypedDocumentString(`
+    mutation SetAiDefaultModel($providerId: ID!, $model: String!) {
+  setAiDefaultModel(providerId: $providerId, model: $model) {
+    providerId
+    model
+  }
+}
+    `) as unknown as TypedDocumentString<SetAiDefaultModelMutation, SetAiDefaultModelMutationVariables>;
+export const SetAiFavoritesDocument = new TypedDocumentString(`
+    mutation SetAiFavorites($keys: [String!]!) {
+  setAiFavorites(keys: $keys)
+}
+    `) as unknown as TypedDocumentString<SetAiFavoritesMutation, SetAiFavoritesMutationVariables>;
 export const AssistantAccessDocument = new TypedDocumentString(`
     query AssistantAccess {
   assistantAccess {

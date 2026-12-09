@@ -1452,6 +1452,9 @@ type MCPAuditEvent { id: Int64!, credentialId: ID!, credentialType: String!, end
 
 enum AiProviderKind { OPENAI, ANTHROPIC, GOOGLE, OPENAI_RESPONSES }
 
+# 启用 / 手动停用 / 自动停用(doc/40);停用的站点服务大家看不到,转发也拒绝
+enum AiProviderState { ON, OFF, AUTO_OFF }
+
 type AiProvider {
   id: ID!
   name: String!
@@ -1466,7 +1469,19 @@ type AiProvider {
   dailyTokens: Int64!
   # 今天经服务器转发用掉的 token(当前用户)
   usedTokens: Int64!
+  state: AiProviderState!
+  # 停用的原因(自动停用时写上游回了什么);启用时为空
+  stateReason: String!
+  stateAt: Time
+  # 排序:站点的、每人自己的各排各的,小的在前
+  sort: Int!
   updatedAt: Time!
+}
+
+# 一个服务里的一个模型
+type AiModelRef {
+  providerId: ID!
+  model: String!
 }
 
 # key:null = 不变,"" = 清掉;dailyTokens 只对站点提供的有效
@@ -1544,6 +1559,10 @@ extend type Query {
   adminAiProviders: [AiProvider!]!
   # 直连用:只给自己的服务的 key;站点提供的一律拒绝
   aiProviderKey(id: ID!): String!
+  # 站点默认模型(doc/40):没选过模型的设备用它;没设或已不可用为 null
+  aiDefaultModel: AiModelRef
+  # 选模型的收藏,「服务 id|模型 id」,跟账号走
+  aiFavorites: [String!]!
   assistantAccess: AssistantAccess!
   # 助手的长期记忆(doc/38):一份 Markdown,没有就是空串;name 这一版只有 USER.md
   aiMemory(name: String = "USER.md"): String!
@@ -1561,6 +1580,14 @@ extend type Mutation {
   # 自己的;管理员也能改 / 删站点提供的
   updateAiProvider(id: ID!, input: AiProviderInput!): AiProvider!
   deleteAiProvider(id: ID!): Boolean!
+  # 启用 / 停用(doc/40):自己的;管理员也能改站点提供的。站点默认模型所在的服务不能停
+  setAiProviderState(id: ID!, on: Boolean!): AiProvider!
+  # 按给的顺序排;站点的要管理员
+  reorderAiProviders(ids: [ID!]!): Boolean!
+  # 管理员:站点默认模型,要是启用着的站点服务里的
+  setAiDefaultModel(providerId: ID!, model: String!): AiModelRef!
+  # 整份替换,最多 30 个
+  setAiFavorites(keys: [String!]!): [String!]!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
   # 整份替换(空串 = 清空),最多 64 KB

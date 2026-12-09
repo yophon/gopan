@@ -1397,6 +1397,66 @@ func (r *mutationResolver) DeleteAiProvider(ctx context.Context, id string) (boo
 	return true, r.AI.DeleteProvider(ctx, ident.UserID, pid)
 }
 
+// SetAiProviderState is the resolver for the setAiProviderState field.
+func (r *mutationResolver) SetAiProviderState(ctx context.Context, id string, on bool) (*AiProvider, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, service.ErrNotFound
+	}
+	p, err := r.AI.SetProviderState(ctx, ident.UserID, pid, on)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiProvider(p, nil), nil
+}
+
+// ReorderAiProviders is the resolver for the reorderAiProviders field.
+func (r *mutationResolver) ReorderAiProviders(ctx context.Context, ids []string) (bool, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	pids := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		pid, err := uuid.Parse(id)
+		if err != nil {
+			return false, service.ErrNotFound
+		}
+		pids = append(pids, pid)
+	}
+	return true, r.AI.ReorderProviders(ctx, ident.UserID, pids)
+}
+
+// SetAiDefaultModel is the resolver for the setAiDefaultModel field.
+func (r *mutationResolver) SetAiDefaultModel(ctx context.Context, providerID string, model string) (*AiModelRef, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pid, err := uuid.Parse(providerID)
+	if err != nil {
+		return nil, service.ErrNotFound
+	}
+	ref, err := r.AI.SetDefaultModel(ctx, ident.UserID, pid, model)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiModelRef(&ref), nil
+}
+
+// SetAiFavorites is the resolver for the setAiFavorites field.
+func (r *mutationResolver) SetAiFavorites(ctx context.Context, keys []string) ([]string, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.AI.SetFavorites(ctx, ident.UserID, keys)
+}
+
 // SetAssistantAccess is the resolver for the setAssistantAccess field.
 func (r *mutationResolver) SetAssistantAccess(ctx context.Context, disabled bool, groups []*AssistantGroupInput) (*AssistantAccess, error) {
 	ident, err := httpx.UserFrom(ctx)
@@ -2866,6 +2926,27 @@ func (r *queryResolver) AiProviderKey(ctx context.Context, id string) (string, e
 		return "", service.ErrNotFound
 	}
 	return r.AI.ProviderKey(ctx, ident.UserID, pid)
+}
+
+// AiDefaultModel is the resolver for the aiDefaultModel field.
+func (r *queryResolver) AiDefaultModel(ctx context.Context) (*AiModelRef, error) {
+	if _, err := httpx.UserFrom(ctx); err != nil {
+		return nil, err
+	}
+	ref, err := r.AI.DefaultModel(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiModelRef(ref), nil
+}
+
+// AiFavorites is the resolver for the aiFavorites field.
+func (r *queryResolver) AiFavorites(ctx context.Context) ([]string, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.AI.Favorites(ctx, ident.UserID)
 }
 
 // AssistantAccess is the resolver for the assistantAccess field.

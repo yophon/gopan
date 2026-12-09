@@ -2,7 +2,7 @@
 import { computed, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import { request } from '@/api/client'
+import { getErrorMessage, request } from '@/api/client'
 import { errorText } from '@/api/errors'
 import {
   AdminCreateAiProviderDocument,
@@ -61,7 +61,7 @@ async function save() {
     emit('saved')
     visible.value = false
   } catch (err) {
-    ElMessage.error(errorText(err, '保存失败'))
+    ElMessage.error(getErrorMessage(err) ?? errorText(err, '保存失败'))
   } finally {
     saving.on = false
   }

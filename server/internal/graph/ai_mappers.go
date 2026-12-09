@@ -24,8 +24,16 @@ func gqlAiProvider(p service.AIProvider, used map[uuid.UUID]int64) *AiProvider {
 	return &AiProvider{
 		ID: p.ID.String(), Name: p.Name, Kind: aiKindToGQL(p.Kind), BaseURL: p.BaseURL,
 		Models: p.Models, HasKey: p.HasKey, Site: p.Site(), DailyTokens: p.DailyTokens,
-		UsedTokens: used[p.ID], UpdatedAt: p.UpdatedAt,
+		UsedTokens: used[p.ID], State: AiProviderState(strings.ToUpper(p.State)), StateReason: p.StateReason,
+		StateAt: p.StateAt, Sort: int(p.Sort), UpdatedAt: p.UpdatedAt,
 	}
+}
+
+func gqlAiModelRef(r *service.AIModelRef) *AiModelRef {
+	if r == nil {
+		return nil
+	}
+	return &AiModelRef{ProviderID: r.ProviderID.String(), Model: r.Model}
 }
 
 func aiInput(in AiProviderInput) service.AIProviderInput {

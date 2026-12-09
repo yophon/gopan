@@ -11,7 +11,22 @@ query AiProviders {
     site
     dailyTokens
     usedTokens
+    state
   }
+}
+
+# 选模型(doc/40):站点默认模型、收藏
+query AiPickerPrefs {
+  aiDefaultModel { providerId model }
+  aiFavorites
+}
+
+mutation SetAiFavorites($keys: [String!]!) {
+  setAiFavorites(keys: $keys)
+}
+
+mutation SetAiProviderState($id: ID!, $on: Boolean!) {
+  setAiProviderState(id: $id, on: $on) { id state }
 }
 
 mutation CreateAiProvider($input: AiProviderInput!) {

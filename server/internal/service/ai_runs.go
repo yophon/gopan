@@ -186,13 +186,17 @@ func (r *AIRuns) Start(ctx context.Context, user uuid.UUID, conversation *uuid.U
 	var owner *uuid.UUID
 	var kind string
 	var models []string
-	err := r.pool.QueryRow(ctx, `SELECT id, name, kind, base_url, owner_id, models FROM ai_providers WHERE id = $1 AND (owner_id = $2 OR owner_id IS NULL)`, providerID, user).
-		Scan(&p.ID, &p.Name, &kind, &p.BaseURL, &owner, &models)
+	var state string
+	err := r.pool.QueryRow(ctx, `SELECT id, name, kind, base_url, owner_id, models, state FROM ai_providers WHERE id = $1 AND (owner_id = $2 OR owner_id IS NULL)`, providerID, user).
+		Scan(&p.ID, &p.Name, &kind, &p.BaseURL, &owner, &models, &state)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIRunView{}, AIConversation{}, ErrNotFound
 	}
 	if err != nil {
 		return AIRunView{}, AIConversation{}, err
+	}
+	if state != "on" {
+		return AIRunView{}, AIConversation{}, errAIOff
 	}
 	p.Kind = strings.ToUpper(strings.ReplaceAll(kind, "-", "_"))
 	p.Site = owner == nil
