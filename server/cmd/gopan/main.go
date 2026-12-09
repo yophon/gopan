@@ -233,18 +233,22 @@ func run() error {
 	uploads.SetPDFRenderer(lookPathOrEmpty(cfg.PdftoppmPath))
 	activities.SetVersions(versions)
 	wk.SetVersions(versions)
+	// 助手(doc/33):模型服务与 key、对话记录、助手的权限
+	ai := service.NewAI(pool, admin, cfg.JWTSecret)
+	// 拉模型列表、检查连接、余额这些出站请求:自己的服务挡内网(和转发同一套规则);key 失效、欠费自动停用时发通知(doc/40)
+	ai.SetNetwork(fetcher.Guard{Deny: cfg.FetchDeny})
+	ai.SetNotifier(notifier)
+	// 图片识字(doc/37 三):文字提取写完图片、扫描件就问它要不要排上;识别在它自己的单线程循环里,不占 worker
+	vision := service.NewAIVision(pool, ai, uploads, admin)
+	wk.SetVisionHook(vision.MaybeEnqueue)
 	go wk.Run(ctx, cfg.Workers)
 	if remuxer != nil {
 		go remuxer.Run(ctx)
 	}
 	go jobs.Run(ctx, cfg.JobWorkers)
 	go notifier.Run(ctx)
-	// 助手(doc/33):模型服务与 key、对话记录、助手的权限
-	ai := service.NewAI(pool, admin, cfg.JWTSecret)
-	// 拉模型列表、检查连接、余额这些出站请求:自己的服务挡内网(和转发同一套规则);key 失效、欠费自动停用时发通知(doc/40)
-	ai.SetNetwork(fetcher.Guard{Deny: cfg.FetchDeny})
-	ai.SetNotifier(notifier)
 	go ai.RunMaintenance(ctx)
+	go vision.Run(ctx)
 	aiChats := service.NewAIChats(pool)
 	assistant := service.NewAssistant(pool)
 	changes := service.NewChangeHub(pool) // 自动刷新(doc/32 二)
@@ -254,6 +258,9 @@ func run() error {
 		QJS: envOr("GOPAN_QJS", "/usr/local/bin/qjs"), Origin: loopbackURL(cfg.Listen), PublicURL: cfg.PublicURL,
 		Max: envIntOr("GOPAN_AI_RUNS", 2),
 	})
+	// 定时任务(doc/37 二):到点由 aiRuns 的循环起一轮
+	schedules := service.NewAISchedules(pool, aiRuns, aiChats, notifier)
+	aiRuns.SetSchedules(schedules)
 	go aiRuns.Run(ctx)
 	linksDone := make(chan struct{})
 	go func() { links.Run(ctx); close(linksDone) }()
@@ -263,6 +270,7 @@ func run() error {
 		Media: media, Notify: notifier, Links: links,
 		Activities: activities, Space: space, Feeds: feeds, Clips: clips,
 		Versions: versions, AI: ai, AIChats: aiChats, Assistant: assistant, AIRuns: aiRuns,
+		AIVision: vision, AISchedules: schedules,
 	}})
 
 	mux := http.NewServeMux()

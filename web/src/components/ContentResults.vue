@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
 import { useRouter } from 'vue-router'
 import { FolderOpened } from '@element-plus/icons-vue'
 
 import { getErrorCode, request } from '@/api/client'
 import { errorText } from '@/api/errors'
-import { SearchContentDocument } from '@/api/gen/graphql'
+import { AiVisionMineDocument, SearchContentDocument } from '@/api/gen/graphql'
+import { searchHint } from '@/assistant/vision'
 import type { SearchFilter } from '@/api/gen/graphql'
 import type { SearchContentQuery } from '@/api/gen/graphql'
 import { formatTime } from '@/utils/format'
@@ -19,6 +21,10 @@ type Hit = SearchContentQuery['searchContent']['items'][number]
 
 const props = defineProps<{ q: string; filter?: SearchFilter | null }>()
 const router = useRouter()
+
+// 图片识字(doc/37 三):自己打开了才说一句进度;取不到就当没开
+const { data: visionData } = useQuery({ queryKey: ['aiVisionMine'], queryFn: () => request(AiVisionMineDocument), staleTime: 60_000, retry: false })
+const visionHint = computed(() => searchHint(visionData.value?.aiVisionMine))
 
 const hits = ref<Hit[]>([])
 const nextCursor = ref<string | null>(null)
@@ -75,7 +81,10 @@ function locate(h: Hit) {
     <div v-else-if="loading && hits.length === 0" v-loading="true" class="placeholder" />
     <el-empty v-else-if="hits.length === 0" description="没有文件的内容包含这个关键词" :image-size="80">
       <template #default>
-        <p class="hint">支持 PDF、Word / Excel / PowerPoint、OpenDocument、文本与代码;扫描件里的字搜不到。</p>
+        <p class="hint">
+          支持 PDF、Word / Excel / PowerPoint、OpenDocument、文本与代码;<template v-if="visionHint">图片和扫描件里的字靠{{ visionHint }}。</template
+          ><template v-else>扫描件里的字搜不到。</template>
+        </p>
       </template>
     </el-empty>
 
@@ -104,6 +113,7 @@ function locate(h: Hit) {
     <div v-if="nextCursor" class="load-more">
       <el-button :loading="loading" @click="fetchPage(nextCursor)">加载更多</el-button>
     </div>
+    <p v-if="visionHint && hits.length" class="hint vision-hint">{{ visionHint }}</p>
   </div>
 </template>
 
@@ -178,6 +188,10 @@ function locate(h: Hit) {
   gap: 8px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.vision-hint {
+  padding: 8px 0 0;
+  font-size: 12px;
 }
 .load-more {
   display: flex;

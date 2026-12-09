@@ -47,6 +47,8 @@ type Pool struct {
 	// 历史版本到期清理(doc/24)
 	versions *service.Versions
 	desknote *service.DeskNoteReminders
+	// 图片识字(doc/37 三):文字提取写完「不支持」(图片)或「空」(扫描件)时问它要不要排上
+	vision func(ctx context.Context, blob uuid.UUID)
 }
 
 func New(pool *pgxpool.Pool, obj *objstore.Store, nodes *service.Nodes, trashTTL time.Duration, ffmpeg, ffprobe, gotenberg string) *Pool {
@@ -75,6 +77,9 @@ func (w *Pool) SetV35(a *service.Activities, f *service.Feeds) {
 // SetVersions 历史版本的到期清理(doc/24)。
 // SetDeskNoteReminders 便签提醒推到手机(doc/39 七),每分钟一轮。
 func (w *Pool) SetDeskNoteReminders(d *service.DeskNoteReminders) { w.desknote = d }
+
+// SetVisionHook 图片识字的「随传随排」(doc/37 三);识字自己的循环在 service.AIVision.Run 里,不占 worker。
+func (w *Pool) SetVisionHook(f func(ctx context.Context, blob uuid.UUID)) { w.vision = f }
 
 func (w *Pool) SetVersions(v *service.Versions) {
 	w.versions = v

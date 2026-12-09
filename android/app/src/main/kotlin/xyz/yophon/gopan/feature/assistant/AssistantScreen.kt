@@ -229,8 +229,9 @@ fun AssistantScreen(
                                 "RUNNING", "QUEUED" -> stringResource(R.string.assistant_run_running)
                                 else -> null
                             }
-                            // 这段花了多少(doc/41):没花费不写
-                            Text(listOfNotNull(badge, formatRelativeTime(row.updatedAt), AssistantLogic.costText(row.usage)).joinToString(" · "))
+                            // 定时任务起的标「定时」(doc/37 二);这段花了多少(doc/41):没花费不写
+                            val scheduled = if (row.scheduleId != null) stringResource(R.string.assistant_history_scheduled) else null
+                            Text(listOfNotNull(scheduled, badge, formatRelativeTime(row.updatedAt), AssistantLogic.costText(row.usage)).joinToString(" · "))
                         },
                         trailingContent = {
                             IconButton(onClick = { viewModel.delete(row) }) {

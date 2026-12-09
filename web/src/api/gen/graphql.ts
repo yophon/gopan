@@ -187,6 +187,7 @@ export type AiConversation = {
   providerId?: Maybe<Scalars['ID']['output']>;
   runStatus?: Maybe<AiRunStatus>;
   runner: AiRunner;
+  scheduleId?: Maybe<Scalars['ID']['output']>;
   title: Scalars['String']['output'];
   updatedAt: Scalars['Time']['output'];
 };
@@ -337,6 +338,56 @@ export type AiRunner =
   | 'DEVICE'
   | 'SERVER';
 
+export type AiSchedule = {
+  __typename?: 'AiSchedule';
+  createdAt: Scalars['Time']['output'];
+  enabled: Scalars['Boolean']['output'];
+  id: Scalars['ID']['output'];
+  lastConversationId?: Maybe<Scalars['ID']['output']>;
+  lastCost: Array<AiMoney>;
+  lastError: Scalars['String']['output'];
+  lastRunAt?: Maybe<Scalars['Time']['output']>;
+  lastStatus?: Maybe<Scalars['String']['output']>;
+  model: Scalars['String']['output'];
+  nextRunAt?: Maybe<Scalars['Time']['output']>;
+  prompt: Scalars['String']['output'];
+  providerId?: Maybe<Scalars['ID']['output']>;
+  rule: AiScheduleRule;
+  title: Scalars['String']['output'];
+  tz: Scalars['String']['output'];
+  updatedAt: Scalars['Time']['output'];
+};
+
+export type AiScheduleInput = {
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  model: Scalars['String']['input'];
+  prompt: Scalars['String']['input'];
+  providerId: Scalars['ID']['input'];
+  rule: AiScheduleRuleInput;
+  title: Scalars['String']['input'];
+  tz: Scalars['String']['input'];
+};
+
+export type AiScheduleKind =
+  | 'DAILY'
+  | 'MONTHLY'
+  | 'WEEKLY';
+
+export type AiScheduleRule = {
+  __typename?: 'AiScheduleRule';
+  day?: Maybe<Scalars['Int']['output']>;
+  kind: AiScheduleKind;
+  time: Scalars['String']['output'];
+  weekdays: Array<Scalars['Int']['output']>;
+};
+
+export type AiScheduleRuleInput = {
+  day?: InputMaybe<Scalars['Int']['input']>;
+  kind: AiScheduleKind;
+  time: Scalars['String']['input'];
+  weekdays?: InputMaybe<Array<Scalars['Int']['input']>>;
+};
+
 export type AiUsageRow = {
   __typename?: 'AiUsageRow';
   cachedTokens: Scalars['Int64']['output'];
@@ -351,6 +402,49 @@ export type AiUsageRow = {
   requests: Scalars['Int']['output'];
   userId: Scalars['ID']['output'];
   userName: Scalars['String']['output'];
+};
+
+export type AiVisionCandidate = {
+  __typename?: 'AiVisionCandidate';
+  model: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  price?: Maybe<AiPrice>;
+  providerId: Scalars['ID']['output'];
+  providerName: Scalars['String']['output'];
+};
+
+export type AiVisionMine = {
+  __typename?: 'AiVisionMine';
+  enabled: Scalars['Boolean']['output'];
+  siteEnabled: Scalars['Boolean']['output'];
+  stats: AiVisionStats;
+};
+
+export type AiVisionSettings = {
+  __typename?: 'AiVisionSettings';
+  candidates: Array<AiVisionCandidate>;
+  dailyLimit: Scalars['Int']['output'];
+  enabled: Scalars['Boolean']['output'];
+  estimate?: Maybe<AiMoney>;
+  model?: Maybe<Scalars['String']['output']>;
+  paused: Scalars['String']['output'];
+  providerId?: Maybe<Scalars['ID']['output']>;
+  stats: AiVisionStats;
+};
+
+export type AiVisionSettingsInput = {
+  dailyLimit: Scalars['Int']['input'];
+  enabled: Scalars['Boolean']['input'];
+  model?: InputMaybe<Scalars['String']['input']>;
+  providerId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+export type AiVisionStats = {
+  __typename?: 'AiVisionStats';
+  failed: Scalars['Int']['output'];
+  queued: Scalars['Int']['output'];
+  recognized: Scalars['Int']['output'];
+  today: Scalars['Int']['output'];
 };
 
 export type AppPassword = {
@@ -981,6 +1075,7 @@ export type Mutation = {
   copyNodes: Array<Node>;
   createAiConversation: AiConversation;
   createAiProvider: AiProvider;
+  createAiSchedule: AiSchedule;
   createAppPassword: Scalars['String']['output'];
   createFeed: Feed;
   createFileRequest: FileRequest;
@@ -993,6 +1088,7 @@ export type Mutation = {
   decideOAuthAuthorization: OAuthAuthorizationResult;
   deleteAiConversation: Scalars['Boolean']['output'];
   deleteAiProvider: Scalars['Boolean']['output'];
+  deleteAiSchedule: Scalars['Boolean']['output'];
   deleteChatMessage: Scalars['Boolean']['output'];
   deleteFeed: Scalars['Boolean']['output'];
   deleteFileVersions: Scalars['Boolean']['output'];
@@ -1039,6 +1135,7 @@ export type Mutation = {
   revokeOAuthGrant: Scalars['Boolean']['output'];
   revokeSession: Scalars['Boolean']['output'];
   revokeShare: Scalars['Boolean']['output'];
+  runAiScheduleNow: AiSchedule;
   saveProgress?: Maybe<PlayProgress>;
   saveTextFile: Node;
   sendChatMessage: ChatMessage;
@@ -1047,6 +1144,9 @@ export type Mutation = {
   setAiFavorites: Array<Scalars['String']['output']>;
   setAiMemory: Scalars['Boolean']['output'];
   setAiProviderState: AiProvider;
+  setAiScheduleEnabled: AiSchedule;
+  setAiVisionMine: AiVisionMine;
+  setAiVisionSettings: AiVisionSettings;
   setAssistantAccess: AssistantAccess;
   setClipPrefs: ClipPrefs;
   setLinkPrefs: LinkPrefs;
@@ -1066,6 +1166,7 @@ export type Mutation = {
   updateAiConversation: AiConversation;
   updateAiModels: AiProvider;
   updateAiProvider: AiProvider;
+  updateAiSchedule: AiSchedule;
   updateFeed: Feed;
   updateFileRequest: FileRequest;
   updateLink: DirectLink;
@@ -1213,6 +1314,11 @@ export type MutationCreateAiProviderArgs = {
 };
 
 
+export type MutationCreateAiScheduleArgs = {
+  input: AiScheduleInput;
+};
+
+
 export type MutationCreateAppPasswordArgs = {
   name: Scalars['String']['input'];
 };
@@ -1279,6 +1385,11 @@ export type MutationDeleteAiConversationArgs = {
 
 
 export type MutationDeleteAiProviderArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationDeleteAiScheduleArgs = {
   id: Scalars['ID']['input'];
 };
 
@@ -1506,6 +1617,11 @@ export type MutationRevokeShareArgs = {
 };
 
 
+export type MutationRunAiScheduleNowArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationSaveProgressArgs = {
   duration: Scalars['Float']['input'];
   nodeId: Scalars['ID']['input'];
@@ -1552,6 +1668,22 @@ export type MutationSetAiMemoryArgs = {
 export type MutationSetAiProviderStateArgs = {
   id: Scalars['ID']['input'];
   on: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetAiScheduleEnabledArgs = {
+  enabled: Scalars['Boolean']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationSetAiVisionMineArgs = {
+  enabled: Scalars['Boolean']['input'];
+};
+
+
+export type MutationSetAiVisionSettingsArgs = {
+  input: AiVisionSettingsInput;
 };
 
 
@@ -1669,6 +1801,12 @@ export type MutationUpdateAiModelsArgs = {
 export type MutationUpdateAiProviderArgs = {
   id: Scalars['ID']['input'];
   input: AiProviderInput;
+};
+
+
+export type MutationUpdateAiScheduleArgs = {
+  id: Scalars['ID']['input'];
+  input: AiScheduleInput;
 };
 
 
@@ -1934,7 +2072,10 @@ export type Query = {
   aiProviders: Array<AiProvider>;
   aiRun?: Maybe<AiRun>;
   aiRunAvailable: Scalars['Boolean']['output'];
+  aiSchedules: Array<AiSchedule>;
   aiUsageReport: Array<AiUsageRow>;
+  aiVisionMine: AiVisionMine;
+  aiVisionSettings: AiVisionSettings;
   appPasswords: Array<AppPassword>;
   archiveEntries: ArchiveEntryPage;
   archiveInfo: ArchiveInfo;
@@ -2853,7 +2994,7 @@ export type SetAssistantAccessMutationVariables = Exact<{
 
 export type SetAssistantAccessMutation = { __typename?: 'Mutation', setAssistantAccess: { __typename?: 'AssistantAccess', disabled: boolean, groups: Array<{ __typename?: 'AssistantGroup', key: string, label: string, scopes: Array<string>, permission: AssistantPermission, defaultPermission: AssistantPermission, outbound: boolean }> } };
 
-export type AiConversationFieldsFragment = { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> };
+export type AiConversationFieldsFragment = { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, scheduleId?: string | null, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> };
 
 export type AiConversationsQueryVariables = Exact<{
   before?: InputMaybe<Scalars['Time']['input']>;
@@ -2861,14 +3002,14 @@ export type AiConversationsQueryVariables = Exact<{
 }>;
 
 
-export type AiConversationsQuery = { __typename?: 'Query', aiConversations: Array<{ __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> };
+export type AiConversationsQuery = { __typename?: 'Query', aiConversations: Array<{ __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, scheduleId?: string | null, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> };
 
 export type AiConversationQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type AiConversationQuery = { __typename?: 'Query', aiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+export type AiConversationQuery = { __typename?: 'Query', aiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, scheduleId?: string | null, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type AiEntriesQueryVariables = Exact<{
   conversationId: Scalars['ID']['input'];
@@ -2885,7 +3026,7 @@ export type CreateAiConversationMutationVariables = Exact<{
 }>;
 
 
-export type CreateAiConversationMutation = { __typename?: 'Mutation', createAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+export type CreateAiConversationMutation = { __typename?: 'Mutation', createAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, scheduleId?: string | null, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type AppendAiEntriesMutationVariables = Exact<{
   conversationId: Scalars['ID']['input'];
@@ -2894,7 +3035,7 @@ export type AppendAiEntriesMutationVariables = Exact<{
 }>;
 
 
-export type AppendAiEntriesMutation = { __typename?: 'Mutation', appendAiEntries: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+export type AppendAiEntriesMutation = { __typename?: 'Mutation', appendAiEntries: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, scheduleId?: string | null, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type UpdateAiConversationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2904,7 +3045,7 @@ export type UpdateAiConversationMutationVariables = Exact<{
 }>;
 
 
-export type UpdateAiConversationMutation = { __typename?: 'Mutation', updateAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+export type UpdateAiConversationMutation = { __typename?: 'Mutation', updateAiConversation: { __typename?: 'AiConversation', id: string, title: string, providerId?: string | null, model: string, entries: number, runner: AiRunner, runStatus?: AiRunStatus | null, inputTokens: number, outputTokens: number, cachedTokens: number, direct: boolean, scheduleId?: string | null, createdAt: string, updatedAt: string, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type DeleteAiConversationMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2997,6 +3138,80 @@ export type SetAiMemoryMutationVariables = Exact<{
 
 
 export type SetAiMemoryMutation = { __typename?: 'Mutation', setAiMemory: boolean };
+
+export type AiVisionStatsFieldsFragment = { __typename?: 'AiVisionStats', recognized: number, queued: number, today: number, failed: number };
+
+export type AiVisionSettingsFieldsFragment = { __typename?: 'AiVisionSettings', enabled: boolean, providerId?: string | null, model?: string | null, dailyLimit: number, paused: string, estimate?: { __typename?: 'AiMoney', amount: number, currency: string } | null, candidates: Array<{ __typename?: 'AiVisionCandidate', providerId: string, providerName: string, model: string, name: string, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, stats: { __typename?: 'AiVisionStats', recognized: number, queued: number, today: number, failed: number } };
+
+export type AiVisionMineFieldsFragment = { __typename?: 'AiVisionMine', siteEnabled: boolean, enabled: boolean, stats: { __typename?: 'AiVisionStats', recognized: number, queued: number, today: number, failed: number } };
+
+export type AiVisionSettingsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type AiVisionSettingsQuery = { __typename?: 'Query', aiVisionSettings: { __typename?: 'AiVisionSettings', enabled: boolean, providerId?: string | null, model?: string | null, dailyLimit: number, paused: string, estimate?: { __typename?: 'AiMoney', amount: number, currency: string } | null, candidates: Array<{ __typename?: 'AiVisionCandidate', providerId: string, providerName: string, model: string, name: string, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, stats: { __typename?: 'AiVisionStats', recognized: number, queued: number, today: number, failed: number } } };
+
+export type SetAiVisionSettingsMutationVariables = Exact<{
+  input: AiVisionSettingsInput;
+}>;
+
+
+export type SetAiVisionSettingsMutation = { __typename?: 'Mutation', setAiVisionSettings: { __typename?: 'AiVisionSettings', enabled: boolean, providerId?: string | null, model?: string | null, dailyLimit: number, paused: string, estimate?: { __typename?: 'AiMoney', amount: number, currency: string } | null, candidates: Array<{ __typename?: 'AiVisionCandidate', providerId: string, providerName: string, model: string, name: string, price?: { __typename?: 'AiPrice', input?: number | null, output?: number | null, cacheRead?: number | null, currency: string } | null }>, stats: { __typename?: 'AiVisionStats', recognized: number, queued: number, today: number, failed: number } } };
+
+export type AiVisionMineQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type AiVisionMineQuery = { __typename?: 'Query', aiVisionMine: { __typename?: 'AiVisionMine', siteEnabled: boolean, enabled: boolean, stats: { __typename?: 'AiVisionStats', recognized: number, queued: number, today: number, failed: number } } };
+
+export type SetAiVisionMineMutationVariables = Exact<{
+  enabled: Scalars['Boolean']['input'];
+}>;
+
+
+export type SetAiVisionMineMutation = { __typename?: 'Mutation', setAiVisionMine: { __typename?: 'AiVisionMine', siteEnabled: boolean, enabled: boolean, stats: { __typename?: 'AiVisionStats', recognized: number, queued: number, today: number, failed: number } } };
+
+export type AiScheduleFieldsFragment = { __typename?: 'AiSchedule', id: string, title: string, prompt: string, providerId?: string | null, model: string, tz: string, enabled: boolean, nextRunAt?: string | null, lastRunAt?: string | null, lastStatus?: string | null, lastError: string, lastConversationId?: string | null, createdAt: string, updatedAt: string, rule: { __typename?: 'AiScheduleRule', kind: AiScheduleKind, time: string, weekdays: Array<number>, day?: number | null }, lastCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> };
+
+export type AiSchedulesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type AiSchedulesQuery = { __typename?: 'Query', aiSchedules: Array<{ __typename?: 'AiSchedule', id: string, title: string, prompt: string, providerId?: string | null, model: string, tz: string, enabled: boolean, nextRunAt?: string | null, lastRunAt?: string | null, lastStatus?: string | null, lastError: string, lastConversationId?: string | null, createdAt: string, updatedAt: string, rule: { __typename?: 'AiScheduleRule', kind: AiScheduleKind, time: string, weekdays: Array<number>, day?: number | null }, lastCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> };
+
+export type CreateAiScheduleMutationVariables = Exact<{
+  input: AiScheduleInput;
+}>;
+
+
+export type CreateAiScheduleMutation = { __typename?: 'Mutation', createAiSchedule: { __typename?: 'AiSchedule', id: string, title: string, prompt: string, providerId?: string | null, model: string, tz: string, enabled: boolean, nextRunAt?: string | null, lastRunAt?: string | null, lastStatus?: string | null, lastError: string, lastConversationId?: string | null, createdAt: string, updatedAt: string, rule: { __typename?: 'AiScheduleRule', kind: AiScheduleKind, time: string, weekdays: Array<number>, day?: number | null }, lastCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+
+export type UpdateAiScheduleMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  input: AiScheduleInput;
+}>;
+
+
+export type UpdateAiScheduleMutation = { __typename?: 'Mutation', updateAiSchedule: { __typename?: 'AiSchedule', id: string, title: string, prompt: string, providerId?: string | null, model: string, tz: string, enabled: boolean, nextRunAt?: string | null, lastRunAt?: string | null, lastStatus?: string | null, lastError: string, lastConversationId?: string | null, createdAt: string, updatedAt: string, rule: { __typename?: 'AiScheduleRule', kind: AiScheduleKind, time: string, weekdays: Array<number>, day?: number | null }, lastCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+
+export type SetAiScheduleEnabledMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  enabled: Scalars['Boolean']['input'];
+}>;
+
+
+export type SetAiScheduleEnabledMutation = { __typename?: 'Mutation', setAiScheduleEnabled: { __typename?: 'AiSchedule', id: string, title: string, prompt: string, providerId?: string | null, model: string, tz: string, enabled: boolean, nextRunAt?: string | null, lastRunAt?: string | null, lastStatus?: string | null, lastError: string, lastConversationId?: string | null, createdAt: string, updatedAt: string, rule: { __typename?: 'AiScheduleRule', kind: AiScheduleKind, time: string, weekdays: Array<number>, day?: number | null }, lastCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
+
+export type DeleteAiScheduleMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type DeleteAiScheduleMutation = { __typename?: 'Mutation', deleteAiSchedule: boolean };
+
+export type RunAiScheduleNowMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type RunAiScheduleNowMutation = { __typename?: 'Mutation', runAiScheduleNow: { __typename?: 'AiSchedule', id: string, title: string, prompt: string, providerId?: string | null, model: string, tz: string, enabled: boolean, nextRunAt?: string | null, lastRunAt?: string | null, lastStatus?: string | null, lastError: string, lastConversationId?: string | null, createdAt: string, updatedAt: string, rule: { __typename?: 'AiScheduleRule', kind: AiScheduleKind, time: string, weekdays: Array<number>, day?: number | null }, lastCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> } };
 
 export type LoginMutationVariables = Exact<{
   username: Scalars['String']['input'];
@@ -4402,6 +4617,7 @@ export const AiConversationFieldsFragmentDoc = new TypedDocumentString(`
     currency
   }
   direct
+  scheduleId
   createdAt
   updatedAt
 }
@@ -4415,6 +4631,89 @@ export const AiRunFieldsFragmentDoc = new TypedDocumentString(`
   error
 }
     `, {"fragmentName":"AiRunFields"}) as unknown as TypedDocumentString<AiRunFieldsFragment, unknown>;
+export const AiVisionStatsFieldsFragmentDoc = new TypedDocumentString(`
+    fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}
+    `, {"fragmentName":"AiVisionStatsFields"}) as unknown as TypedDocumentString<AiVisionStatsFieldsFragment, unknown>;
+export const AiVisionSettingsFieldsFragmentDoc = new TypedDocumentString(`
+    fragment AiVisionSettingsFields on AiVisionSettings {
+  enabled
+  providerId
+  model
+  dailyLimit
+  estimate {
+    amount
+    currency
+  }
+  candidates {
+    providerId
+    providerName
+    model
+    name
+    price {
+      input
+      output
+      cacheRead
+      currency
+    }
+  }
+  paused
+  stats {
+    ...AiVisionStatsFields
+  }
+}
+    fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}`, {"fragmentName":"AiVisionSettingsFields"}) as unknown as TypedDocumentString<AiVisionSettingsFieldsFragment, unknown>;
+export const AiVisionMineFieldsFragmentDoc = new TypedDocumentString(`
+    fragment AiVisionMineFields on AiVisionMine {
+  siteEnabled
+  enabled
+  stats {
+    ...AiVisionStatsFields
+  }
+}
+    fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}`, {"fragmentName":"AiVisionMineFields"}) as unknown as TypedDocumentString<AiVisionMineFieldsFragment, unknown>;
+export const AiScheduleFieldsFragmentDoc = new TypedDocumentString(`
+    fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule {
+    kind
+    time
+    weekdays
+    day
+  }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost {
+    amount
+    currency
+  }
+  createdAt
+  updatedAt
+}
+    `, {"fragmentName":"AiScheduleFields"}) as unknown as TypedDocumentString<AiScheduleFieldsFragment, unknown>;
 export const ClipFieldsFragmentDoc = new TypedDocumentString(`
     fragment ClipFields on Clip {
   id
@@ -6000,6 +6299,7 @@ export const AiConversationsDocument = new TypedDocumentString(`
     currency
   }
   direct
+  scheduleId
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<AiConversationsQuery, AiConversationsQueryVariables>;
@@ -6025,6 +6325,7 @@ export const AiConversationDocument = new TypedDocumentString(`
     currency
   }
   direct
+  scheduleId
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<AiConversationQuery, AiConversationQueryVariables>;
@@ -6055,6 +6356,7 @@ export const CreateAiConversationDocument = new TypedDocumentString(`
     currency
   }
   direct
+  scheduleId
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<CreateAiConversationMutation, CreateAiConversationMutationVariables>;
@@ -6084,6 +6386,7 @@ export const AppendAiEntriesDocument = new TypedDocumentString(`
     currency
   }
   direct
+  scheduleId
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<AppendAiEntriesMutation, AppendAiEntriesMutationVariables>;
@@ -6114,6 +6417,7 @@ export const UpdateAiConversationDocument = new TypedDocumentString(`
     currency
   }
   direct
+  scheduleId
   createdAt
   updatedAt
 }`) as unknown as TypedDocumentString<UpdateAiConversationMutation, UpdateAiConversationMutationVariables>;
@@ -6226,6 +6530,285 @@ export const SetAiMemoryDocument = new TypedDocumentString(`
   setAiMemory(name: $name, content: $content)
 }
     `) as unknown as TypedDocumentString<SetAiMemoryMutation, SetAiMemoryMutationVariables>;
+export const AiVisionSettingsDocument = new TypedDocumentString(`
+    query AiVisionSettings {
+  aiVisionSettings {
+    ...AiVisionSettingsFields
+  }
+}
+    fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}
+fragment AiVisionSettingsFields on AiVisionSettings {
+  enabled
+  providerId
+  model
+  dailyLimit
+  estimate {
+    amount
+    currency
+  }
+  candidates {
+    providerId
+    providerName
+    model
+    name
+    price {
+      input
+      output
+      cacheRead
+      currency
+    }
+  }
+  paused
+  stats {
+    ...AiVisionStatsFields
+  }
+}`) as unknown as TypedDocumentString<AiVisionSettingsQuery, AiVisionSettingsQueryVariables>;
+export const SetAiVisionSettingsDocument = new TypedDocumentString(`
+    mutation SetAiVisionSettings($input: AiVisionSettingsInput!) {
+  setAiVisionSettings(input: $input) {
+    ...AiVisionSettingsFields
+  }
+}
+    fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}
+fragment AiVisionSettingsFields on AiVisionSettings {
+  enabled
+  providerId
+  model
+  dailyLimit
+  estimate {
+    amount
+    currency
+  }
+  candidates {
+    providerId
+    providerName
+    model
+    name
+    price {
+      input
+      output
+      cacheRead
+      currency
+    }
+  }
+  paused
+  stats {
+    ...AiVisionStatsFields
+  }
+}`) as unknown as TypedDocumentString<SetAiVisionSettingsMutation, SetAiVisionSettingsMutationVariables>;
+export const AiVisionMineDocument = new TypedDocumentString(`
+    query AiVisionMine {
+  aiVisionMine {
+    ...AiVisionMineFields
+  }
+}
+    fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}
+fragment AiVisionMineFields on AiVisionMine {
+  siteEnabled
+  enabled
+  stats {
+    ...AiVisionStatsFields
+  }
+}`) as unknown as TypedDocumentString<AiVisionMineQuery, AiVisionMineQueryVariables>;
+export const SetAiVisionMineDocument = new TypedDocumentString(`
+    mutation SetAiVisionMine($enabled: Boolean!) {
+  setAiVisionMine(enabled: $enabled) {
+    ...AiVisionMineFields
+  }
+}
+    fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}
+fragment AiVisionMineFields on AiVisionMine {
+  siteEnabled
+  enabled
+  stats {
+    ...AiVisionStatsFields
+  }
+}`) as unknown as TypedDocumentString<SetAiVisionMineMutation, SetAiVisionMineMutationVariables>;
+export const AiSchedulesDocument = new TypedDocumentString(`
+    query AiSchedules {
+  aiSchedules {
+    ...AiScheduleFields
+  }
+}
+    fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule {
+    kind
+    time
+    weekdays
+    day
+  }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost {
+    amount
+    currency
+  }
+  createdAt
+  updatedAt
+}`) as unknown as TypedDocumentString<AiSchedulesQuery, AiSchedulesQueryVariables>;
+export const CreateAiScheduleDocument = new TypedDocumentString(`
+    mutation CreateAiSchedule($input: AiScheduleInput!) {
+  createAiSchedule(input: $input) {
+    ...AiScheduleFields
+  }
+}
+    fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule {
+    kind
+    time
+    weekdays
+    day
+  }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost {
+    amount
+    currency
+  }
+  createdAt
+  updatedAt
+}`) as unknown as TypedDocumentString<CreateAiScheduleMutation, CreateAiScheduleMutationVariables>;
+export const UpdateAiScheduleDocument = new TypedDocumentString(`
+    mutation UpdateAiSchedule($id: ID!, $input: AiScheduleInput!) {
+  updateAiSchedule(id: $id, input: $input) {
+    ...AiScheduleFields
+  }
+}
+    fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule {
+    kind
+    time
+    weekdays
+    day
+  }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost {
+    amount
+    currency
+  }
+  createdAt
+  updatedAt
+}`) as unknown as TypedDocumentString<UpdateAiScheduleMutation, UpdateAiScheduleMutationVariables>;
+export const SetAiScheduleEnabledDocument = new TypedDocumentString(`
+    mutation SetAiScheduleEnabled($id: ID!, $enabled: Boolean!) {
+  setAiScheduleEnabled(id: $id, enabled: $enabled) {
+    ...AiScheduleFields
+  }
+}
+    fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule {
+    kind
+    time
+    weekdays
+    day
+  }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost {
+    amount
+    currency
+  }
+  createdAt
+  updatedAt
+}`) as unknown as TypedDocumentString<SetAiScheduleEnabledMutation, SetAiScheduleEnabledMutationVariables>;
+export const DeleteAiScheduleDocument = new TypedDocumentString(`
+    mutation DeleteAiSchedule($id: ID!) {
+  deleteAiSchedule(id: $id)
+}
+    `) as unknown as TypedDocumentString<DeleteAiScheduleMutation, DeleteAiScheduleMutationVariables>;
+export const RunAiScheduleNowDocument = new TypedDocumentString(`
+    mutation RunAiScheduleNow($id: ID!) {
+  runAiScheduleNow(id: $id) {
+    ...AiScheduleFields
+  }
+}
+    fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule {
+    kind
+    time
+    weekdays
+    day
+  }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost {
+    amount
+    currency
+  }
+  createdAt
+  updatedAt
+}`) as unknown as TypedDocumentString<RunAiScheduleNowMutation, RunAiScheduleNowMutationVariables>;
 export const LoginDocument = new TypedDocumentString(`
     mutation Login($username: String!, $password: String!) {
   login(username: $username, password: $password) {

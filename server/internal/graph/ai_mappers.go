@@ -171,22 +171,118 @@ func gqlAiConversation(c service.AIConversation) *AiConversation {
 	out := &AiConversation{
 		ID: c.ID.String(), Title: c.Title, Model: c.Model, Entries: int(c.Entries), Runner: AiRunner(strings.ToUpper(c.Runner)),
 		InputTokens: c.InputTokens, OutputTokens: c.OutputTokens, CachedTokens: c.CachedTokens, Direct: c.Direct,
-		Cost: []*AiMoney{}, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-	}
-	// 按币种分开,币种排好序(界面上顺序稳定)
-	curs := make([]string, 0, len(c.Cost))
-	for cur := range c.Cost {
-		curs = append(curs, cur)
-	}
-	slices.Sort(curs)
-	for _, cur := range curs {
-		out.Cost = append(out.Cost, &AiMoney{Amount: c.Cost[cur], Currency: cur})
+		Cost: gqlMoneyList(c.Cost), CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 	if c.ProviderID != nil {
 		s := c.ProviderID.String()
 		out.ProviderID = &s
 	}
+	if c.ScheduleID != nil {
+		s := c.ScheduleID.String()
+		out.ScheduleID = &s
+	}
 	return out
+}
+
+// ---------- 图片识字、定时任务(doc/37) ----------
+
+func gqlPriceOf(pr *service.AIPrice) *AiPrice {
+	if pr == nil {
+		return nil
+	}
+	cur := strings.ToUpper(pr.Currency)
+	if cur == "" {
+		cur = "USD"
+	}
+	return &AiPrice{Input: pr.In, Output: pr.Out, CacheRead: pr.Cache, Currency: cur}
+}
+
+// gqlMoneyList 按币种分开、币种排好序。
+func gqlMoneyList(m map[string]float64) []*AiMoney {
+	out := []*AiMoney{}
+	curs := make([]string, 0, len(m))
+	for cur := range m {
+		curs = append(curs, cur)
+	}
+	slices.Sort(curs)
+	for _, cur := range curs {
+		out = append(out, &AiMoney{Amount: m[cur], Currency: cur})
+	}
+	return out
+}
+
+func gqlVisionStats(s service.AIVisionStats) *AiVisionStats {
+	return &AiVisionStats{Recognized: s.Recognized, Queued: s.Queued, Today: s.Today, Failed: s.Failed}
+}
+
+func gqlAiVisionSettings(v service.AIVisionView) *AiVisionSettings {
+	out := &AiVisionSettings{Enabled: v.Enabled, DailyLimit: v.DailyLimit, Paused: v.Paused, Stats: gqlVisionStats(v.Stats),
+		Candidates: []*AiVisionCandidate{}}
+	if v.Provider != nil {
+		id := v.Provider.String()
+		out.ProviderID = &id
+	}
+	if v.Model != "" {
+		m := v.Model
+		out.Model = &m
+	}
+	if v.Estimate != nil {
+		out.Estimate = &AiMoney{Amount: v.Estimate.Amount, Currency: v.Estimate.Currency}
+	}
+	for _, c := range v.Candidates {
+		out.Candidates = append(out.Candidates, &AiVisionCandidate{
+			ProviderID: c.ProviderID.String(), ProviderName: c.ProviderName, Model: c.Model, Name: c.Name, Price: gqlPriceOf(c.Price),
+		})
+	}
+	return out
+}
+
+func gqlAiVisionMine(v service.AIVisionMine) *AiVisionMine {
+	return &AiVisionMine{SiteEnabled: v.SiteEnabled, Enabled: v.Enabled, Stats: gqlVisionStats(v.Stats)}
+}
+
+func gqlAiSchedule(v service.AISchedule) *AiSchedule {
+	out := &AiSchedule{
+		ID: v.ID.String(), Title: v.Title, Prompt: v.Prompt, Model: v.Model, Tz: v.TZ, Enabled: v.Enabled,
+		NextRunAt: v.NextRunAt, LastRunAt: v.LastRunAt, LastError: v.LastError, LastCost: gqlMoneyList(v.LastCost),
+		CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+		Rule: &AiScheduleRule{Kind: AiScheduleKind(strings.ToUpper(v.Rule.Kind)), Time: v.Rule.Time, Weekdays: append([]int{}, v.Rule.Weekdays...)},
+	}
+	if v.Rule.Day > 0 {
+		d := v.Rule.Day
+		out.Rule.Day = &d
+	}
+	if v.ProviderID != nil {
+		id := v.ProviderID.String()
+		out.ProviderID = &id
+	}
+	if v.LastStatus != nil {
+		st := strings.ToUpper(*v.LastStatus)
+		out.LastStatus = &st
+	}
+	if v.LastConversationID != nil {
+		id := v.LastConversationID.String()
+		out.LastConversationID = &id
+	}
+	return out
+}
+
+func aiScheduleInput(in AiScheduleInput) (service.AIScheduleInput, error) {
+	pid, err := uuid.Parse(in.ProviderID)
+	if err != nil {
+		return service.AIScheduleInput{}, service.ErrNotFound
+	}
+	out := service.AIScheduleInput{Title: in.Title, Prompt: in.Prompt, ProviderID: pid, Model: in.Model, TZ: in.Tz, Enabled: true}
+	if in.Enabled != nil {
+		out.Enabled = *in.Enabled
+	}
+	if in.Rule != nil {
+		out.Rule = service.AIScheduleRule{Kind: strings.ToLower(string(in.Rule.Kind)), Time: in.Rule.Time, Weekdays: in.Rule.Weekdays}
+		if in.Rule.Day != nil {
+			out.Rule.Day = *in.Rule.Day
+		}
+	}
+	return out, nil
 }
 
 // aiProviderArg 登录用户和服务 id。

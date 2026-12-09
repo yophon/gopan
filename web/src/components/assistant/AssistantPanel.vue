@@ -2,11 +2,12 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Clock, Close, Cloudy, Delete, EditPen, Picture, Promotion, Setting, VideoPause } from '@element-plus/icons-vue'
+import { AlarmClock, Clock, Close, Cloudy, Delete, EditPen, Picture, Promotion, Setting, VideoPause } from '@element-plus/icons-vue'
 
 import { request } from '@/api/client'
 import { errorText } from '@/api/errors'
 import {
+  AiConversationDocument,
   AiConversationsDocument,
   AiPickerPrefsDocument,
   AiProvidersDocument,
@@ -24,6 +25,7 @@ import { assistantContext, loadMode, loadPick, pickable, resolvePick, savePick, 
 import { useBreakpoints } from '@/composables/breakpoints'
 import { formatTime } from '@/utils/format'
 import AssistantReply from './AssistantReply.vue'
+import AiScheduleForm from './AiScheduleForm.vue'
 import AssistantSettings from './AssistantSettings.vue'
 import ModelPicker from './ModelPicker.vue'
 
@@ -85,14 +87,44 @@ const { data: convData, refetch: refetchConvs } = useQuery({
   enabled: showHistory,
 })
 const conversations = computed(() => convData.value?.aiConversations ?? [])
-function pickConversation(c: (typeof conversations.value)[number]) {
+type ConvRow = (typeof conversations.value)[number]
+/** 打开一段对话,模型跟着它走(用不了的标出来,doc/40) */
+function applyConversation(c: ConvRow): Promise<void> {
   showHistory.value = false
-  void openChat(c)
+  const opened = openChat(c)
   stale.value = ''
-  if (!c.providerId && !c.model) return
-  const why = staleReason(available.value, c.providerId, c.model)
-  if (why) stale.value = `${c.model || '原来的模型'}(${why})`
-  else choose(c.providerId!, c.model)
+  if (c.providerId || c.model) {
+    const why = staleReason(available.value, c.providerId, c.model)
+    if (why) stale.value = `${c.model || '原来的模型'}(${why})`
+    else choose(c.providerId!, c.model)
+  }
+  return opened
+}
+function pickConversation(c: ConvRow) {
+  void applyConversation(c)
+}
+// 定时任务里「打开上次的对话」(doc/37 二)
+async function openConversationById(id: string) {
+  try {
+    const { aiConversation } = await request(AiConversationDocument, { id })
+    await applyConversation(aiConversation)
+  } catch (err) {
+    ElMessage.error(errorText(err, '打不开这段对话'))
+  }
+}
+
+// ---------- 设成定时任务(doc/37 二):把这段对话的第一句带过去当要做的事 ----------
+const scheduleOpen = ref(false)
+const scheduleDraft = ref<{ prompt: string; providerId: string | null; model: string | null } | null>(null)
+async function scheduleFrom(c: ConvRow) {
+  await applyConversation(c)
+  const first = chat.items.find((it) => it.kind === 'user')
+  scheduleDraft.value = { prompt: (first?.text ?? c.title).trim(), providerId: c.providerId ?? null, model: c.model || null }
+  scheduleOpen.value = true
+}
+function scheduleSaved() {
+  void queryClient.invalidateQueries({ queryKey: ['aiSchedules'] })
+  ElMessage.success('建好了,在助手设置的「定时任务」里')
 }
 async function removeConversation(id: string) {
   try {
@@ -253,11 +285,13 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
           <div class="conv-title">
             {{ c.title || '(没有标题)' }}
             <span v-if="runBadge(c.runStatus)" class="badge" :class="{ waiting: c.runStatus === 'WAITING' }">{{ runBadge(c.runStatus) }}</span>
+            <span v-if="c.scheduleId" class="badge timer" title="定时任务跑的">定时</span>
           </div>
           <div class="conv-time">
             {{ formatTime(c.updatedAt) }}<template v-if="conversationCost(c.cost, c.direct)"> · <span :title="conversationCostTitle(c)">{{ conversationCost(c.cost, c.direct) }}</span></template>
           </div>
         </div>
+        <el-button link size="small" :icon="AlarmClock" title="设成定时任务" class="conv-delete" @click.stop="scheduleFrom(c)" />
         <el-button link size="small" :icon="Delete" title="删除" class="conv-delete" @click.stop="removeConversation(c.id)" />
       </div>
     </div>
@@ -366,7 +400,8 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
       </div>
     </footer>
 
-    <AssistantSettings v-model="settingsOpen" @mode="(m) => (mode = m)" />
+    <AssistantSettings v-model="settingsOpen" @mode="(m) => (mode = m)" @open-conversation="openConversationById" />
+    <AiScheduleForm v-model="scheduleOpen" :draft="scheduleDraft" @saved="scheduleSaved" />
   </aside>
 </template>
 
@@ -481,6 +516,12 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
 .conv:hover .conv-delete {
   opacity: 1;
 }
+/* 触屏没有悬停:行上的按钮一直显示 */
+@media (hover: none) {
+  .conv-delete {
+    opacity: 1;
+  }
+}
 .badge {
   margin-left: 6px;
   padding: 1px 6px;
@@ -489,6 +530,10 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
   color: var(--el-text-color-regular);
   font-size: 11px;
   vertical-align: 1px;
+}
+.badge.timer {
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  color: var(--el-color-primary);
 }
 .badge.waiting {
   background: color-mix(in srgb, var(--gp-accent) 14%, transparent);

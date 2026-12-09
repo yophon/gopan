@@ -54,6 +54,7 @@ type AiConversation struct {
 	CachedTokens int64
 	Cost         []byte
 	Direct       bool
+	ScheduleID   *uuid.UUID
 }
 
 type AiEntry struct {
@@ -88,6 +89,7 @@ type AiPref struct {
 	UserID    uuid.UUID
 	Favorites []string
 	UpdatedAt pgtype.Timestamptz
+	Vision    bool
 }
 
 type AiProvider struct {
@@ -127,6 +129,26 @@ type AiRun struct {
 	CreatedAt      pgtype.Timestamptz
 	StartedAt      pgtype.Timestamptz
 	FinishedAt     pgtype.Timestamptz
+}
+
+type AiSchedule struct {
+	ID                 uuid.UUID
+	UserID             uuid.UUID
+	Title              string
+	Prompt             string
+	ProviderID         *uuid.UUID
+	Model              string
+	Rule               []byte
+	Tz                 string
+	Enabled            bool
+	NextRunAt          pgtype.Timestamptz
+	LastRunAt          pgtype.Timestamptz
+	LastRunID          *uuid.UUID
+	LastStatus         *string
+	LastError          string
+	LastConversationID *uuid.UUID
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
 }
 
 type AiUsage struct {
@@ -202,13 +224,15 @@ type BlobArchive struct {
 }
 
 type BlobText struct {
-	BlobID     uuid.UUID
-	Status     string
-	Extractor  int32
-	Content    string
-	Terms      []string
-	PageStarts []int32
-	UpdatedAt  pgtype.Timestamptz
+	BlobID         uuid.UUID
+	Status         string
+	Extractor      int32
+	Content        string
+	Terms          []string
+	PageStarts     []int32
+	UpdatedAt      pgtype.Timestamptz
+	Method         string
+	VisionAttempts int32
 }
 
 type ChatMessage struct {
@@ -349,20 +373,6 @@ type FileRequestVisitor struct {
 	Ip        *string
 	UserAgent *string
 	CreatedAt pgtype.Timestamptz
-}
-
-type IDLogin struct {
-	State     string
-	Verifier  string
-	Nonce     string
-	ReturnTo  string
-	ExpiresAt pgtype.Timestamptz
-}
-
-type IDSession struct {
-	FamilyID  uuid.UUID
-	Tokens    []byte
-	ExpiresAt pgtype.Timestamptz
 }
 
 type InstanceState struct {

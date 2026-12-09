@@ -107,6 +107,9 @@ type AIRuns struct {
 	cfg      AIRunsConfig
 	http     *http.Client
 
+	// schedules 定时任务(doc/37 二):Run 每分钟让它起到点的;一轮结束时它接手发通知
+	schedules *AISchedules
+
 	mu     sync.Mutex
 	live   map[uuid.UUID]*liveRun
 	kick   chan struct{}
@@ -138,6 +141,9 @@ func NewAIRuns(pool *pgxpool.Pool, chats *AIChats, auth *Auth, hub *ChangeHub, n
 
 // Available 服务器上能不能跑(装了 qjs)。
 func (r *AIRuns) Available() bool { return airun.Available(r.cfg.QJS) }
+
+// SetSchedules 接上定时任务(doc/37 二)。
+func (r *AIRuns) SetSchedules(s *AISchedules) { r.schedules = s }
 
 const aiRunCols = `id, conversation_id, status, approval, error, created_at, started_at, finished_at`
 
@@ -370,7 +376,13 @@ func (r *AIRuns) Run(ctx context.Context) {
 	}
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
+	var lastDue time.Time
 	for {
+		// 定时任务:每分钟看一次到点的(起的一轮进队列,下面接着调度)
+		if r.schedules != nil && time.Since(lastDue) >= time.Minute {
+			r.schedules.Tick(ctx)
+			lastDue = time.Now()
+		}
 		r.schedule(ctx)
 		select {
 		case <-ctx.Done():
@@ -459,6 +471,11 @@ func (r *AIRuns) execute(ctx context.Context, l *liveRun, input json.RawMessage)
 	r.mu.Unlock()
 	if uerr == nil {
 		r.publishRun(l.user, v)
+	}
+	// 定时任务起的:它自己记结果、发带花费的通知
+	if r.schedules != nil && r.schedules.RunFinished(fctx, l.user, l.conv, status, msg) {
+		r.wake()
+		return
 	}
 	if status != RunStopped && time.Since(started) > time.Minute && r.notifier != nil {
 		var title string

@@ -1596,6 +1596,128 @@ func (r *mutationResolver) MarkAiConversationDirect(ctx context.Context, id stri
 	return true, r.AIChats.MarkDirect(ctx, ident.UserID, cid)
 }
 
+// SetAiVisionSettings is the resolver for the setAiVisionSettings field.
+func (r *mutationResolver) SetAiVisionSettings(ctx context.Context, input AiVisionSettingsInput) (*AiVisionSettings, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in := service.AIVisionSettings{Enabled: input.Enabled, DailyLimit: input.DailyLimit}
+	if input.ProviderID != nil && *input.ProviderID != "" {
+		pid, err := uuid.Parse(*input.ProviderID)
+		if err != nil {
+			return nil, service.ErrNotFound
+		}
+		in.Provider = &pid
+	}
+	if input.Model != nil {
+		in.Model = *input.Model
+	}
+	v, err := r.AIVision.SetSettings(ctx, ident.UserID, in)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiVisionSettings(v), nil
+}
+
+// SetAiVisionMine is the resolver for the setAiVisionMine field.
+func (r *mutationResolver) SetAiVisionMine(ctx context.Context, enabled bool) (*AiVisionMine, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := r.AIVision.SetMine(ctx, ident.UserID, enabled)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiVisionMine(v), nil
+}
+
+// CreateAiSchedule is the resolver for the createAiSchedule field.
+func (r *mutationResolver) CreateAiSchedule(ctx context.Context, input AiScheduleInput) (*AiSchedule, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in, err := aiScheduleInput(input)
+	if err != nil {
+		return nil, err
+	}
+	v, err := r.AISchedules.Create(ctx, ident.UserID, in)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiSchedule(v), nil
+}
+
+// UpdateAiSchedule is the resolver for the updateAiSchedule field.
+func (r *mutationResolver) UpdateAiSchedule(ctx context.Context, id string, input AiScheduleInput) (*AiSchedule, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, service.ErrNotFound
+	}
+	in, err := aiScheduleInput(input)
+	if err != nil {
+		return nil, err
+	}
+	v, err := r.AISchedules.Update(ctx, ident.UserID, sid, in)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiSchedule(v), nil
+}
+
+// SetAiScheduleEnabled is the resolver for the setAiScheduleEnabled field.
+func (r *mutationResolver) SetAiScheduleEnabled(ctx context.Context, id string, enabled bool) (*AiSchedule, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, service.ErrNotFound
+	}
+	v, err := r.AISchedules.SetEnabled(ctx, ident.UserID, sid, enabled)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiSchedule(v), nil
+}
+
+// DeleteAiSchedule is the resolver for the deleteAiSchedule field.
+func (r *mutationResolver) DeleteAiSchedule(ctx context.Context, id string) (bool, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	sid, err := uuid.Parse(id)
+	if err != nil {
+		return false, service.ErrNotFound
+	}
+	return true, r.AISchedules.Delete(ctx, ident.UserID, sid)
+}
+
+// RunAiScheduleNow is the resolver for the runAiScheduleNow field.
+func (r *mutationResolver) RunAiScheduleNow(ctx context.Context, id string) (*AiSchedule, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sid, err := uuid.Parse(id)
+	if err != nil {
+		return nil, service.ErrNotFound
+	}
+	v, err := r.AISchedules.RunNow(ctx, ident.UserID, sid)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiSchedule(v), nil
+}
+
 // SetAssistantAccess is the resolver for the setAssistantAccess field.
 func (r *mutationResolver) SetAssistantAccess(ctx context.Context, disabled bool, groups []*AssistantGroupInput) (*AssistantAccess, error) {
 	ident, err := httpx.UserFrom(ctx)
@@ -3120,6 +3242,49 @@ func (r *queryResolver) AiDefaultModel(ctx context.Context) (*AiModelRef, error)
 		return nil, err
 	}
 	return gqlAiModelRef(ref), nil
+}
+
+// AiVisionSettings is the resolver for the aiVisionSettings field.
+func (r *queryResolver) AiVisionSettings(ctx context.Context) (*AiVisionSettings, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := r.AIVision.Settings(ctx, ident.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiVisionSettings(v), nil
+}
+
+// AiVisionMine is the resolver for the aiVisionMine field.
+func (r *queryResolver) AiVisionMine(ctx context.Context) (*AiVisionMine, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := r.AIVision.Mine(ctx, ident.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return gqlAiVisionMine(v), nil
+}
+
+// AiSchedules is the resolver for the aiSchedules field.
+func (r *queryResolver) AiSchedules(ctx context.Context) ([]*AiSchedule, error) {
+	ident, err := httpx.UserFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := r.AISchedules.List(ctx, ident.UserID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*AiSchedule, 0, len(list))
+	for _, v := range list {
+		out = append(out, gqlAiSchedule(v))
+	}
+	return out, nil
 }
 
 // AiFavorites is the resolver for the aiFavorites field.

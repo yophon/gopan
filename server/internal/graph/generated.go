@@ -166,6 +166,7 @@ type ComplexityRoot struct {
 		ProviderID   func(childComplexity int) int
 		RunStatus    func(childComplexity int) int
 		Runner       func(childComplexity int) int
+		ScheduleID   func(childComplexity int) int
 		Title        func(childComplexity int) int
 		UpdatedAt    func(childComplexity int) int
 	}
@@ -246,6 +247,32 @@ type ComplexityRoot struct {
 		Status         func(childComplexity int) int
 	}
 
+	AiSchedule struct {
+		CreatedAt          func(childComplexity int) int
+		Enabled            func(childComplexity int) int
+		ID                 func(childComplexity int) int
+		LastConversationID func(childComplexity int) int
+		LastCost           func(childComplexity int) int
+		LastError          func(childComplexity int) int
+		LastRunAt          func(childComplexity int) int
+		LastStatus         func(childComplexity int) int
+		Model              func(childComplexity int) int
+		NextRunAt          func(childComplexity int) int
+		Prompt             func(childComplexity int) int
+		ProviderID         func(childComplexity int) int
+		Rule               func(childComplexity int) int
+		Title              func(childComplexity int) int
+		Tz                 func(childComplexity int) int
+		UpdatedAt          func(childComplexity int) int
+	}
+
+	AiScheduleRule struct {
+		Day      func(childComplexity int) int
+		Kind     func(childComplexity int) int
+		Time     func(childComplexity int) int
+		Weekdays func(childComplexity int) int
+	}
+
 	AiUsageRow struct {
 		CachedTokens func(childComplexity int) int
 		Cost         func(childComplexity int) int
@@ -259,6 +286,38 @@ type ComplexityRoot struct {
 		Requests     func(childComplexity int) int
 		UserID       func(childComplexity int) int
 		UserName     func(childComplexity int) int
+	}
+
+	AiVisionCandidate struct {
+		Model        func(childComplexity int) int
+		Name         func(childComplexity int) int
+		Price        func(childComplexity int) int
+		ProviderID   func(childComplexity int) int
+		ProviderName func(childComplexity int) int
+	}
+
+	AiVisionMine struct {
+		Enabled     func(childComplexity int) int
+		SiteEnabled func(childComplexity int) int
+		Stats       func(childComplexity int) int
+	}
+
+	AiVisionSettings struct {
+		Candidates func(childComplexity int) int
+		DailyLimit func(childComplexity int) int
+		Enabled    func(childComplexity int) int
+		Estimate   func(childComplexity int) int
+		Model      func(childComplexity int) int
+		Paused     func(childComplexity int) int
+		ProviderID func(childComplexity int) int
+		Stats      func(childComplexity int) int
+	}
+
+	AiVisionStats struct {
+		Failed     func(childComplexity int) int
+		Queued     func(childComplexity int) int
+		Recognized func(childComplexity int) int
+		Today      func(childComplexity int) int
 	}
 
 	AppPassword struct {
@@ -733,6 +792,7 @@ type ComplexityRoot struct {
 		CopyNodes                func(childComplexity int, ids []string, targetParentID *string) int
 		CreateAiConversation     func(childComplexity int, title string, providerID *string, model *string) int
 		CreateAiProvider         func(childComplexity int, input AiProviderInput) int
+		CreateAiSchedule         func(childComplexity int, input AiScheduleInput) int
 		CreateAppPassword        func(childComplexity int, name string) int
 		CreateFeed               func(childComplexity int, input FeedInput) int
 		CreateFileRequest        func(childComplexity int, folderID string, input FileRequestInput, password *string) int
@@ -745,6 +805,7 @@ type ComplexityRoot struct {
 		DecideOAuthAuthorization func(childComplexity int, input OAuthAuthorizationInput, approved bool) int
 		DeleteAiConversation     func(childComplexity int, id string) int
 		DeleteAiProvider         func(childComplexity int, id string) int
+		DeleteAiSchedule         func(childComplexity int, id string) int
 		DeleteChatMessage        func(childComplexity int, id string) int
 		DeleteFeed               func(childComplexity int, id string) int
 		DeleteFileVersions       func(childComplexity int, ids []string) int
@@ -791,6 +852,7 @@ type ComplexityRoot struct {
 		RevokeOAuthGrant         func(childComplexity int, id string) int
 		RevokeSession            func(childComplexity int, familyID string) int
 		RevokeShare              func(childComplexity int, id string) int
+		RunAiScheduleNow         func(childComplexity int, id string) int
 		SaveProgress             func(childComplexity int, nodeID string, position float64, duration float64) int
 		SaveTextFile             func(childComplexity int, nodeID string, content string, baseSha256 *string) int
 		SendChatMessage          func(childComplexity int, body *string, nodeID *string) int
@@ -799,6 +861,9 @@ type ComplexityRoot struct {
 		SetAiFavorites           func(childComplexity int, keys []string) int
 		SetAiMemory              func(childComplexity int, name *string, content string) int
 		SetAiProviderState       func(childComplexity int, id string, on bool) int
+		SetAiScheduleEnabled     func(childComplexity int, id string, enabled bool) int
+		SetAiVisionMine          func(childComplexity int, enabled bool) int
+		SetAiVisionSettings      func(childComplexity int, input AiVisionSettingsInput) int
 		SetAssistantAccess       func(childComplexity int, disabled bool, groups []*AssistantGroupInput) int
 		SetClipPrefs             func(childComplexity int, input ClipPrefsInput) int
 		SetLinkPrefs             func(childComplexity int, input LinkPrefsInput) int
@@ -818,6 +883,7 @@ type ComplexityRoot struct {
 		UpdateAiConversation     func(childComplexity int, id string, title *string, providerID *string, model *string) int
 		UpdateAiModels           func(childComplexity int, providerID string, changes []*AiModelChange) int
 		UpdateAiProvider         func(childComplexity int, id string, input AiProviderInput) int
+		UpdateAiSchedule         func(childComplexity int, id string, input AiScheduleInput) int
 		UpdateFeed               func(childComplexity int, id string, input FeedInput) int
 		UpdateFileRequest        func(childComplexity int, id string, input FileRequestInput) int
 		UpdateLink               func(childComplexity int, id string, input DirectLinkInput) int
@@ -974,7 +1040,10 @@ type ComplexityRoot struct {
 		AiProviders               func(childComplexity int) int
 		AiRun                     func(childComplexity int, conversationID string) int
 		AiRunAvailable            func(childComplexity int) int
+		AiSchedules               func(childComplexity int) int
 		AiUsageReport             func(childComplexity int, providerID string, days *int) int
+		AiVisionMine              func(childComplexity int) int
+		AiVisionSettings          func(childComplexity int) int
 		AppPasswords              func(childComplexity int) int
 		ArchiveEntries            func(childComplexity int, nodeID string, path *string, cursor *string) int
 		ArchiveInfo               func(childComplexity int, nodeID string) int
@@ -1347,6 +1416,13 @@ type MutationResolver interface {
 	TestAiModel(ctx context.Context, providerID string, model string) (*AiCheckResult, error)
 	RefreshAiBalance(ctx context.Context, id string) (*AiProvider, error)
 	MarkAiConversationDirect(ctx context.Context, id string) (bool, error)
+	SetAiVisionSettings(ctx context.Context, input AiVisionSettingsInput) (*AiVisionSettings, error)
+	SetAiVisionMine(ctx context.Context, enabled bool) (*AiVisionMine, error)
+	CreateAiSchedule(ctx context.Context, input AiScheduleInput) (*AiSchedule, error)
+	UpdateAiSchedule(ctx context.Context, id string, input AiScheduleInput) (*AiSchedule, error)
+	SetAiScheduleEnabled(ctx context.Context, id string, enabled bool) (*AiSchedule, error)
+	DeleteAiSchedule(ctx context.Context, id string) (bool, error)
+	RunAiScheduleNow(ctx context.Context, id string) (*AiSchedule, error)
 	SetAssistantAccess(ctx context.Context, disabled bool, groups []*AssistantGroupInput) (*AssistantAccess, error)
 	SetAiMemory(ctx context.Context, name *string, content string) (bool, error)
 	CreateAiConversation(ctx context.Context, title string, providerID *string, model *string) (*AiConversation, error)
@@ -1451,6 +1527,9 @@ type QueryResolver interface {
 	AiProvider(ctx context.Context, id string) (*AiProvider, error)
 	AiUsageReport(ctx context.Context, providerID string, days *int) ([]*AiUsageRow, error)
 	AiDefaultModel(ctx context.Context) (*AiModelRef, error)
+	AiVisionSettings(ctx context.Context) (*AiVisionSettings, error)
+	AiVisionMine(ctx context.Context) (*AiVisionMine, error)
+	AiSchedules(ctx context.Context) ([]*AiSchedule, error)
 	AiFavorites(ctx context.Context) ([]string, error)
 	AssistantAccess(ctx context.Context) (*AssistantAccess, error)
 	AiMemory(ctx context.Context, name *string) (string, error)
@@ -2013,6 +2092,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiConversation.Runner(childComplexity), true
+	case "AiConversation.scheduleId":
+		if e.ComplexityRoot.AiConversation.ScheduleID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiConversation.ScheduleID(childComplexity), true
 	case "AiConversation.title":
 		if e.ComplexityRoot.AiConversation.Title == nil {
 			break
@@ -2368,6 +2453,128 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AiRun.Status(childComplexity), true
 
+	case "AiSchedule.createdAt":
+		if e.ComplexityRoot.AiSchedule.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.CreatedAt(childComplexity), true
+	case "AiSchedule.enabled":
+		if e.ComplexityRoot.AiSchedule.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.Enabled(childComplexity), true
+	case "AiSchedule.id":
+		if e.ComplexityRoot.AiSchedule.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.ID(childComplexity), true
+	case "AiSchedule.lastConversationId":
+		if e.ComplexityRoot.AiSchedule.LastConversationID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.LastConversationID(childComplexity), true
+	case "AiSchedule.lastCost":
+		if e.ComplexityRoot.AiSchedule.LastCost == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.LastCost(childComplexity), true
+	case "AiSchedule.lastError":
+		if e.ComplexityRoot.AiSchedule.LastError == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.LastError(childComplexity), true
+	case "AiSchedule.lastRunAt":
+		if e.ComplexityRoot.AiSchedule.LastRunAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.LastRunAt(childComplexity), true
+	case "AiSchedule.lastStatus":
+		if e.ComplexityRoot.AiSchedule.LastStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.LastStatus(childComplexity), true
+	case "AiSchedule.model":
+		if e.ComplexityRoot.AiSchedule.Model == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.Model(childComplexity), true
+	case "AiSchedule.nextRunAt":
+		if e.ComplexityRoot.AiSchedule.NextRunAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.NextRunAt(childComplexity), true
+	case "AiSchedule.prompt":
+		if e.ComplexityRoot.AiSchedule.Prompt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.Prompt(childComplexity), true
+	case "AiSchedule.providerId":
+		if e.ComplexityRoot.AiSchedule.ProviderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.ProviderID(childComplexity), true
+	case "AiSchedule.rule":
+		if e.ComplexityRoot.AiSchedule.Rule == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.Rule(childComplexity), true
+	case "AiSchedule.title":
+		if e.ComplexityRoot.AiSchedule.Title == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.Title(childComplexity), true
+	case "AiSchedule.tz":
+		if e.ComplexityRoot.AiSchedule.Tz == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.Tz(childComplexity), true
+	case "AiSchedule.updatedAt":
+		if e.ComplexityRoot.AiSchedule.UpdatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiSchedule.UpdatedAt(childComplexity), true
+
+	case "AiScheduleRule.day":
+		if e.ComplexityRoot.AiScheduleRule.Day == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiScheduleRule.Day(childComplexity), true
+	case "AiScheduleRule.kind":
+		if e.ComplexityRoot.AiScheduleRule.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiScheduleRule.Kind(childComplexity), true
+	case "AiScheduleRule.time":
+		if e.ComplexityRoot.AiScheduleRule.Time == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiScheduleRule.Time(childComplexity), true
+	case "AiScheduleRule.weekdays":
+		if e.ComplexityRoot.AiScheduleRule.Weekdays == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiScheduleRule.Weekdays(childComplexity), true
+
 	case "AiUsageRow.cachedTokens":
 		if e.ComplexityRoot.AiUsageRow.CachedTokens == nil {
 			break
@@ -2440,6 +2647,130 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiUsageRow.UserName(childComplexity), true
+
+	case "AiVisionCandidate.model":
+		if e.ComplexityRoot.AiVisionCandidate.Model == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionCandidate.Model(childComplexity), true
+	case "AiVisionCandidate.name":
+		if e.ComplexityRoot.AiVisionCandidate.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionCandidate.Name(childComplexity), true
+	case "AiVisionCandidate.price":
+		if e.ComplexityRoot.AiVisionCandidate.Price == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionCandidate.Price(childComplexity), true
+	case "AiVisionCandidate.providerId":
+		if e.ComplexityRoot.AiVisionCandidate.ProviderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionCandidate.ProviderID(childComplexity), true
+	case "AiVisionCandidate.providerName":
+		if e.ComplexityRoot.AiVisionCandidate.ProviderName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionCandidate.ProviderName(childComplexity), true
+
+	case "AiVisionMine.enabled":
+		if e.ComplexityRoot.AiVisionMine.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionMine.Enabled(childComplexity), true
+	case "AiVisionMine.siteEnabled":
+		if e.ComplexityRoot.AiVisionMine.SiteEnabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionMine.SiteEnabled(childComplexity), true
+	case "AiVisionMine.stats":
+		if e.ComplexityRoot.AiVisionMine.Stats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionMine.Stats(childComplexity), true
+
+	case "AiVisionSettings.candidates":
+		if e.ComplexityRoot.AiVisionSettings.Candidates == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.Candidates(childComplexity), true
+	case "AiVisionSettings.dailyLimit":
+		if e.ComplexityRoot.AiVisionSettings.DailyLimit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.DailyLimit(childComplexity), true
+	case "AiVisionSettings.enabled":
+		if e.ComplexityRoot.AiVisionSettings.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.Enabled(childComplexity), true
+	case "AiVisionSettings.estimate":
+		if e.ComplexityRoot.AiVisionSettings.Estimate == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.Estimate(childComplexity), true
+	case "AiVisionSettings.model":
+		if e.ComplexityRoot.AiVisionSettings.Model == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.Model(childComplexity), true
+	case "AiVisionSettings.paused":
+		if e.ComplexityRoot.AiVisionSettings.Paused == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.Paused(childComplexity), true
+	case "AiVisionSettings.providerId":
+		if e.ComplexityRoot.AiVisionSettings.ProviderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.ProviderID(childComplexity), true
+	case "AiVisionSettings.stats":
+		if e.ComplexityRoot.AiVisionSettings.Stats == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionSettings.Stats(childComplexity), true
+
+	case "AiVisionStats.failed":
+		if e.ComplexityRoot.AiVisionStats.Failed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionStats.Failed(childComplexity), true
+	case "AiVisionStats.queued":
+		if e.ComplexityRoot.AiVisionStats.Queued == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionStats.Queued(childComplexity), true
+	case "AiVisionStats.recognized":
+		if e.ComplexityRoot.AiVisionStats.Recognized == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionStats.Recognized(childComplexity), true
+	case "AiVisionStats.today":
+		if e.ComplexityRoot.AiVisionStats.Today == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiVisionStats.Today(childComplexity), true
 
 	case "AppPassword.createdAt":
 		if e.ComplexityRoot.AppPassword.CreatedAt == nil {
@@ -4554,6 +4885,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.CreateAiProvider(childComplexity, args["input"].(AiProviderInput)), true
+	case "Mutation.createAiSchedule":
+		if e.ComplexityRoot.Mutation.CreateAiSchedule == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_createAiSchedule_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CreateAiSchedule(childComplexity, args["input"].(AiScheduleInput)), true
 	case "Mutation.createAppPassword":
 		if e.ComplexityRoot.Mutation.CreateAppPassword == nil {
 			break
@@ -4686,6 +5028,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteAiProvider(childComplexity, args["id"].(string)), true
+	case "Mutation.deleteAiSchedule":
+		if e.ComplexityRoot.Mutation.DeleteAiSchedule == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteAiSchedule_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeleteAiSchedule(childComplexity, args["id"].(string)), true
 	case "Mutation.deleteChatMessage":
 		if e.ComplexityRoot.Mutation.DeleteChatMessage == nil {
 			break
@@ -5167,6 +5520,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RevokeShare(childComplexity, args["id"].(string)), true
+	case "Mutation.runAiScheduleNow":
+		if e.ComplexityRoot.Mutation.RunAiScheduleNow == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_runAiScheduleNow_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RunAiScheduleNow(childComplexity, args["id"].(string)), true
 	case "Mutation.saveProgress":
 		if e.ComplexityRoot.Mutation.SaveProgress == nil {
 			break
@@ -5255,6 +5619,39 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetAiProviderState(childComplexity, args["id"].(string), args["on"].(bool)), true
+	case "Mutation.setAiScheduleEnabled":
+		if e.ComplexityRoot.Mutation.SetAiScheduleEnabled == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAiScheduleEnabled_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAiScheduleEnabled(childComplexity, args["id"].(string), args["enabled"].(bool)), true
+	case "Mutation.setAiVisionMine":
+		if e.ComplexityRoot.Mutation.SetAiVisionMine == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAiVisionMine_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAiVisionMine(childComplexity, args["enabled"].(bool)), true
+	case "Mutation.setAiVisionSettings":
+		if e.ComplexityRoot.Mutation.SetAiVisionSettings == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAiVisionSettings_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAiVisionSettings(childComplexity, args["input"].(AiVisionSettingsInput)), true
 	case "Mutation.setAssistantAccess":
 		if e.ComplexityRoot.Mutation.SetAssistantAccess == nil {
 			break
@@ -5464,6 +5861,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdateAiProvider(childComplexity, args["id"].(string), args["input"].(AiProviderInput)), true
+	case "Mutation.updateAiSchedule":
+		if e.ComplexityRoot.Mutation.UpdateAiSchedule == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateAiSchedule_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdateAiSchedule(childComplexity, args["id"].(string), args["input"].(AiScheduleInput)), true
 	case "Mutation.updateFeed":
 		if e.ComplexityRoot.Mutation.UpdateFeed == nil {
 			break
@@ -6193,6 +6601,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AiRunAvailable(childComplexity), true
+	case "Query.aiSchedules":
+		if e.ComplexityRoot.Query.AiSchedules == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AiSchedules(childComplexity), true
 	case "Query.aiUsageReport":
 		if e.ComplexityRoot.Query.AiUsageReport == nil {
 			break
@@ -6204,6 +6618,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AiUsageReport(childComplexity, args["providerId"].(string), args["days"].(*int)), true
+	case "Query.aiVisionMine":
+		if e.ComplexityRoot.Query.AiVisionMine == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AiVisionMine(childComplexity), true
+	case "Query.aiVisionSettings":
+		if e.ComplexityRoot.Query.AiVisionSettings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AiVisionSettings(childComplexity), true
 	case "Query.appPasswords":
 		if e.ComplexityRoot.Query.AppPasswords == nil {
 			break
@@ -7473,6 +7899,9 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputAiModelChange,
 		ec.unmarshalInputAiModelOverrideInput,
 		ec.unmarshalInputAiProviderInput,
+		ec.unmarshalInputAiScheduleInput,
+		ec.unmarshalInputAiScheduleRuleInput,
+		ec.unmarshalInputAiVisionSettingsInput,
 		ec.unmarshalInputAssistantGroupInput,
 		ec.unmarshalInputClipPrefsInput,
 		ec.unmarshalInputDirectLinkInput,
@@ -9238,8 +9667,118 @@ type AiConversation {
   cost: [AiMoney!]!
   # 用过直连:那部分没经过服务器,没算进来
   direct: Boolean!
+  # 定时任务起的(doc/37 二);任务删了为 null
+  scheduleId: ID
   createdAt: Time!
   updatedAt: Time!
+}
+
+# ---------- 图片识字(doc/37 三) ----------
+
+# 识字能选的模型:启用的、资料里能看图的 OpenAI 兼容站点模型
+type AiVisionCandidate {
+  providerId: ID!
+  providerName: String!
+  model: String!
+  name: String!
+  price: AiPrice
+}
+
+type AiVisionStats {
+  # 已经识别过(有字或只有描述)
+  recognized: Int!
+  # 还在排队(含回填)
+  queued: Int!
+  # 今天识别了几张(站点合计;个人的是自己的文件)
+  today: Int!
+  # 连续失败三次不再试的
+  failed: Int!
+}
+
+# 管理员的站点设置
+type AiVisionSettings {
+  enabled: Boolean!
+  providerId: ID
+  model: String
+  # 每天最多识别几张(站点合计),默认 200
+  dailyLimit: Int!
+  # 按选的模型现在的价格估:识满一天大概花多少;没选或没有价格为 null
+  estimate: AiMoney
+  candidates: [AiVisionCandidate!]!
+  # 停着的原因(没选模型、模型或服务停用、今天的张数用完……);在跑为空串
+  paused: String!
+  stats: AiVisionStats!
+}
+
+input AiVisionSettingsInput {
+  enabled: Boolean!
+  providerId: ID
+  model: String
+  dailyLimit: Int!
+}
+
+# 个人:识别我的图片里的字(默认关:图片会发给模型服务)
+type AiVisionMine {
+  siteEnabled: Boolean!
+  enabled: Boolean!
+  # 自己的文件
+  stats: AiVisionStats!
+}
+
+# ---------- 助手的定时任务(doc/37 二) ----------
+
+enum AiScheduleKind { DAILY, WEEKLY, MONTHLY }
+
+type AiScheduleRule {
+  kind: AiScheduleKind!
+  # 「08:00」,按任务的时区
+  time: String!
+  # WEEKLY:1–7(周一到周日)
+  weekdays: [Int!]!
+  # MONTHLY:1–31(没有这天的月份用最后一天)
+  day: Int
+}
+
+input AiScheduleRuleInput {
+  kind: AiScheduleKind!
+  time: String!
+  weekdays: [Int!]
+  day: Int
+}
+
+type AiSchedule {
+  id: ID!
+  title: String!
+  # 要做的事,和平时问助手一样写
+  prompt: String!
+  # 服务删了为 null
+  providerId: ID
+  model: String!
+  rule: AiScheduleRule!
+  # 建的时候客户端给的 IANA 时区,如 Asia/Shanghai
+  tz: String!
+  enabled: Boolean!
+  # 下一次什么时候跑;停着为 null
+  nextRunAt: Time
+  lastRunAt: Time
+  # 上一次:QUEUED / RUNNING / WAITING(等你确认)/ DONE / FAILED / STOPPED / SKIPPED(模型停用跳过);没跑过为 null
+  lastStatus: String
+  lastError: String!
+  lastConversationId: ID
+  # 上一次花了多少(doc/41 的对话花费)
+  lastCost: [AiMoney!]!
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+input AiScheduleInput {
+  title: String!
+  prompt: String!
+  providerId: ID!
+  model: String!
+  rule: AiScheduleRuleInput!
+  tz: String!
+  enabled: Boolean = true
 }
 
 enum AiRunner { DEVICE, SERVER }
@@ -9275,6 +9814,11 @@ extend type Query {
   aiUsageReport(providerId: ID!, days: Int = 30): [AiUsageRow!]!
   # 站点默认模型(doc/40):没选过模型的设备用它;没设或已不可用为 null
   aiDefaultModel: AiModelRef
+  # 图片识字(doc/37 三):管理员看站点设置;每个人看自己的开关
+  aiVisionSettings: AiVisionSettings!
+  aiVisionMine: AiVisionMine!
+  # 定时任务(doc/37 二):自己的,按下次运行时间排
+  aiSchedules: [AiSchedule!]!
   # 选模型的收藏,「服务 id|模型 id」,跟账号走
   aiFavorites: [String!]!
   assistantAccess: AssistantAccess!
@@ -9320,6 +9864,16 @@ extend type Mutation {
   refreshAiBalance(id: ID!): AiProvider!
   # 这段对话用过直连(doc/41):那部分花费服务器算不到,界面上写「起」
   markAiConversationDirect(id: ID!): Boolean!
+  # 图片识字:管理员设站点的;每个人开关自己的
+  setAiVisionSettings(input: AiVisionSettingsInput!): AiVisionSettings!
+  setAiVisionMine(enabled: Boolean!): AiVisionMine!
+  # 定时任务:每人最多 20 个;最密每天一次
+  createAiSchedule(input: AiScheduleInput!): AiSchedule!
+  updateAiSchedule(id: ID!, input: AiScheduleInput!): AiSchedule!
+  setAiScheduleEnabled(id: ID!, enabled: Boolean!): AiSchedule!
+  deleteAiSchedule(id: ID!): Boolean!
+  # 现在跑一次(不改下次时间);正在跑的不能再起
+  runAiScheduleNow(id: ID!): AiSchedule!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
   # 整份替换(空串 = 清空),最多 64 KB
@@ -9587,6 +10141,8 @@ func (ec *executionContext) childFields_AiConversation(ctx context.Context, fiel
 		return ec.fieldContext_AiConversation_cost(ctx, field)
 	case "direct":
 		return ec.fieldContext_AiConversation_direct(ctx, field)
+	case "scheduleId":
+		return ec.fieldContext_AiConversation_scheduleId(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_AiConversation_createdAt(ctx, field)
 	case "updatedAt":
@@ -9747,6 +10303,58 @@ func (ec *executionContext) childFields_AiRun(ctx context.Context, field graphql
 	return nil, fmt.Errorf("no field named %q was found under type AiRun", field.Name)
 }
 
+func (ec *executionContext) childFields_AiSchedule(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_AiSchedule_id(ctx, field)
+	case "title":
+		return ec.fieldContext_AiSchedule_title(ctx, field)
+	case "prompt":
+		return ec.fieldContext_AiSchedule_prompt(ctx, field)
+	case "providerId":
+		return ec.fieldContext_AiSchedule_providerId(ctx, field)
+	case "model":
+		return ec.fieldContext_AiSchedule_model(ctx, field)
+	case "rule":
+		return ec.fieldContext_AiSchedule_rule(ctx, field)
+	case "tz":
+		return ec.fieldContext_AiSchedule_tz(ctx, field)
+	case "enabled":
+		return ec.fieldContext_AiSchedule_enabled(ctx, field)
+	case "nextRunAt":
+		return ec.fieldContext_AiSchedule_nextRunAt(ctx, field)
+	case "lastRunAt":
+		return ec.fieldContext_AiSchedule_lastRunAt(ctx, field)
+	case "lastStatus":
+		return ec.fieldContext_AiSchedule_lastStatus(ctx, field)
+	case "lastError":
+		return ec.fieldContext_AiSchedule_lastError(ctx, field)
+	case "lastConversationId":
+		return ec.fieldContext_AiSchedule_lastConversationId(ctx, field)
+	case "lastCost":
+		return ec.fieldContext_AiSchedule_lastCost(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_AiSchedule_createdAt(ctx, field)
+	case "updatedAt":
+		return ec.fieldContext_AiSchedule_updatedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiSchedule", field.Name)
+}
+
+func (ec *executionContext) childFields_AiScheduleRule(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_AiScheduleRule_kind(ctx, field)
+	case "time":
+		return ec.fieldContext_AiScheduleRule_time(ctx, field)
+	case "weekdays":
+		return ec.fieldContext_AiScheduleRule_weekdays(ctx, field)
+	case "day":
+		return ec.fieldContext_AiScheduleRule_day(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiScheduleRule", field.Name)
+}
+
 func (ec *executionContext) childFields_AiUsageRow(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "day":
@@ -9775,6 +10383,70 @@ func (ec *executionContext) childFields_AiUsageRow(ctx context.Context, field gr
 		return ec.fieldContext_AiUsageRow_estimated(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AiUsageRow", field.Name)
+}
+
+func (ec *executionContext) childFields_AiVisionCandidate(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "providerId":
+		return ec.fieldContext_AiVisionCandidate_providerId(ctx, field)
+	case "providerName":
+		return ec.fieldContext_AiVisionCandidate_providerName(ctx, field)
+	case "model":
+		return ec.fieldContext_AiVisionCandidate_model(ctx, field)
+	case "name":
+		return ec.fieldContext_AiVisionCandidate_name(ctx, field)
+	case "price":
+		return ec.fieldContext_AiVisionCandidate_price(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiVisionCandidate", field.Name)
+}
+
+func (ec *executionContext) childFields_AiVisionMine(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "siteEnabled":
+		return ec.fieldContext_AiVisionMine_siteEnabled(ctx, field)
+	case "enabled":
+		return ec.fieldContext_AiVisionMine_enabled(ctx, field)
+	case "stats":
+		return ec.fieldContext_AiVisionMine_stats(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiVisionMine", field.Name)
+}
+
+func (ec *executionContext) childFields_AiVisionSettings(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "enabled":
+		return ec.fieldContext_AiVisionSettings_enabled(ctx, field)
+	case "providerId":
+		return ec.fieldContext_AiVisionSettings_providerId(ctx, field)
+	case "model":
+		return ec.fieldContext_AiVisionSettings_model(ctx, field)
+	case "dailyLimit":
+		return ec.fieldContext_AiVisionSettings_dailyLimit(ctx, field)
+	case "estimate":
+		return ec.fieldContext_AiVisionSettings_estimate(ctx, field)
+	case "candidates":
+		return ec.fieldContext_AiVisionSettings_candidates(ctx, field)
+	case "paused":
+		return ec.fieldContext_AiVisionSettings_paused(ctx, field)
+	case "stats":
+		return ec.fieldContext_AiVisionSettings_stats(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiVisionSettings", field.Name)
+}
+
+func (ec *executionContext) childFields_AiVisionStats(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "recognized":
+		return ec.fieldContext_AiVisionStats_recognized(ctx, field)
+	case "queued":
+		return ec.fieldContext_AiVisionStats_queued(ctx, field)
+	case "today":
+		return ec.fieldContext_AiVisionStats_today(ctx, field)
+	case "failed":
+		return ec.fieldContext_AiVisionStats_failed(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiVisionStats", field.Name)
 }
 
 func (ec *executionContext) childFields_AppPassword(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -11873,6 +12545,20 @@ func (ec *executionContext) field_Mutation_createAiProvider_args(ctx context.Con
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_createAiSchedule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (AiScheduleInput, error) {
+			return ec.unmarshalNAiScheduleInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_createAppPassword_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -12108,6 +12794,20 @@ func (ec *executionContext) field_Mutation_deleteAiConversation_args(ctx context
 }
 
 func (ec *executionContext) field_Mutation_deleteAiProvider_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_deleteAiSchedule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
@@ -12839,6 +13539,20 @@ func (ec *executionContext) field_Mutation_revokeShare_args(ctx context.Context,
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_runAiScheduleNow_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_saveProgress_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -13020,6 +13734,56 @@ func (ec *executionContext) field_Mutation_setAiProviderState_args(ctx context.C
 		return nil, err
 	}
 	args["on"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setAiScheduleEnabled_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "enabled",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["enabled"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setAiVisionMine_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "enabled",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["enabled"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setAiVisionSettings_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (AiVisionSettingsInput, error) {
+			return ec.unmarshalNAiVisionSettingsInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionSettingsInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
 	return args, nil
 }
 
@@ -13457,6 +14221,28 @@ func (ec *executionContext) field_Mutation_updateAiProvider_args(ctx context.Con
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (AiProviderInput, error) {
 			return ec.unmarshalNAiProviderInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProviderInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_updateAiSchedule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (AiScheduleInput, error) {
+			return ec.unmarshalNAiScheduleInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -16759,6 +17545,29 @@ func (ec *executionContext) fieldContext_AiConversation_direct(_ context.Context
 	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
+func (ec *executionContext) _AiConversation_scheduleId(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiConversation_scheduleId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ScheduleID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiConversation_scheduleId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiConversation", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
 func (ec *executionContext) _AiConversation_createdAt(ctx context.Context, field graphql.CollectedField, obj *AiConversation) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -18118,6 +18927,484 @@ func (ec *executionContext) fieldContext_AiRun_finishedAt(_ context.Context, fie
 	return graphql.NewScalarFieldContext("AiRun", field, false, false, errors.New("field of type Time does not have child fields"))
 }
 
+func (ec *executionContext) _AiSchedule_id(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_title(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_title(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Title, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_prompt(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_prompt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Prompt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_prompt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_providerId(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_providerId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_providerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_model(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_model(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Model, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_rule(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_rule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Rule, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiScheduleRule) graphql.Marshaler {
+			return ec.marshalNAiScheduleRule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleRule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_rule(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiSchedule",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiScheduleRule(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiSchedule_tz(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_tz(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Tz, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_tz(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_enabled(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_nextRunAt(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_nextRunAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NextRunAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_nextRunAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_lastRunAt(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_lastRunAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastRunAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_lastRunAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_lastStatus(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_lastStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastStatus, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_lastStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_lastError(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_lastError(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastError, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_lastError(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_lastConversationId(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_lastConversationId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastConversationID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_lastConversationId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_lastCost(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_lastCost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastCost, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiMoney) graphql.Marshaler {
+			return ec.marshalNAiMoney2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoneyᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_lastCost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiSchedule",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiSchedule_createdAt(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AiSchedule_updatedAt(ctx context.Context, field graphql.CollectedField, obj *AiSchedule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiSchedule_updatedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UpdatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiSchedule_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiSchedule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AiScheduleRule_kind(ctx context.Context, field graphql.CollectedField, obj *AiScheduleRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiScheduleRule_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v AiScheduleKind) graphql.Marshaler {
+			return ec.marshalNAiScheduleKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiScheduleRule_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiScheduleRule", field, false, false, errors.New("field of type AiScheduleKind does not have child fields"))
+}
+
+func (ec *executionContext) _AiScheduleRule_time(ctx context.Context, field graphql.CollectedField, obj *AiScheduleRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiScheduleRule_time(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Time, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiScheduleRule_time(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiScheduleRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiScheduleRule_weekdays(ctx context.Context, field graphql.CollectedField, obj *AiScheduleRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiScheduleRule_weekdays(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Weekdays, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiScheduleRule_weekdays(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiScheduleRule", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AiScheduleRule_day(ctx context.Context, field graphql.CollectedField, obj *AiScheduleRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiScheduleRule_day(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Day, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiScheduleRule_day(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiScheduleRule", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
 func (ec *executionContext) _AiUsageRow_day(ctx context.Context, field graphql.CollectedField, obj *AiUsageRow) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -18392,6 +19679,511 @@ func (ec *executionContext) _AiUsageRow_estimated(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_AiUsageRow_estimated(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AiUsageRow", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionCandidate_providerId(ctx context.Context, field graphql.CollectedField, obj *AiVisionCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionCandidate_providerId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionCandidate_providerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionCandidate", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionCandidate_providerName(ctx context.Context, field graphql.CollectedField, obj *AiVisionCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionCandidate_providerName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionCandidate_providerName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionCandidate", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionCandidate_model(ctx context.Context, field graphql.CollectedField, obj *AiVisionCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionCandidate_model(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Model, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionCandidate_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionCandidate", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionCandidate_name(ctx context.Context, field graphql.CollectedField, obj *AiVisionCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionCandidate_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionCandidate_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionCandidate", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionCandidate_price(ctx context.Context, field graphql.CollectedField, obj *AiVisionCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionCandidate_price(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Price, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiPrice) graphql.Marshaler {
+			return ec.marshalOAiPrice2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiPrice(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionCandidate_price(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiVisionCandidate",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiPrice(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiVisionMine_siteEnabled(ctx context.Context, field graphql.CollectedField, obj *AiVisionMine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionMine_siteEnabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SiteEnabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionMine_siteEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionMine", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionMine_enabled(ctx context.Context, field graphql.CollectedField, obj *AiVisionMine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionMine_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionMine_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionMine", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionMine_stats(ctx context.Context, field graphql.CollectedField, obj *AiVisionMine) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionMine_stats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiVisionStats) graphql.Marshaler {
+			return ec.marshalNAiVisionStats2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionStats(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionMine_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiVisionMine",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiVisionStats(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiVisionSettings_enabled(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionSettings", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionSettings_providerId(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_providerId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_providerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionSettings", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionSettings_model(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_model(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Model, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionSettings", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionSettings_dailyLimit(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_dailyLimit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DailyLimit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_dailyLimit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionSettings", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionSettings_estimate(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_estimate(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Estimate, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiMoney) graphql.Marshaler {
+			return ec.marshalOAiMoney2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoney(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_estimate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiVisionSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiVisionSettings_candidates(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_candidates(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Candidates, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiVisionCandidate) graphql.Marshaler {
+			return ec.marshalNAiVisionCandidate2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionCandidateᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_candidates(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiVisionSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiVisionCandidate(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiVisionSettings_paused(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_paused(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Paused, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_paused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionSettings", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionSettings_stats(ctx context.Context, field graphql.CollectedField, obj *AiVisionSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionSettings_stats(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stats, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiVisionStats) graphql.Marshaler {
+			return ec.marshalNAiVisionStats2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionStats(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionSettings_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiVisionSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiVisionStats(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AiVisionStats_recognized(ctx context.Context, field graphql.CollectedField, obj *AiVisionStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionStats_recognized(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Recognized, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionStats_recognized(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionStats", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionStats_queued(ctx context.Context, field graphql.CollectedField, obj *AiVisionStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionStats_queued(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Queued, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionStats_queued(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionStats", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionStats_today(ctx context.Context, field graphql.CollectedField, obj *AiVisionStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionStats_today(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Today, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionStats_today(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionStats", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AiVisionStats_failed(ctx context.Context, field graphql.CollectedField, obj *AiVisionStats) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiVisionStats_failed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Failed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiVisionStats_failed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiVisionStats", field, false, false, errors.New("field of type Int does not have child fields"))
 }
 
 func (ec *executionContext) _AppPassword_id(ctx context.Context, field graphql.CollectedField, obj *AppPassword) (ret graphql.Marshaler) {
@@ -30053,6 +31845,314 @@ func (ec *executionContext) fieldContext_Mutation_markAiConversationDirect(ctx c
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_setAiVisionSettings(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAiVisionSettings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAiVisionSettings(ctx, fc.Args["input"].(AiVisionSettingsInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiVisionSettings) graphql.Marshaler {
+			return ec.marshalNAiVisionSettings2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAiVisionSettings(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiVisionSettings(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAiVisionSettings_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setAiVisionMine(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAiVisionMine(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAiVisionMine(ctx, fc.Args["enabled"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiVisionMine) graphql.Marshaler {
+			return ec.marshalNAiVisionMine2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionMine(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAiVisionMine(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiVisionMine(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAiVisionMine_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_createAiSchedule(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_createAiSchedule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CreateAiSchedule(ctx, fc.Args["input"].(AiScheduleInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiSchedule) graphql.Marshaler {
+			return ec.marshalNAiSchedule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiSchedule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_createAiSchedule(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiSchedule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_createAiSchedule_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_updateAiSchedule(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updateAiSchedule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdateAiSchedule(ctx, fc.Args["id"].(string), fc.Args["input"].(AiScheduleInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiSchedule) graphql.Marshaler {
+			return ec.marshalNAiSchedule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiSchedule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updateAiSchedule(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiSchedule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateAiSchedule_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setAiScheduleEnabled(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAiScheduleEnabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAiScheduleEnabled(ctx, fc.Args["id"].(string), fc.Args["enabled"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiSchedule) graphql.Marshaler {
+			return ec.marshalNAiSchedule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiSchedule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAiScheduleEnabled(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiSchedule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAiScheduleEnabled_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_deleteAiSchedule(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_deleteAiSchedule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeleteAiSchedule(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_deleteAiSchedule(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteAiSchedule_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_runAiScheduleNow(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_runAiScheduleNow(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RunAiScheduleNow(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiSchedule) graphql.Marshaler {
+			return ec.marshalNAiSchedule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiSchedule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_runAiScheduleNow(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiSchedule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_runAiScheduleNow_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_setAssistantAccess(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -35708,6 +37808,102 @@ func (ec *executionContext) fieldContext_Query_aiDefaultModel(_ context.Context,
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_aiVisionSettings(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_aiVisionSettings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AiVisionSettings(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiVisionSettings) graphql.Marshaler {
+			return ec.marshalNAiVisionSettings2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_aiVisionSettings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiVisionSettings(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_aiVisionMine(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_aiVisionMine(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AiVisionMine(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiVisionMine) graphql.Marshaler {
+			return ec.marshalNAiVisionMine2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionMine(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_aiVisionMine(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiVisionMine(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_aiSchedules(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_aiSchedules(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AiSchedules(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiSchedule) graphql.Marshaler {
+			return ec.marshalNAiSchedule2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_aiSchedules(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiSchedule(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_aiFavorites(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -39794,6 +41990,184 @@ func (ec *executionContext) unmarshalInputAiProviderInput(ctx context.Context, o
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputAiScheduleInput(ctx context.Context, obj any) (AiScheduleInput, error) {
+	var it AiScheduleInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	if _, present := asMap["enabled"]; !present {
+		asMap["enabled"] = true
+	}
+
+	fieldsInOrder := [...]string{"title", "prompt", "providerId", "model", "rule", "tz", "enabled"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "title":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("title"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Title = data
+		case "prompt":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("prompt"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Prompt = data
+		case "providerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ProviderID = data
+		case "model":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("model"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Model = data
+		case "rule":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("rule"))
+			data, err := ec.unmarshalNAiScheduleRuleInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleRuleInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Rule = data
+		case "tz":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("tz"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Tz = data
+		case "enabled":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("enabled"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Enabled = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputAiScheduleRuleInput(ctx context.Context, obj any) (AiScheduleRuleInput, error) {
+	var it AiScheduleRuleInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"kind", "time", "weekdays", "day"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "kind":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("kind"))
+			data, err := ec.unmarshalNAiScheduleKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleKind(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Kind = data
+		case "time":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("time"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Time = data
+		case "weekdays":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("weekdays"))
+			data, err := ec.unmarshalOInt2ᚕintᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Weekdays = data
+		case "day":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("day"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Day = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputAiVisionSettingsInput(ctx context.Context, obj any) (AiVisionSettingsInput, error) {
+	var it AiVisionSettingsInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"enabled", "providerId", "model", "dailyLimit"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "enabled":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("enabled"))
+			data, err := ec.unmarshalNBoolean2bool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Enabled = data
+		case "providerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ProviderID = data
+		case "model":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("model"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Model = data
+		case "dailyLimit":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("dailyLimit"))
+			data, err := ec.unmarshalNInt2int(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DailyLimit = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputAssistantGroupInput(ctx context.Context, obj any) (AssistantGroupInput, error) {
 	var it AssistantGroupInput
 	if obj == nil {
@@ -41348,6 +43722,11 @@ func (ec *executionContext) _AiConversation(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "scheduleId":
+			out.Values[i] = ec._AiConversation_scheduleId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "createdAt":
 			out.Values[i] = ec._AiConversation_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -41918,6 +44297,172 @@ func (ec *executionContext) _AiRun(ctx context.Context, sel ast.SelectionSet, ob
 	return out
 }
 
+var aiScheduleImplementors = []string{"AiSchedule"}
+
+func (ec *executionContext) _AiSchedule(ctx context.Context, sel ast.SelectionSet, obj *AiSchedule) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiScheduleImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiSchedule")
+		case "id":
+			out.Values[i] = ec._AiSchedule_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._AiSchedule_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "prompt":
+			out.Values[i] = ec._AiSchedule_prompt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "providerId":
+			out.Values[i] = ec._AiSchedule_providerId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "model":
+			out.Values[i] = ec._AiSchedule_model(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rule":
+			out.Values[i] = ec._AiSchedule_rule(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tz":
+			out.Values[i] = ec._AiSchedule_tz(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "enabled":
+			out.Values[i] = ec._AiSchedule_enabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nextRunAt":
+			out.Values[i] = ec._AiSchedule_nextRunAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastRunAt":
+			out.Values[i] = ec._AiSchedule_lastRunAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastStatus":
+			out.Values[i] = ec._AiSchedule_lastStatus(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastError":
+			out.Values[i] = ec._AiSchedule_lastError(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lastConversationId":
+			out.Values[i] = ec._AiSchedule_lastConversationId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastCost":
+			out.Values[i] = ec._AiSchedule_lastCost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._AiSchedule_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updatedAt":
+			out.Values[i] = ec._AiSchedule_updatedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var aiScheduleRuleImplementors = []string{"AiScheduleRule"}
+
+func (ec *executionContext) _AiScheduleRule(ctx context.Context, sel ast.SelectionSet, obj *AiScheduleRule) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiScheduleRuleImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiScheduleRule")
+		case "kind":
+			out.Values[i] = ec._AiScheduleRule_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "time":
+			out.Values[i] = ec._AiScheduleRule_time(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "weekdays":
+			out.Values[i] = ec._AiScheduleRule_weekdays(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "day":
+			out.Values[i] = ec._AiScheduleRule_day(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var aiUsageRowImplementors = []string{"AiUsageRow"}
 
 func (ec *executionContext) _AiUsageRow(ctx context.Context, sel ast.SelectionSet, obj *AiUsageRow) graphql.Marshaler {
@@ -41987,6 +44532,238 @@ func (ec *executionContext) _AiUsageRow(ctx context.Context, sel ast.SelectionSe
 			}
 		case "estimated":
 			out.Values[i] = ec._AiUsageRow_estimated(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var aiVisionCandidateImplementors = []string{"AiVisionCandidate"}
+
+func (ec *executionContext) _AiVisionCandidate(ctx context.Context, sel ast.SelectionSet, obj *AiVisionCandidate) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiVisionCandidateImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiVisionCandidate")
+		case "providerId":
+			out.Values[i] = ec._AiVisionCandidate_providerId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "providerName":
+			out.Values[i] = ec._AiVisionCandidate_providerName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "model":
+			out.Values[i] = ec._AiVisionCandidate_model(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._AiVisionCandidate_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "price":
+			out.Values[i] = ec._AiVisionCandidate_price(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var aiVisionMineImplementors = []string{"AiVisionMine"}
+
+func (ec *executionContext) _AiVisionMine(ctx context.Context, sel ast.SelectionSet, obj *AiVisionMine) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiVisionMineImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiVisionMine")
+		case "siteEnabled":
+			out.Values[i] = ec._AiVisionMine_siteEnabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "enabled":
+			out.Values[i] = ec._AiVisionMine_enabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stats":
+			out.Values[i] = ec._AiVisionMine_stats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var aiVisionSettingsImplementors = []string{"AiVisionSettings"}
+
+func (ec *executionContext) _AiVisionSettings(ctx context.Context, sel ast.SelectionSet, obj *AiVisionSettings) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiVisionSettingsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiVisionSettings")
+		case "enabled":
+			out.Values[i] = ec._AiVisionSettings_enabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "providerId":
+			out.Values[i] = ec._AiVisionSettings_providerId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "model":
+			out.Values[i] = ec._AiVisionSettings_model(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "dailyLimit":
+			out.Values[i] = ec._AiVisionSettings_dailyLimit(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "estimate":
+			out.Values[i] = ec._AiVisionSettings_estimate(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "candidates":
+			out.Values[i] = ec._AiVisionSettings_candidates(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "paused":
+			out.Values[i] = ec._AiVisionSettings_paused(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stats":
+			out.Values[i] = ec._AiVisionSettings_stats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var aiVisionStatsImplementors = []string{"AiVisionStats"}
+
+func (ec *executionContext) _AiVisionStats(ctx context.Context, sel ast.SelectionSet, obj *AiVisionStats) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiVisionStatsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiVisionStats")
+		case "recognized":
+			out.Values[i] = ec._AiVisionStats_recognized(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "queued":
+			out.Values[i] = ec._AiVisionStats_queued(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "today":
+			out.Values[i] = ec._AiVisionStats_today(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "failed":
+			out.Values[i] = ec._AiVisionStats_failed(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -46113,6 +48890,55 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "setAiVisionSettings":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAiVisionSettings(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setAiVisionMine":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAiVisionMine(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createAiSchedule":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_createAiSchedule(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updateAiSchedule":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateAiSchedule(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setAiScheduleEnabled":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAiScheduleEnabled(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteAiSchedule":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteAiSchedule(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "runAiScheduleNow":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_runAiScheduleNow(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "setAssistantAccess":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_setAssistantAccess(ctx, field)
@@ -49179,6 +52005,72 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "aiVisionSettings":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_aiVisionSettings(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "aiVisionMine":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_aiVisionMine(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "aiSchedules":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_aiSchedules(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "aiFavorites":
 			field := field
 
@@ -51414,6 +54306,66 @@ func (ec *executionContext) marshalNAiRunner2githubᚗcomᚋyophonᚋgopanᚋser
 	return v
 }
 
+func (ec *executionContext) marshalNAiSchedule2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiSchedule(ctx context.Context, sel ast.SelectionSet, v AiSchedule) graphql.Marshaler {
+	return ec._AiSchedule(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAiSchedule2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleᚄ(ctx context.Context, sel ast.SelectionSet, v []*AiSchedule) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAiSchedule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiSchedule(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAiSchedule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiSchedule(ctx context.Context, sel ast.SelectionSet, v *AiSchedule) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiSchedule(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNAiScheduleInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleInput(ctx context.Context, v any) (AiScheduleInput, error) {
+	res, err := ec.unmarshalInputAiScheduleInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNAiScheduleKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleKind(ctx context.Context, v any) (AiScheduleKind, error) {
+	var res AiScheduleKind
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAiScheduleKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleKind(ctx context.Context, sel ast.SelectionSet, v AiScheduleKind) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNAiScheduleRule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleRule(ctx context.Context, sel ast.SelectionSet, v *AiScheduleRule) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiScheduleRule(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNAiScheduleRuleInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleRuleInput(ctx context.Context, v any) (*AiScheduleRuleInput, error) {
+	res, err := ec.unmarshalInputAiScheduleRuleInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) marshalNAiUsageRow2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiUsageRowᚄ(ctx context.Context, sel ast.SelectionSet, v []*AiUsageRow) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -51438,6 +54390,75 @@ func (ec *executionContext) marshalNAiUsageRow2ᚖgithubᚗcomᚋyophonᚋgopan�
 		return graphql.Null
 	}
 	return ec._AiUsageRow(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAiVisionCandidate2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionCandidateᚄ(ctx context.Context, sel ast.SelectionSet, v []*AiVisionCandidate) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAiVisionCandidate2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionCandidate(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAiVisionCandidate2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionCandidate(ctx context.Context, sel ast.SelectionSet, v *AiVisionCandidate) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiVisionCandidate(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAiVisionMine2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionMine(ctx context.Context, sel ast.SelectionSet, v AiVisionMine) graphql.Marshaler {
+	return ec._AiVisionMine(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAiVisionMine2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionMine(ctx context.Context, sel ast.SelectionSet, v *AiVisionMine) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiVisionMine(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAiVisionSettings2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionSettings(ctx context.Context, sel ast.SelectionSet, v AiVisionSettings) graphql.Marshaler {
+	return ec._AiVisionSettings(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAiVisionSettings2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionSettings(ctx context.Context, sel ast.SelectionSet, v *AiVisionSettings) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiVisionSettings(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNAiVisionSettingsInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionSettingsInput(ctx context.Context, v any) (AiVisionSettingsInput, error) {
+	res, err := ec.unmarshalInputAiVisionSettingsInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAiVisionStats2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiVisionStats(ctx context.Context, sel ast.SelectionSet, v *AiVisionStats) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiVisionStats(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNAppPassword2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAppPasswordᚄ(ctx context.Context, sel ast.SelectionSet, v []*AppPassword) graphql.Marshaler {
@@ -53871,6 +56892,13 @@ func (ec *executionContext) marshalOAiModelRef2ᚖgithubᚗcomᚋyophonᚋgopan�
 	return ec._AiModelRef(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalOAiMoney2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoney(ctx context.Context, sel ast.SelectionSet, v *AiMoney) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AiMoney(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalOAiPrice2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiPrice(ctx context.Context, sel ast.SelectionSet, v *AiPrice) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -54053,6 +57081,41 @@ func (ec *executionContext) marshalOID2ᚖstring(ctx context.Context, sel ast.Se
 	_ = ctx
 	res := graphql.MarshalString(*v)
 	return res
+}
+
+func (ec *executionContext) unmarshalOInt2ᚕintᚄ(ctx context.Context, v any) ([]int, error) {
+	if v == nil {
+		return nil, nil
+	}
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]int, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNInt2int(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalOInt2ᚕintᚄ(ctx context.Context, sel ast.SelectionSet, v []int) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := make(graphql.Array, len(v))
+	for i := range v {
+		ret[i] = ec.marshalNInt2int(ctx, sel, v[i])
+	}
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalOInt2ᚖint(ctx context.Context, v any) (*int, error) {

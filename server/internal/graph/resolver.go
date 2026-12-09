@@ -22,12 +22,12 @@ type Resolver struct {
 	Collects  *service.Collects
 	// ShareUploads 分享访客的上传(doc/32 一)
 	ShareUploads *service.ShareUploads
-	Content   *service.ContentSearch
-	Jobs      *service.Jobs
-	Archives  *service.Archives
-	Media     *service.Media
-	Notify    *service.Notifier
-	Links     *service.Links
+	Content      *service.ContentSearch
+	Jobs         *service.Jobs
+	Archives     *service.Archives
+	Media        *service.Media
+	Notify       *service.Notifier
+	Links        *service.Links
 
 	Activities *service.Activities
 	Space      *service.Space
@@ -42,4 +42,7 @@ type Resolver struct {
 	Assistant *service.Assistant
 	// AIRuns 助手在服务器上运行(doc/34)
 	AIRuns *service.AIRuns
+	// 图片识字、定时任务(doc/37)
+	AIVision    *service.AIVision
+	AISchedules *service.AISchedules
 }

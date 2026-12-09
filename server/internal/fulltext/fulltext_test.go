@@ -254,3 +254,35 @@ func TestPDFText(t *testing.T) {
 		t.Fatal("坏 PDF 应报错")
 	}
 }
+
+// 真跑 pdftoppm 渲前几页(图片识字看扫描件,doc/37 三;本机或 CI 装了才测)。
+func TestPDFPages(t *testing.T) {
+	bin, err := exec.LookPath("pdftoppm")
+	if err != nil {
+		t.Skip("没有 pdftoppm,跳过")
+	}
+	dir := t.TempDir()
+	seven := filepath.Join(dir, "seven.pdf")
+	if err := os.WriteFile(seven, fulltexttest.PDF("one", "two", "three", "four", "five", "six", "seven"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pages, err := PDFPages(context.Background(), bin, seven, 400, 5)
+	if err != nil || len(pages) != 5 {
+		t.Fatalf("seven pages, first 5: %d %v", len(pages), err)
+	}
+	for i, p := range pages {
+		if len(p) < 3 || p[0] != 0xff || p[1] != 0xd8 {
+			t.Fatalf("page %d is not a JPEG", i+1)
+		}
+	}
+	two := filepath.Join(dir, "two.pdf")
+	_ = os.WriteFile(two, fulltexttest.PDF("a", "b"), 0o600)
+	if pages, err := PDFPages(context.Background(), bin, two, 400, 5); err != nil || len(pages) != 2 {
+		t.Fatalf("two pages: %d %v", len(pages), err)
+	}
+	bad := filepath.Join(dir, "bad.pdf")
+	_ = os.WriteFile(bad, []byte("%PDF-1.4\nnot really"), 0o600)
+	if _, err := PDFPages(context.Background(), bin, bad, 400, 5); err == nil {
+		t.Fatal("坏 PDF 应报错")
+	}
+}

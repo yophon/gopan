@@ -27,6 +27,7 @@ import { useBreakpoints } from '@/composables/breakpoints'
 import { useLinksEnabled } from '@/composables/links'
 import NodeActionSheet from '@/components/nodes/NodeActionSheet.vue'
 import AdminAiProviders from '@/components/assistant/AdminAiProviders.vue'
+import AdminAiVision from '@/components/assistant/AdminAiVision.vue'
 import type { SheetItem } from '@/components/nodes/types'
 
 type AdminUser = AdminUsersQuery['adminUsers'][number]
@@ -396,6 +397,7 @@ const retryMutation = useMutation({
     </div>
 
     <AdminAiProviders />
+    <AdminAiVision />
 
     <div class="toolbar">
       <el-button type="primary" :icon="Plus" @click="createVisible = true">新建用户</el-button>

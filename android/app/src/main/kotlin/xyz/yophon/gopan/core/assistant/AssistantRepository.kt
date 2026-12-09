@@ -19,6 +19,19 @@ import xyz.yophon.gopan.graphql.StartAiRunMutation
 import xyz.yophon.gopan.graphql.StopAiRunMutation
 import xyz.yophon.gopan.graphql.type.AiRunner
 import xyz.yophon.gopan.graphql.AddAiModelsMutation
+import xyz.yophon.gopan.graphql.AiSchedulesQuery
+import xyz.yophon.gopan.graphql.AiVisionMineQuery
+import xyz.yophon.gopan.graphql.CreateAiScheduleMutation
+import xyz.yophon.gopan.graphql.DeleteAiScheduleMutation
+import xyz.yophon.gopan.graphql.RunAiScheduleNowMutation
+import xyz.yophon.gopan.graphql.SetAiScheduleEnabledMutation
+import xyz.yophon.gopan.graphql.SetAiVisionMineMutation
+import xyz.yophon.gopan.graphql.UpdateAiScheduleMutation
+import xyz.yophon.gopan.graphql.fragment.AiScheduleFields
+import xyz.yophon.gopan.graphql.fragment.AiVisionMineFields
+import xyz.yophon.gopan.graphql.type.AiScheduleInput
+import xyz.yophon.gopan.graphql.type.AiScheduleKind
+import xyz.yophon.gopan.graphql.type.AiScheduleRuleInput
 import xyz.yophon.gopan.graphql.AiPickerPrefsQuery
 import xyz.yophon.gopan.graphql.AiProviderModelsQuery
 import xyz.yophon.gopan.graphql.AiProvidersQuery
@@ -115,6 +128,8 @@ data class AiConversationRow(
     val runner: String = "DEVICE",
     val runStatus: String? = null,
     val usage: AiConversationUsage = AiConversationUsage(),
+    /** 定时任务起的(doc/37 二);任务删了为 null */
+    val scheduleId: String? = null,
 )
 
 /** 一笔钱(doc/41):按币种分开,不换算 */
@@ -129,6 +144,51 @@ data class AiConversationUsage(
     val cachedTokens: Long = 0,
     val cost: List<AiMoney> = emptyList(),
     val direct: Boolean = false,
+)
+
+/** 图片识字的进度(doc/37 三);个人的是自己的文件 */
+@Immutable
+data class AiVisionStats(val recognized: Int = 0, val queued: Int = 0, val today: Int = 0, val failed: Int = 0)
+
+/** 识别我的图片里的字:[siteEnabled] 管理员打开了站点的识字,[enabled] 自己打开了 */
+@Immutable
+data class AiVisionMine(val siteEnabled: Boolean, val enabled: Boolean, val stats: AiVisionStats = AiVisionStats())
+
+/** 定时任务的规则(doc/37 二):[kind] DAILY / WEEKLY / MONTHLY;[time]「08:00」;[weekdays] 1–7(周一到周日);[day] 1–31 */
+@Immutable
+data class AiScheduleRule(val kind: String, val time: String, val weekdays: List<Int> = emptyList(), val day: Int? = null)
+
+/**
+ * 一个定时任务。[lastStatus]:QUEUED / RUNNING / WAITING / DONE / FAILED / STOPPED / SKIPPED,没跑过为 null;
+ * 时间是服务端的 RFC 3339 字符串。
+ */
+@Immutable
+data class AiSchedule(
+    val id: String,
+    val title: String,
+    val prompt: String,
+    val providerId: String?,
+    val model: String,
+    val rule: AiScheduleRule,
+    val tz: String,
+    val enabled: Boolean,
+    val nextRunAt: String? = null,
+    val lastRunAt: String? = null,
+    val lastStatus: String? = null,
+    val lastError: String = "",
+    val lastConversationId: String? = null,
+    val lastCost: List<AiMoney> = emptyList(),
+)
+
+/** 新建 / 修改定时任务;[tz] 用设备的时区 */
+data class AiScheduleDraft(
+    val title: String,
+    val prompt: String,
+    val providerId: String,
+    val model: String,
+    val rule: AiScheduleRule,
+    val tz: String,
+    val enabled: Boolean = true,
 )
 
 /** 服务器上跑的一轮(doc/34);[status] 小写(queued / running / waiting / done / failed / stopped),[approval] 是确认卡的 JSON */
@@ -209,6 +269,18 @@ interface AssistantRepository {
     // 长期记忆(doc/38):一份 Markdown,助手自己记,这里看、改、清空
     suspend fun memory(): String
     suspend fun setMemory(content: String)
+
+    // 图片识字(doc/37 三):自己的开关
+    suspend fun visionMine(): AiVisionMine
+    suspend fun setVisionMine(enabled: Boolean): AiVisionMine
+
+    // 定时任务(doc/37 二):改完返回改完的那一个
+    suspend fun schedules(): List<AiSchedule>
+    suspend fun createSchedule(draft: AiScheduleDraft): AiSchedule
+    suspend fun updateSchedule(id: String, draft: AiScheduleDraft): AiSchedule
+    suspend fun setScheduleEnabled(id: String, enabled: Boolean): AiSchedule
+    suspend fun deleteSchedule(id: String)
+    suspend fun runScheduleNow(id: String): AiSchedule
 }
 
 @Singleton
@@ -282,7 +354,7 @@ class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloCl
 
     override suspend fun conversations(): List<AiConversationRow> =
         apollo.query(AiConversationsQuery(limit = Optional.present(100))).execute().requireData().aiConversations.map {
-            AiConversationRow(it.id, it.title, it.providerId, it.model, it.updatedAt, it.runner.rawValue, it.runStatus?.rawValue, it.aiConversationUsageFields.usage())
+            AiConversationRow(it.id, it.title, it.providerId, it.model, it.updatedAt, it.runner.rawValue, it.runStatus?.rawValue, it.aiConversationUsageFields.usage(), it.scheduleId)
         }
 
     override suspend fun conversationUsage(id: String): AiConversationUsage =
@@ -345,6 +417,69 @@ class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloCl
     override suspend fun setMemory(content: String) {
         apollo.mutation(SetAiMemoryMutation(content)).execute().requireData()
     }
+
+    private fun AiVisionMineFields.mine() = AiVisionMine(
+        siteEnabled,
+        enabled,
+        AiVisionStats(stats.recognized, stats.queued, stats.today, stats.failed),
+    )
+
+    override suspend fun visionMine(): AiVisionMine =
+        apollo.query(AiVisionMineQuery()).execute().requireData().aiVisionMine.aiVisionMineFields.mine()
+
+    override suspend fun setVisionMine(enabled: Boolean): AiVisionMine =
+        apollo.mutation(SetAiVisionMineMutation(enabled)).execute().requireData().setAiVisionMine.aiVisionMineFields.mine()
+
+    private fun AiScheduleFields.schedule() = AiSchedule(
+        id = id,
+        title = title,
+        prompt = prompt,
+        providerId = providerId,
+        model = model,
+        rule = AiScheduleRule(rule.kind.rawValue, rule.time, rule.weekdays, rule.day),
+        tz = tz,
+        enabled = enabled,
+        nextRunAt = nextRunAt,
+        lastRunAt = lastRunAt,
+        lastStatus = lastStatus,
+        lastError = lastError,
+        lastConversationId = lastConversationId,
+        lastCost = lastCost.map { AiMoney(it.amount, it.currency) },
+    )
+
+    private fun AiScheduleDraft.input() = AiScheduleInput(
+        title = title,
+        prompt = prompt,
+        providerId = providerId,
+        model = model,
+        rule = AiScheduleRuleInput(
+            kind = AiScheduleKind.safeValueOf(rule.kind),
+            time = rule.time,
+            weekdays = if (rule.kind == "WEEKLY") Optional.present(rule.weekdays) else Optional.absent(),
+            day = if (rule.kind == "MONTHLY") Optional.presentIfNotNull(rule.day) else Optional.absent(),
+        ),
+        tz = tz,
+        enabled = Optional.present(enabled),
+    )
+
+    override suspend fun schedules(): List<AiSchedule> =
+        apollo.query(AiSchedulesQuery()).execute().requireData().aiSchedules.map { it.aiScheduleFields.schedule() }
+
+    override suspend fun createSchedule(draft: AiScheduleDraft): AiSchedule =
+        apollo.mutation(CreateAiScheduleMutation(draft.input())).execute().requireData().createAiSchedule.aiScheduleFields.schedule()
+
+    override suspend fun updateSchedule(id: String, draft: AiScheduleDraft): AiSchedule =
+        apollo.mutation(UpdateAiScheduleMutation(id, draft.input())).execute().requireData().updateAiSchedule.aiScheduleFields.schedule()
+
+    override suspend fun setScheduleEnabled(id: String, enabled: Boolean): AiSchedule =
+        apollo.mutation(SetAiScheduleEnabledMutation(id, enabled)).execute().requireData().setAiScheduleEnabled.aiScheduleFields.schedule()
+
+    override suspend fun deleteSchedule(id: String) {
+        apollo.mutation(DeleteAiScheduleMutation(id)).execute().requireData()
+    }
+
+    override suspend fun runScheduleNow(id: String): AiSchedule =
+        apollo.mutation(RunAiScheduleNowMutation(id)).execute().requireData().runAiScheduleNow.aiScheduleFields.schedule()
 
     override suspend fun nodesByPaths(paths: List<String>): List<RefNode> =
         apollo.query(NodesByPathsQuery(paths)).execute().requireData().nodesByPaths.map {

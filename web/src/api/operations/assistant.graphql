@@ -196,6 +196,7 @@ fragment AiConversationFields on AiConversation {
   cachedTokens
   cost { amount currency }
   direct
+  scheduleId
   createdAt
   updatedAt
 }
@@ -310,4 +311,91 @@ query AiMemory($name: String) {
 
 mutation SetAiMemory($name: String, $content: String!) {
   setAiMemory(name: $name, content: $content)
+}
+
+# ---------- 图片识字(doc/37 三) ----------
+
+fragment AiVisionStatsFields on AiVisionStats {
+  recognized
+  queued
+  today
+  failed
+}
+
+fragment AiVisionSettingsFields on AiVisionSettings {
+  enabled
+  providerId
+  model
+  dailyLimit
+  estimate { amount currency }
+  candidates { providerId providerName model name price { input output cacheRead currency } }
+  paused
+  stats { ...AiVisionStatsFields }
+}
+
+fragment AiVisionMineFields on AiVisionMine {
+  siteEnabled
+  enabled
+  stats { ...AiVisionStatsFields }
+}
+
+query AiVisionSettings {
+  aiVisionSettings { ...AiVisionSettingsFields }
+}
+
+mutation SetAiVisionSettings($input: AiVisionSettingsInput!) {
+  setAiVisionSettings(input: $input) { ...AiVisionSettingsFields }
+}
+
+query AiVisionMine {
+  aiVisionMine { ...AiVisionMineFields }
+}
+
+mutation SetAiVisionMine($enabled: Boolean!) {
+  setAiVisionMine(enabled: $enabled) { ...AiVisionMineFields }
+}
+
+# ---------- 定时任务(doc/37 二) ----------
+
+fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule { kind time weekdays day }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost { amount currency }
+  createdAt
+  updatedAt
+}
+
+query AiSchedules {
+  aiSchedules { ...AiScheduleFields }
+}
+
+mutation CreateAiSchedule($input: AiScheduleInput!) {
+  createAiSchedule(input: $input) { ...AiScheduleFields }
+}
+
+mutation UpdateAiSchedule($id: ID!, $input: AiScheduleInput!) {
+  updateAiSchedule(id: $id, input: $input) { ...AiScheduleFields }
+}
+
+mutation SetAiScheduleEnabled($id: ID!, $enabled: Boolean!) {
+  setAiScheduleEnabled(id: $id, enabled: $enabled) { ...AiScheduleFields }
+}
+
+mutation DeleteAiSchedule($id: ID!) {
+  deleteAiSchedule(id: $id)
+}
+
+mutation RunAiScheduleNow($id: ID!) {
+  runAiScheduleNow(id: $id) { ...AiScheduleFields }
 }

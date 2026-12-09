@@ -10,6 +10,8 @@ import { errorText } from '@/api/errors'
 import {
   AiMemoryDocument,
   AiProvidersDocument,
+  AiVisionMineDocument,
+  SetAiVisionMineDocument,
   DeleteAiProviderDocument,
   ReorderAiProvidersDocument,
   SetAiMemoryDocument,
@@ -23,10 +25,12 @@ import { formatBalance, healthState, healthTitle, hostOf, modelCountText } from 
 import { formatRelative } from '@/utils/format'
 import AiProviderDrawer from './AiProviderDrawer.vue'
 import AiProviderForm from './AiProviderForm.vue'
+import AiSchedules from './AiSchedules.vue'
+import { visionProgress } from '@/assistant/vision'
 
 /** 助手设置:助手记得的(doc/38)、连接方式(这台设备)、自己的模型服务;权限在「MCP 访问」里 */
 const visible = defineModel<boolean>({ required: true })
-const emit = defineEmits<{ (e: 'mode', mode: ConnectionMode): void }>()
+const emit = defineEmits<{ (e: 'mode', mode: ConnectionMode): void; (e: 'open-conversation', id: string): void }>()
 
 const router = useRouter()
 const queryClient = useQueryClient()
@@ -139,6 +143,39 @@ async function saveMemory() {
 }
 
 const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : String(n))
+
+// ---------- 图片识字(doc/37 三):识别我的图片里的字,默认关(图片会发给模型服务) ----------
+const { data: visionData } = useQuery({ queryKey: ['aiVisionMine'], queryFn: () => request(AiVisionMineDocument), enabled: visible })
+const vision = computed(() => visionData.value?.aiVisionMine ?? null)
+const visionSaving = ref(false)
+async function setVision(on: boolean) {
+  if (on) {
+    try {
+      await ElMessageBox.confirm(
+        '打开后,你传的图片、截图和扫描件会发给管理员选的模型服务,识别里面的字和图上是什么,结果进内容搜索。以前传的会从新到旧慢慢补。',
+        '识别我的图片里的字',
+        { confirmButtonText: '打开', cancelButtonText: '取消', type: 'info' },
+      )
+    } catch {
+      return
+    }
+  }
+  visionSaving.value = true
+  try {
+    const res = await request(SetAiVisionMineDocument, { enabled: on })
+    queryClient.setQueryData(['aiVisionMine'], { aiVisionMine: res.setAiVisionMine })
+  } catch (err) {
+    ElMessage.error(getErrorMessage(err) ?? errorText(err, on ? '没打开' : '没关掉'))
+  } finally {
+    visionSaving.value = false
+  }
+}
+
+// 定时任务里点「打开上次的对话」:关掉设置,交给面板打开
+function openConversation(id: string) {
+  visible.value = false
+  emit('open-conversation', id)
+}
 </script>
 
 <template>
@@ -228,6 +265,26 @@ const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : St
       <el-button :icon="Plus" @click="add">添加</el-button>
     </section>
 
+    <section v-if="vision" class="block">
+      <h4 class="with-switch">
+        识别我的图片里的字
+        <el-switch
+          :model-value="vision.enabled && vision.siteEnabled"
+          :disabled="!vision.siteEnabled"
+          :loading="visionSaving"
+          @update:model-value="(v) => setVision(v as boolean)"
+        />
+      </h4>
+      <p v-if="!vision.siteEnabled" class="note">管理员还没打开图片识字(在「管理 → 图片识字」)。</p>
+      <p v-else-if="vision.enabled" class="note">{{ visionProgress(vision.stats) }}。识别出的字进内容搜索,搜「发票」能找到发票照片。</p>
+      <p v-else class="note">截图、照片、扫描件里的字现在搜不到;打开后交给模型识别。图片会发给模型服务。</p>
+    </section>
+
+    <section class="block">
+      <h4>定时任务</h4>
+      <AiSchedules :active="visible" @open-conversation="openConversation" />
+    </section>
+
     <template #footer>
       <el-button @click="openPermissions">权限设置</el-button>
       <el-button type="primary" @click="visible = false">完成</el-button>
@@ -244,6 +301,11 @@ const fmt = (n: number) => (n >= 10000 ? `${Math.round(n / 1000) / 10} 万` : St
 h4 {
   margin: 0 0 8px;
   font-size: 14px;
+}
+.with-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .note {
   margin: 6px 0 0;

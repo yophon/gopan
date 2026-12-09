@@ -44,6 +44,8 @@ const (
 	EvAssistantProviderOff = "assistant_provider_off"
 	// 模型服务余额快用完(doc/41):同上
 	EvAssistantBalanceLow = "assistant_balance_low"
+	// 定时任务做完 / 出错 / 没跑(doc/37 二)
+	EvAssistantScheduleDone = "assistant_schedule_done"
 )
 
 const (
@@ -75,6 +77,7 @@ var EventKinds = []EventKind{
 	{EvNoteReminder, "便签提醒到点(DeskNote)", true, false},
 	{EvAssistantProviderOff, "模型服务自动停用(key 失效、欠费)", true, false},
 	{EvAssistantBalanceLow, "模型服务余额不足", true, false},
+	{EvAssistantScheduleDone, "定时任务做完 / 出错", true, false},
 	{EvBackup, "备份异常", true, true},
 }
 

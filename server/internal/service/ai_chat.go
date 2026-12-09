@@ -40,8 +40,10 @@ type AIConversation struct {
 	CachedTokens int64
 	Cost         map[string]float64
 	Direct       bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// ScheduleID 定时任务起的(doc/37 二);任务删了为空
+	ScheduleID *uuid.UUID
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type AIChats struct {
@@ -51,12 +53,12 @@ type AIChats struct {
 func NewAIChats(pool *pgxpool.Pool) *AIChats { return &AIChats{pool: pool} }
 
 const aiConvCols = `id, title, provider_id, model, entries, runner, input_tokens, output_tokens, cached_tokens, cost, direct,
-	created_at, updated_at`
+	schedule_id, created_at, updated_at`
 
 func scanAIConv(row pgx.Row) (AIConversation, error) {
 	var c AIConversation
 	err := row.Scan(&c.ID, &c.Title, &c.ProviderID, &c.Model, &c.Entries, &c.Runner,
-		&c.InputTokens, &c.OutputTokens, &c.CachedTokens, &c.Cost, &c.Direct, &c.CreatedAt, &c.UpdatedAt)
+		&c.InputTokens, &c.OutputTokens, &c.CachedTokens, &c.Cost, &c.Direct, &c.ScheduleID, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
 

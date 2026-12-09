@@ -46,7 +46,7 @@ func (q *Queries) ContentIndexStats(ctx context.Context) ([]ContentIndexStatsRow
 const countBlobsNeedingText = `-- name: CountBlobsNeedingText :one
 SELECT count(*)::bigint FROM blobs b
 LEFT JOIN blob_texts bt ON bt.blob_id = b.id
-WHERE b.verified AND b.ref_count > 0 AND (bt.blob_id IS NULL OR bt.extractor < $1)
+WHERE b.verified AND b.ref_count > 0 AND (bt.blob_id IS NULL OR (bt.extractor < $1 AND bt.method <> 'vision'))
 `
 
 func (q *Queries) CountBlobsNeedingText(ctx context.Context, extractor int32) (int64, error) {
@@ -57,7 +57,7 @@ func (q *Queries) CountBlobsNeedingText(ctx context.Context, extractor int32) (i
 }
 
 const getBlobText = `-- name: GetBlobText :one
-SELECT blob_id, status, extractor, content, terms, page_starts, updated_at FROM blob_texts WHERE blob_id = $1
+SELECT blob_id, status, extractor, content, terms, page_starts, updated_at, method, vision_attempts FROM blob_texts WHERE blob_id = $1
 `
 
 func (q *Queries) GetBlobText(ctx context.Context, blobID uuid.UUID) (BlobText, error) {
@@ -71,6 +71,8 @@ func (q *Queries) GetBlobText(ctx context.Context, blobID uuid.UUID) (BlobText, 
 		&i.Terms,
 		&i.PageStarts,
 		&i.UpdatedAt,
+		&i.Method,
+		&i.VisionAttempts,
 	)
 	return i, err
 }
@@ -80,7 +82,7 @@ SELECT b.id FROM blobs b
 LEFT JOIN blob_texts bt ON bt.blob_id = b.id
 LEFT JOIN tasks t ON t.blob_id = b.id AND t.kind = 'extract_text'
 WHERE b.verified AND b.ref_count > 0
-  AND (bt.blob_id IS NULL OR bt.extractor < $1)
+  AND (bt.blob_id IS NULL OR (bt.extractor < $1 AND bt.method <> 'vision'))
   AND (t.id IS NULL OR t.status = 'done')
 ORDER BY b.created_at DESC
 LIMIT $2
@@ -398,6 +400,7 @@ VALUES ($1, $2, $3, $4, $5, $6, now())
 ON CONFLICT (blob_id) DO UPDATE
 SET status = EXCLUDED.status, extractor = EXCLUDED.extractor, content = EXCLUDED.content,
     terms = EXCLUDED.terms, page_starts = EXCLUDED.page_starts, updated_at = now()
+WHERE blob_texts.method <> 'vision'
 `
 
 type UpsertBlobTextParams struct {
@@ -409,6 +412,7 @@ type UpsertBlobTextParams struct {
 	PageStarts []int32
 }
 
+// 模型识别出来的字(method = vision,doc/37 三)不被文字提取覆盖:提取器升级重提时图片只会得到「不支持」
 func (q *Queries) UpsertBlobText(ctx context.Context, arg UpsertBlobTextParams) error {
 	_, err := q.db.Exec(ctx, upsertBlobText,
 		arg.BlobID,

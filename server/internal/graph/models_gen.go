@@ -145,6 +145,7 @@ type AiConversation struct {
 	CachedTokens int64        `json:"cachedTokens"`
 	Cost         []*AiMoney   `json:"cost"`
 	Direct       bool         `json:"direct"`
+	ScheduleID   *string      `json:"scheduleId,omitempty"`
 	CreatedAt    time.Time    `json:"createdAt"`
 	UpdatedAt    time.Time    `json:"updatedAt"`
 }
@@ -258,6 +259,49 @@ type AiRun struct {
 	FinishedAt     *time.Time  `json:"finishedAt,omitempty"`
 }
 
+type AiSchedule struct {
+	ID                 string          `json:"id"`
+	Title              string          `json:"title"`
+	Prompt             string          `json:"prompt"`
+	ProviderID         *string         `json:"providerId,omitempty"`
+	Model              string          `json:"model"`
+	Rule               *AiScheduleRule `json:"rule"`
+	Tz                 string          `json:"tz"`
+	Enabled            bool            `json:"enabled"`
+	NextRunAt          *time.Time      `json:"nextRunAt,omitempty"`
+	LastRunAt          *time.Time      `json:"lastRunAt,omitempty"`
+	LastStatus         *string         `json:"lastStatus,omitempty"`
+	LastError          string          `json:"lastError"`
+	LastConversationID *string         `json:"lastConversationId,omitempty"`
+	LastCost           []*AiMoney      `json:"lastCost"`
+	CreatedAt          time.Time       `json:"createdAt"`
+	UpdatedAt          time.Time       `json:"updatedAt"`
+}
+
+type AiScheduleInput struct {
+	Title      string               `json:"title"`
+	Prompt     string               `json:"prompt"`
+	ProviderID string               `json:"providerId"`
+	Model      string               `json:"model"`
+	Rule       *AiScheduleRuleInput `json:"rule"`
+	Tz         string               `json:"tz"`
+	Enabled    *bool                `json:"enabled,omitempty"`
+}
+
+type AiScheduleRule struct {
+	Kind     AiScheduleKind `json:"kind"`
+	Time     string         `json:"time"`
+	Weekdays []int          `json:"weekdays"`
+	Day      *int           `json:"day,omitempty"`
+}
+
+type AiScheduleRuleInput struct {
+	Kind     AiScheduleKind `json:"kind"`
+	Time     string         `json:"time"`
+	Weekdays []int          `json:"weekdays,omitempty"`
+	Day      *int           `json:"day,omitempty"`
+}
+
 type AiUsageRow struct {
 	Day          string   `json:"day"`
 	UserID       string   `json:"userId"`
@@ -271,6 +315,45 @@ type AiUsageRow struct {
 	Cost         *float64 `json:"cost,omitempty"`
 	Currency     *string  `json:"currency,omitempty"`
 	Estimated    bool     `json:"estimated"`
+}
+
+type AiVisionCandidate struct {
+	ProviderID   string   `json:"providerId"`
+	ProviderName string   `json:"providerName"`
+	Model        string   `json:"model"`
+	Name         string   `json:"name"`
+	Price        *AiPrice `json:"price,omitempty"`
+}
+
+type AiVisionMine struct {
+	SiteEnabled bool           `json:"siteEnabled"`
+	Enabled     bool           `json:"enabled"`
+	Stats       *AiVisionStats `json:"stats"`
+}
+
+type AiVisionSettings struct {
+	Enabled    bool                 `json:"enabled"`
+	ProviderID *string              `json:"providerId,omitempty"`
+	Model      *string              `json:"model,omitempty"`
+	DailyLimit int                  `json:"dailyLimit"`
+	Estimate   *AiMoney             `json:"estimate,omitempty"`
+	Candidates []*AiVisionCandidate `json:"candidates"`
+	Paused     string               `json:"paused"`
+	Stats      *AiVisionStats       `json:"stats"`
+}
+
+type AiVisionSettingsInput struct {
+	Enabled    bool    `json:"enabled"`
+	ProviderID *string `json:"providerId,omitempty"`
+	Model      *string `json:"model,omitempty"`
+	DailyLimit int     `json:"dailyLimit"`
+}
+
+type AiVisionStats struct {
+	Recognized int `json:"recognized"`
+	Queued     int `json:"queued"`
+	Today      int `json:"today"`
+	Failed     int `json:"failed"`
 }
 
 type AppPassword struct {
@@ -1573,6 +1656,63 @@ func (e *AiRunner) UnmarshalJSON(b []byte) error {
 }
 
 func (e AiRunner) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type AiScheduleKind string
+
+const (
+	AiScheduleKindDaily   AiScheduleKind = "DAILY"
+	AiScheduleKindWeekly  AiScheduleKind = "WEEKLY"
+	AiScheduleKindMonthly AiScheduleKind = "MONTHLY"
+)
+
+var AllAiScheduleKind = []AiScheduleKind{
+	AiScheduleKindDaily,
+	AiScheduleKindWeekly,
+	AiScheduleKindMonthly,
+}
+
+func (e AiScheduleKind) IsValid() bool {
+	switch e {
+	case AiScheduleKindDaily, AiScheduleKindWeekly, AiScheduleKindMonthly:
+		return true
+	}
+	return false
+}
+
+func (e AiScheduleKind) String() string {
+	return string(e)
+}
+
+func (e *AiScheduleKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AiScheduleKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AiScheduleKind", str)
+	}
+	return nil
+}
+
+func (e AiScheduleKind) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AiScheduleKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AiScheduleKind) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

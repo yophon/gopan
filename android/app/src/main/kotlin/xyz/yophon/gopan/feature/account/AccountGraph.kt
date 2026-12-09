@@ -98,7 +98,17 @@ fun NavGraphBuilder.accountGraph(navController: NavController, onOpenPreview: (n
                 onOpenPreview = { id -> entry.ifResumed { onOpenPreview(id) } },
             )
         }
-        composable<Routes.AssistantSettings> { entry -> AssistantSettingsScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
+        composable<Routes.AssistantSettings> { entry ->
+            AssistantSettingsScreen(
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+                // 定时任务上一次的对话:换掉下面的助手页,打开那段
+                onOpenConversation = { id ->
+                    entry.ifResumed {
+                        navController.navigate(Routes.Assistant(conversation = id)) { popUpTo<Routes.Assistant> { inclusive = true } }
+                    }
+                },
+            )
+        }
         composable<Routes.Admin> { entry -> AdminScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
         composable<Routes.CrashLogs> { entry -> CrashLogScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
         composable<Routes.Licenses> { entry -> LicensesScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }

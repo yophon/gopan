@@ -94,6 +94,8 @@ query AiConversations($limit: Int) {
     updatedAt
     runner
     runStatus
+    # 定时任务起的(doc/37 二):对话记录里标「定时」
+    scheduleId
     ...AiConversationUsageFields
   }
 }
@@ -168,4 +170,61 @@ query AiMemory {
 
 mutation SetAiMemory($content: String!) {
   setAiMemory(content: $content)
+}
+
+# 图片识字(doc/37 三):自己的开关;站点的设置在网页
+fragment AiVisionMineFields on AiVisionMine {
+  siteEnabled
+  enabled
+  stats { recognized queued today failed }
+}
+
+query AiVisionMine {
+  aiVisionMine { ...AiVisionMineFields }
+}
+
+mutation SetAiVisionMine($enabled: Boolean!) {
+  setAiVisionMine(enabled: $enabled) { ...AiVisionMineFields }
+}
+
+# 定时任务(doc/37 二)
+fragment AiScheduleFields on AiSchedule {
+  id
+  title
+  prompt
+  providerId
+  model
+  rule { kind time weekdays day }
+  tz
+  enabled
+  nextRunAt
+  lastRunAt
+  lastStatus
+  lastError
+  lastConversationId
+  lastCost { amount currency }
+}
+
+query AiSchedules {
+  aiSchedules { ...AiScheduleFields }
+}
+
+mutation CreateAiSchedule($input: AiScheduleInput!) {
+  createAiSchedule(input: $input) { ...AiScheduleFields }
+}
+
+mutation UpdateAiSchedule($id: ID!, $input: AiScheduleInput!) {
+  updateAiSchedule(id: $id, input: $input) { ...AiScheduleFields }
+}
+
+mutation SetAiScheduleEnabled($id: ID!, $enabled: Boolean!) {
+  setAiScheduleEnabled(id: $id, enabled: $enabled) { ...AiScheduleFields }
+}
+
+mutation DeleteAiSchedule($id: ID!) {
+  deleteAiSchedule(id: $id)
+}
+
+mutation RunAiScheduleNow($id: ID!) {
+  runAiScheduleNow(id: $id) { ...AiScheduleFields }
 }

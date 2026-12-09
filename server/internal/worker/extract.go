@@ -103,6 +103,9 @@ func (w *Pool) saveText(ctx context.Context, blob store.Blob, res extracted) err
 		return err
 	}
 	slog.Info("text extracted", "sha256", blob.Sha256, "status", p.Status, "bytes", len(p.Content), "terms", len(p.Terms))
+	if w.vision != nil && (p.Status == "unsupported" || p.Status == "empty") {
+		w.vision(ctx, blob.ID) // 图片、扫描件:打开了识字的人的文件就排上(doc/37 三)
+	}
 	return nil
 }
 

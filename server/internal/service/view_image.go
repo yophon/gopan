@@ -147,3 +147,76 @@ func (s *Uploads) pdfFirstPage(ctx context.Context, key string, size int64, maxP
 	}
 	return imaging.Decode(bytes.NewReader(jpg))
 }
+
+// BlobImages 一份内容给模型识字用的图(doc/37 三):图片一张(派生的 thumb2048,还没生成就拿原图现缩);
+// PDF 渲染前 maxPages 页,每页一张。都是长边不超过 maxPx 的 JPEG。name 用来判断类型(和预览一样看名字和 mime)。
+// 别的类型报 NOT_IMAGE;预览图还没生成报 NOT_READY(稍后再来)。
+func (s *Uploads) BlobImages(ctx context.Context, blobID uuid.UUID, name string, maxPx, maxPages int) ([][]byte, error) {
+	blob, err := s.q.GetBlob(ctx, blobID)
+	if err != nil {
+		return nil, err
+	}
+	mime, size := blob.Mime, blob.Size
+	switch ClassifyPreview(name, &mime, &size) {
+	case PvImage:
+		var src image.Image
+		key := ""
+		if ds, err := s.q.GetDerivatives(ctx, blob.ID); err == nil {
+			for _, d := range ds {
+				if d.Kind == "thumb2048" {
+					key = d.MinioKey
+				}
+			}
+		}
+		switch {
+		case key != "":
+			src, err = s.decodeObject(ctx, key)
+		case size <= maxViewOriginal:
+			src, err = s.decodeObject(ctx, objstore.BlobKey(blob.Sha256))
+		default:
+			return nil, errf("NOT_READY", "这张图还没生成预览图")
+		}
+		if err != nil {
+			return nil, errf("NOT_READY", "这张图解不开或还没生成预览图")
+		}
+		b := src.Bounds()
+		if b.Dx() > maxPx || b.Dy() > maxPx {
+			src = imaging.Fit(src, maxPx, maxPx, imaging.Lanczos)
+		}
+		var buf bytes.Buffer
+		if err := imaging.Encode(&buf, src, imaging.JPEG, imaging.JPEGQuality(80)); err != nil {
+			return nil, err
+		}
+		return [][]byte{buf.Bytes()}, nil
+	case PvPDF:
+		if s.pdftoppm == "" {
+			return nil, errf("NOT_IMAGE", "本站没装 PDF 渲染工具")
+		}
+		if size > maxViewPDF {
+			return nil, errf("NOT_IMAGE", "超过 200 MB 的 PDF 不识")
+		}
+		r, err := s.obj.Open(ctx, objstore.BlobKey(blob.Sha256))
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		f, err := os.CreateTemp("", "gopan-vision-*.pdf")
+		if err != nil {
+			return nil, err
+		}
+		defer os.Remove(f.Name())
+		_, err = io.Copy(f, io.LimitReader(r, maxViewPDF+1))
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return nil, err
+		}
+		pages, err := fulltext.PDFPages(ctx, s.pdftoppm, f.Name(), maxPx, maxPages)
+		if err != nil {
+			return nil, errf("NOT_IMAGE", "PDF 渲染失败")
+		}
+		return pages, nil
+	}
+	return nil, errf("NOT_IMAGE", "不是图片或 PDF")
+}

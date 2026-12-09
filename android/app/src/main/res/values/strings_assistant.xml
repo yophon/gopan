@@ -101,4 +101,37 @@
     <string name="assistant_images_too_large">图片太大了,少发几张</string>
     <string name="assistant_ref_gone">(已不在)</string>
     <string name="assistant_ref_root">我的文件</string>
+
+    <!-- 图片识字(doc/37 三):自己的开关;站点设置在网页 -->
+    <string name="assistant_vision_title">图片识字</string>
+    <string name="assistant_vision_mine">识别我的图片里的字</string>
+    <string name="assistant_vision_site_off">管理员还没打开图片识字</string>
+    <string name="assistant_vision_progress">截图、照片、扫描件里的字能被内容搜索搜到 · 已识别 %1$d 张,排队 %2$d 张</string>
+    <string name="assistant_vision_confirm_title">打开图片识字?</string>
+    <string name="assistant_vision_confirm_message">你的图片(截图、照片、扫描件)会发给站点的模型服务识别里面的字,识别出来的字进内容搜索。关掉后不再识别新的,已经识别的留着。</string>
+    <string name="assistant_vision_confirm">打开</string>
+    <!-- 定时任务(doc/37 二) -->
+    <string name="assistant_schedules_title">定时任务</string>
+    <string name="assistant_schedules_no_runner">服务器上没装运行环境,定时任务跑不了</string>
+    <string name="assistant_schedules_hint">写一句要做的事和什么时候做,到点由服务器跑,做完通知你</string>
+    <string name="assistant_schedule_add">新建定时任务</string>
+    <string name="assistant_schedule_edit">修改定时任务</string>
+    <string name="assistant_schedule_delete_title">删除定时任务</string>
+    <string name="assistant_schedule_delete_message">删除「%1$s」?以前跑出来的对话还在对话记录里。</string>
+    <string name="assistant_schedule_next">下次 %1$s</string>
+    <string name="assistant_schedule_last">上次%1$s</string>
+    <string name="assistant_schedule_actions">更多</string>
+    <string name="assistant_schedule_run_now">现在跑一次</string>
+    <string name="assistant_schedule_open_last">打开上次的对话</string>
+    <string name="assistant_schedule_started">开始跑了,做完会通知你</string>
+    <string name="assistant_schedule_pick_model">选模型</string>
+    <string name="assistant_schedule_prompt">要做的事</string>
+    <string name="assistant_schedule_prompt_hint">和平时问助手一样写,比如「把下载里的文件按类型归档」</string>
+    <string name="assistant_schedule_daily">每天</string>
+    <string name="assistant_schedule_weekly">每周</string>
+    <string name="assistant_schedule_monthly">每月</string>
+    <string name="assistant_schedule_day">每月几号</string>
+    <string name="assistant_schedule_day_hint">1–31;没有这天的月份在最后一天跑</string>
+    <string name="assistant_schedule_time">几点(按这台设备的时区)</string>
+    <string name="assistant_history_scheduled">定时</string>
 </resources>

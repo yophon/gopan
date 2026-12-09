@@ -1676,8 +1676,118 @@ type AiConversation {
   cost: [AiMoney!]!
   # 用过直连:那部分没经过服务器,没算进来
   direct: Boolean!
+  # 定时任务起的(doc/37 二);任务删了为 null
+  scheduleId: ID
   createdAt: Time!
   updatedAt: Time!
+}
+
+# ---------- 图片识字(doc/37 三) ----------
+
+# 识字能选的模型:启用的、资料里能看图的 OpenAI 兼容站点模型
+type AiVisionCandidate {
+  providerId: ID!
+  providerName: String!
+  model: String!
+  name: String!
+  price: AiPrice
+}
+
+type AiVisionStats {
+  # 已经识别过(有字或只有描述)
+  recognized: Int!
+  # 还在排队(含回填)
+  queued: Int!
+  # 今天识别了几张(站点合计;个人的是自己的文件)
+  today: Int!
+  # 连续失败三次不再试的
+  failed: Int!
+}
+
+# 管理员的站点设置
+type AiVisionSettings {
+  enabled: Boolean!
+  providerId: ID
+  model: String
+  # 每天最多识别几张(站点合计),默认 200
+  dailyLimit: Int!
+  # 按选的模型现在的价格估:识满一天大概花多少;没选或没有价格为 null
+  estimate: AiMoney
+  candidates: [AiVisionCandidate!]!
+  # 停着的原因(没选模型、模型或服务停用、今天的张数用完……);在跑为空串
+  paused: String!
+  stats: AiVisionStats!
+}
+
+input AiVisionSettingsInput {
+  enabled: Boolean!
+  providerId: ID
+  model: String
+  dailyLimit: Int!
+}
+
+# 个人:识别我的图片里的字(默认关:图片会发给模型服务)
+type AiVisionMine {
+  siteEnabled: Boolean!
+  enabled: Boolean!
+  # 自己的文件
+  stats: AiVisionStats!
+}
+
+# ---------- 助手的定时任务(doc/37 二) ----------
+
+enum AiScheduleKind { DAILY, WEEKLY, MONTHLY }
+
+type AiScheduleRule {
+  kind: AiScheduleKind!
+  # 「08:00」,按任务的时区
+  time: String!
+  # WEEKLY:1–7(周一到周日)
+  weekdays: [Int!]!
+  # MONTHLY:1–31(没有这天的月份用最后一天)
+  day: Int
+}
+
+input AiScheduleRuleInput {
+  kind: AiScheduleKind!
+  time: String!
+  weekdays: [Int!]
+  day: Int
+}
+
+type AiSchedule {
+  id: ID!
+  title: String!
+  # 要做的事,和平时问助手一样写
+  prompt: String!
+  # 服务删了为 null
+  providerId: ID
+  model: String!
+  rule: AiScheduleRule!
+  # 建的时候客户端给的 IANA 时区,如 Asia/Shanghai
+  tz: String!
+  enabled: Boolean!
+  # 下一次什么时候跑;停着为 null
+  nextRunAt: Time
+  lastRunAt: Time
+  # 上一次:QUEUED / RUNNING / WAITING(等你确认)/ DONE / FAILED / STOPPED / SKIPPED(模型停用跳过);没跑过为 null
+  lastStatus: String
+  lastError: String!
+  lastConversationId: ID
+  # 上一次花了多少(doc/41 的对话花费)
+  lastCost: [AiMoney!]!
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+input AiScheduleInput {
+  title: String!
+  prompt: String!
+  providerId: ID!
+  model: String!
+  rule: AiScheduleRuleInput!
+  tz: String!
+  enabled: Boolean = true
 }
 
 enum AiRunner { DEVICE, SERVER }
@@ -1713,6 +1823,11 @@ extend type Query {
   aiUsageReport(providerId: ID!, days: Int = 30): [AiUsageRow!]!
   # 站点默认模型(doc/40):没选过模型的设备用它;没设或已不可用为 null
   aiDefaultModel: AiModelRef
+  # 图片识字(doc/37 三):管理员看站点设置;每个人看自己的开关
+  aiVisionSettings: AiVisionSettings!
+  aiVisionMine: AiVisionMine!
+  # 定时任务(doc/37 二):自己的,按下次运行时间排
+  aiSchedules: [AiSchedule!]!
   # 选模型的收藏,「服务 id|模型 id」,跟账号走
   aiFavorites: [String!]!
   assistantAccess: AssistantAccess!
@@ -1758,6 +1873,16 @@ extend type Mutation {
   refreshAiBalance(id: ID!): AiProvider!
   # 这段对话用过直连(doc/41):那部分花费服务器算不到,界面上写「起」
   markAiConversationDirect(id: ID!): Boolean!
+  # 图片识字:管理员设站点的;每个人开关自己的
+  setAiVisionSettings(input: AiVisionSettingsInput!): AiVisionSettings!
+  setAiVisionMine(enabled: Boolean!): AiVisionMine!
+  # 定时任务:每人最多 20 个;最密每天一次
+  createAiSchedule(input: AiScheduleInput!): AiSchedule!
+  updateAiSchedule(id: ID!, input: AiScheduleInput!): AiSchedule!
+  setAiScheduleEnabled(id: ID!, enabled: Boolean!): AiSchedule!
+  deleteAiSchedule(id: ID!): Boolean!
+  # 现在跑一次(不改下次时间);正在跑的不能再起
+  runAiScheduleNow(id: ID!): AiSchedule!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
   # 整份替换(空串 = 清空),最多 64 KB

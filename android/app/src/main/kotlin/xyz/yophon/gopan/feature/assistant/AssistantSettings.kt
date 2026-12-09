@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -13,17 +15,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -73,6 +81,10 @@ import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.assistant.AiModelRow
 import xyz.yophon.gopan.core.assistant.AiProvider
 import xyz.yophon.gopan.core.assistant.AiProviderDraft
+import xyz.yophon.gopan.core.assistant.AiSchedule
+import xyz.yophon.gopan.core.assistant.AiScheduleDraft
+import xyz.yophon.gopan.core.assistant.AiScheduleRule
+import xyz.yophon.gopan.core.assistant.AiVisionMine
 import xyz.yophon.gopan.core.assistant.AssistantAccess
 import xyz.yophon.gopan.core.assistant.AssistantRepository
 import xyz.yophon.gopan.core.prefs.UserPreferencesRepository
@@ -96,6 +108,12 @@ data class AssistantSettingsUi(
     val modelRows: List<AiModelRow>? = null,
     /** 正在从上游拉列表 */
     val syncing: Boolean = false,
+    /** 图片识字(doc/37 三):自己的开关;null = 还在取或服务端不支持 */
+    val vision: AiVisionMine? = null,
+    /** 定时任务(doc/37 二);null = 还在取 */
+    val schedules: List<AiSchedule>? = null,
+    /** 服务器上能不能跑(doc/34);定时任务要它。null = 还在取 */
+    val runAvailable: Boolean? = null,
 )
 
 /** 助手设置(doc/33 一):助手记得的(doc/38)、连接方式(按设备记)、自己的模型服务、助手能做什么(三态,与网页「Agent 接入 → 助手」同一份) */
@@ -118,6 +136,69 @@ class AssistantSettingsViewModel @Inject constructor(
             runCatching { repo.providers() }.onSuccess { p -> _ui.update { it.copy(providers = p) } }.onFailure(::fail)
             runCatching { repo.access() }.onSuccess { a -> _ui.update { it.copy(access = a) } }.onFailure(::fail)
             runCatching { repo.memory() }.onSuccess { m -> _ui.update { it.copy(memory = m) } }.onFailure(::fail)
+        }
+        // 识字和定时任务各取各的,一处出错不挡别的
+        viewModelScope.launch { runCatching { repo.visionMine() }.onSuccess { v -> _ui.update { it.copy(vision = v) } }.onFailure(::fail) }
+        viewModelScope.launch {
+            runCatching { repo.runAvailable() }.onSuccess { a -> _ui.update { it.copy(runAvailable = a) } }.onFailure { _ui.update { it.copy(runAvailable = false) } }
+        }
+        loadSchedules()
+    }
+
+    private fun loadSchedules() {
+        viewModelScope.launch {
+            runCatching { repo.schedules() }
+                .onSuccess { list -> _ui.update { it.copy(schedules = list) } }
+                .onFailure { e -> _ui.update { it.copy(schedules = it.schedules ?: emptyList()) }; fail(e) }
+        }
+    }
+
+    // ---------- 图片识字(doc/37 三):打开前界面上先确认一句「图片会发给模型服务」 ----------
+
+    fun setVision(enabled: Boolean) {
+        viewModelScope.launch {
+            runCatching { repo.setVisionMine(enabled) }.onSuccess { v -> _ui.update { it.copy(vision = v) } }.onFailure(::fail)
+        }
+    }
+
+    // ---------- 定时任务(doc/37 二) ----------
+
+    private fun replaceSchedule(s: AiSchedule) = _ui.update { u ->
+        val list = u.schedules.orEmpty()
+        u.copy(schedules = if (list.any { it.id == s.id }) list.map { if (it.id == s.id) s else it } else list + s)
+    }
+
+    fun saveSchedule(existing: AiSchedule?, draft: AiScheduleDraft) {
+        viewModelScope.launch {
+            runCatching { if (existing == null) repo.createSchedule(draft) else repo.updateSchedule(existing.id, draft) }
+                .onSuccess { replaceSchedule(it); loadSchedules() } // 重新取一次:按下次运行时间排
+                .onFailure(::fail)
+        }
+    }
+
+    /** 开关:先改界面,没改成再改回去 */
+    fun setScheduleEnabled(s: AiSchedule, on: Boolean) {
+        replaceSchedule(s.copy(enabled = on))
+        viewModelScope.launch {
+            runCatching { repo.setScheduleEnabled(s.id, on) }
+                .onSuccess(::replaceSchedule)
+                .onFailure { e -> replaceSchedule(s); fail(e) }
+        }
+    }
+
+    fun deleteSchedule(s: AiSchedule) {
+        viewModelScope.launch {
+            runCatching { repo.deleteSchedule(s.id) }
+                .onSuccess { _ui.update { u -> u.copy(schedules = u.schedules?.filterNot { it.id == s.id }) } }
+                .onFailure(::fail)
+        }
+    }
+
+    fun runScheduleNow(s: AiSchedule) {
+        viewModelScope.launch {
+            runCatching { repo.runScheduleNow(s.id) }
+                .onSuccess { n -> replaceSchedule(n); _ui.update { it.copy(message = context.getString(R.string.assistant_schedule_started)) } }
+                .onFailure(::fail)
         }
     }
 
@@ -225,13 +306,22 @@ class AssistantSettingsViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AssistantSettingsScreen(onBack: () -> Unit, viewModel: AssistantSettingsViewModel = hiltViewModel()) {
+fun AssistantSettingsScreen(
+    onBack: () -> Unit,
+    /** 打开定时任务上一次的对话(进助手页) */
+    onOpenConversation: (String) -> Unit = {},
+    viewModel: AssistantSettingsViewModel = hiltViewModel(),
+) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<AiProvider?>(null) }
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<AiProvider?>(null) }
     var outbound by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var visionConfirm by remember { mutableStateOf(false) }
+    var scheduleEditing by remember { mutableStateOf<AiSchedule?>(null) }
+    var scheduleAdding by remember { mutableStateOf(false) }
+    var scheduleDeleting by remember { mutableStateOf<AiSchedule?>(null) }
     LaunchedEffect(ui.message) { ui.message?.let { snackbar.showSnackbar(it); viewModel.messageShown() } }
 
     Scaffold(
@@ -312,6 +402,66 @@ fun AssistantSettingsScreen(onBack: () -> Unit, viewModel: AssistantSettingsView
                 )
             }
 
+            // 图片识字(doc/37 三):自己的开关;站点没打开时不能开(已经开着的还能关)
+            ui.vision?.let { v ->
+                item { Section(stringResource(R.string.assistant_vision_title)) }
+                item(key = "vision") {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.assistant_vision_mine)) },
+                        supportingContent = {
+                            Text(
+                                if (!v.siteEnabled) stringResource(R.string.assistant_vision_site_off)
+                                else stringResource(R.string.assistant_vision_progress, v.stats.recognized, v.stats.queued),
+                            )
+                        },
+                        trailingContent = {
+                            Switch(
+                                checked = v.enabled,
+                                enabled = v.siteEnabled || v.enabled,
+                                onCheckedChange = { on -> if (on) visionConfirm = true else viewModel.setVision(false) },
+                                modifier = Modifier.testTag("assistant_vision_mine"),
+                            )
+                        },
+                    )
+                }
+            }
+
+            // 定时任务(doc/37 二):到点由服务器跑;服务器没装运行环境就跑不了
+            item { Section(stringResource(R.string.assistant_schedules_title)) }
+            if (ui.runAvailable == false) {
+                item(key = "schedules-no-runner") {
+                    Text(
+                        stringResource(R.string.assistant_schedules_no_runner),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            } else {
+                items(ui.schedules.orEmpty(), key = { "sch" + it.id }) { sch ->
+                    ScheduleRow(
+                        schedule = sch,
+                        onToggle = { viewModel.setScheduleEnabled(sch, it) },
+                        onEdit = { scheduleEditing = sch },
+                        onRunNow = { viewModel.runScheduleNow(sch) },
+                        onOpenLast = sch.lastConversationId?.let { id -> { onOpenConversation(id) } },
+                        onDelete = { scheduleDeleting = sch },
+                    )
+                }
+                item(key = "schedule-add") {
+                    ListItem(
+                        leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                        headlineContent = { Text(stringResource(R.string.assistant_schedule_add)) },
+                        supportingContent = if (ui.schedules?.isEmpty() == true) {
+                            { Text(stringResource(R.string.assistant_schedules_hint)) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.clickable { scheduleAdding = true }.testTag("assistant_schedule_add"),
+                    )
+                }
+            }
+
             ui.access?.let { access ->
                 item { Section(stringResource(R.string.assistant_access_title)) }
                 item {
@@ -373,6 +523,37 @@ fun AssistantSettingsScreen(onBack: () -> Unit, viewModel: AssistantSettingsView
             destructive = true,
             onConfirm = { viewModel.delete(p); deleting = null },
             onDismiss = { deleting = null },
+        )
+    }
+    if (visionConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.assistant_vision_confirm_title),
+            text = stringResource(R.string.assistant_vision_confirm_message),
+            confirmText = stringResource(R.string.assistant_vision_confirm),
+            onConfirm = { viewModel.setVision(true); visionConfirm = false },
+            onDismiss = { visionConfirm = false },
+        )
+    }
+    if (scheduleAdding || scheduleEditing != null) {
+        ScheduleDialog(
+            existing = scheduleEditing,
+            providers = ui.providers.orEmpty(),
+            onDismiss = { scheduleAdding = false; scheduleEditing = null },
+            onSave = { draft ->
+                viewModel.saveSchedule(scheduleEditing, draft)
+                scheduleAdding = false
+                scheduleEditing = null
+            },
+        )
+    }
+    scheduleDeleting?.let { sch ->
+        ConfirmDialog(
+            title = stringResource(R.string.assistant_schedule_delete_title),
+            text = stringResource(R.string.assistant_schedule_delete_message, sch.title),
+            confirmText = stringResource(R.string.assistant_delete),
+            destructive = true,
+            onConfirm = { viewModel.deleteSchedule(sch); scheduleDeleting = null },
+            onDismiss = { scheduleDeleting = null },
         )
     }
     outbound?.let { (key, value) ->
@@ -606,3 +787,190 @@ private fun ModelsSheet(
         )
     }
 }
+
+/** 定时任务的一行:名字;规则和下次运行;上一次的结果和花费;开关和菜单 */
+@Composable
+private fun ScheduleRow(
+    schedule: AiSchedule,
+    onToggle: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onRunNow: () -> Unit,
+    onOpenLast: (() -> Unit)?,
+    onDelete: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(schedule.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Column {
+                val next = schedule.nextRunAt?.takeIf { schedule.enabled }?.let { stringResource(R.string.assistant_schedule_next, ScheduleLogic.formatRunAt(it)) }
+                Text(listOfNotNull(ScheduleLogic.ruleText(schedule.rule), next).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val status = ScheduleLogic.statusText(schedule.lastStatus)
+                if (status != null) {
+                    val failed = schedule.lastStatus == "FAILED" || schedule.lastStatus == "SKIPPED"
+                    val last = listOfNotNull(
+                        stringResource(R.string.assistant_schedule_last, status),
+                        schedule.lastRunAt?.let { ScheduleLogic.formatRunAt(it) },
+                        AssistantLogic.costText(xyz.yophon.gopan.core.assistant.AiConversationUsage(cost = schedule.lastCost)),
+                        schedule.lastError.takeIf { failed && it.isNotBlank() },
+                    ).joinToString(" · ")
+                    Text(
+                        last,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = schedule.enabled, onCheckedChange = onToggle, modifier = Modifier.testTag("assistant_schedule_on"))
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.assistant_schedule_actions)) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.assistant_schedule_run_now)) }, onClick = { menu = false; onRunNow() })
+                        if (onOpenLast != null) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.assistant_schedule_open_last)) }, onClick = { menu = false; onOpenLast() })
+                        }
+                        DropdownMenuItem(text = { Text(stringResource(R.string.assistant_delete)) }, onClick = { menu = false; onDelete() })
+                    }
+                }
+            }
+        },
+        modifier = Modifier.clickable(onClick = onEdit),
+    )
+}
+
+/**
+ * 新建 / 修改定时任务:名字、要做的事、每天 / 每周几 / 每月几号 + 时间、用哪个模型。
+ * 模型从能选的服务里挑(启用着的服务里启用的模型,和选模型面板一样);时区用设备的。
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ScheduleDialog(existing: AiSchedule?, providers: List<AiProvider>, onDismiss: () -> Unit, onSave: (AiScheduleDraft) -> Unit) {
+    val available = AssistantLogic.pickable(providers)
+    var title by remember { mutableStateOf(existing?.title.orEmpty()) }
+    var prompt by remember { mutableStateOf(existing?.prompt.orEmpty()) }
+    var kind by remember { mutableStateOf(existing?.rule?.kind ?: "DAILY") }
+    var time by remember { mutableStateOf(existing?.rule?.time ?: "08:00") }
+    var weekdays by remember { mutableStateOf(existing?.rule?.weekdays?.toSet() ?: setOf(1)) }
+    var day by remember { mutableStateOf((existing?.rule?.day ?: 1).toString()) }
+    // 选的模型:修改时用原来的(就算现在不在能选的里,也照原样显示,保存时服务端会说)
+    var pick by remember {
+        mutableStateOf(
+            existing?.let { e -> e.providerId?.let { it to e.model } }
+                ?: available.firstOrNull()?.let { p -> p.id to (p.models.firstOrNull() ?: "") },
+        )
+    }
+    var picking by remember { mutableStateOf(false) }
+    val rule = AiScheduleRule(kind, ScheduleLogic.normalizeTime(time) ?: time, weekdays.sorted(), ScheduleLogic.parseDay(day))
+    val error = ScheduleLogic.draftError(title, prompt, pick != null && pick!!.second.isNotEmpty(), rule)
+    val pickLabel = pick?.let { (pid, m) ->
+        val p = providers.firstOrNull { it.id == pid }
+        if (p == null) m else "${p.name} · ${p.info(m)?.name ?: m}"
+    } ?: stringResource(R.string.assistant_schedule_pick_model)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (existing == null) R.string.assistant_schedule_add else R.string.assistant_schedule_edit)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.assistant_field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    prompt,
+                    { prompt = it },
+                    label = { Text(stringResource(R.string.assistant_schedule_prompt)) },
+                    placeholder = { Text(stringResource(R.string.assistant_schedule_prompt_hint)) },
+                    minLines = 2,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+                val kinds = listOf("DAILY" to R.string.assistant_schedule_daily, "WEEKLY" to R.string.assistant_schedule_weekly, "MONTHLY" to R.string.assistant_schedule_monthly)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    kinds.forEachIndexed { i, (k, label) ->
+                        SegmentedButton(selected = kind == k, onClick = { kind = k }, shape = SegmentedButtonDefaults.itemShape(i, kinds.size)) { Text(stringResource(label)) }
+                    }
+                }
+                when (kind) {
+                    "WEEKLY" -> FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..7).forEach { d ->
+                            FilterChip(
+                                selected = d in weekdays,
+                                onClick = { weekdays = if (d in weekdays) weekdays - d else weekdays + d },
+                                label = { Text(ScheduleLogic.weekdayName(d)) },
+                            )
+                        }
+                    }
+                    "MONTHLY" -> OutlinedTextField(
+                        day,
+                        { day = it.filter(Char::isDigit).take(2) },
+                        label = { Text(stringResource(R.string.assistant_schedule_day)) },
+                        supportingText = { Text(stringResource(R.string.assistant_schedule_day_hint)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                }
+                OutlinedTextField(
+                    time,
+                    { time = it.take(5) },
+                    label = { Text(stringResource(R.string.assistant_schedule_time)) },
+                    placeholder = { Text("08:00") },
+                    isError = ScheduleLogic.normalizeTime(time) == null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(pickLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                        if (available.isEmpty()) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.assistant_no_provider)) }, onClick = { picking = false }, enabled = false)
+                        }
+                        available.forEach { p ->
+                            Text(
+                                p.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp),
+                            )
+                            p.models.forEach { m ->
+                                DropdownMenuItem(
+                                    text = { Text(p.info(m)?.name ?: m, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    onClick = { pick = p.id to m; picking = false },
+                                )
+                            }
+                        }
+                    }
+                }
+                if (error != null && (title.isNotBlank() || prompt.isNotBlank())) {
+                    Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = error == null,
+                onClick = {
+                    val (pid, m) = pick ?: return@TextButton
+                    onSave(
+                        AiScheduleDraft(
+                            title = title.trim(),
+                            prompt = prompt.trim(),
+                            providerId = pid,
+                            model = m,
+                            rule = rule,
+                            tz = java.time.ZoneId.systemDefault().id,
+                            enabled = existing?.enabled ?: true,
+                        ),
+                    )
+                },
+            ) { Text(stringResource(R.string.assistant_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assistant_cancel)) } },
+    )
+}
+
