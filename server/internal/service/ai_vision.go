@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -29,10 +30,14 @@ import (
 )
 
 const (
-	aiVisionKey         = "ai.vision"
-	visionDefaultLimit  = 200
-	visionMaxLimit      = 10000
-	visionMaxAttempts   = 3
+	aiVisionKey        = "ai.vision"
+	visionDefaultLimit = 200
+	visionMaxLimit     = 10000
+	visionMaxAttempts  = 3
+	// visionVersion 识字结果的版本,存在 blob_texts.extractor(只比 method = vision 的行,和 fulltext.Version 无关)。
+	// 提示词、请求、存法改了要重识就加一:旧版本的结果回填时从新到旧按每天张数重识,新结果出来前旧的照样能搜。
+	// 2(3.33.1):保留换行、关思考、不要 Markdown;1 是 3.32.0 换行被折掉的那批
+	visionVersion       = 2
 	visionMaxPx         = 1568
 	visionMaxPages      = 5
 	visionEstInput      = 1500 // 估花费:每张按这么多输入、输出 token 算(不算缓存,宁可估高)
@@ -365,15 +370,21 @@ func (v *AIVision) paused(ctx context.Context, st AIVisionSettings) (string, *AI
 
 // 要识的内容:打开了个人开关的人的文件(没在回收站),图片(文字提取记为「不支持」)或扫描版 PDF(提出来是空的);
 // 还没识过、没满 3 次失败;已经在排的、今天刚失败过的不挑。
+const visionVersionSQL = "2" // 和 visionVersion 一致(SQL 常量里拼不了 int 常量)
+
 const visionEligibleSQL = `
 	FROM blobs b
 	JOIN blob_texts bt ON bt.blob_id = b.id
 	WHERE b.verified AND b.ref_count > 0
-	  AND bt.method <> 'vision' AND bt.vision_attempts < $1
+	  AND bt.vision_attempts < $1
 	  AND (
-	    (bt.status = 'unsupported' AND (b.mime LIKE 'image/%' OR EXISTS (SELECT 1 FROM nodes x WHERE x.blob_id = b.id
-	        AND x.name ~* '\.(jpe?g|png|webp|gif|heic|heif|bmp|tiff?|avif)$')))
-	    OR (bt.status = 'empty' AND (b.mime = 'application/pdf' OR EXISTS (SELECT 1 FROM nodes x WHERE x.blob_id = b.id AND x.name ~* '\.pdf$')))
+	    (bt.method <> 'vision' AND (
+	      (bt.status = 'unsupported' AND (b.mime LIKE 'image/%' OR EXISTS (SELECT 1 FROM nodes x WHERE x.blob_id = b.id
+	          AND x.name ~* '\.(jpe?g|png|webp|gif|heic|heif|bmp|tiff?|avif)$')))
+	      OR (bt.status = 'empty' AND (b.mime = 'application/pdf' OR EXISTS (SELECT 1 FROM nodes x WHERE x.blob_id = b.id AND x.name ~* '\.pdf$')))
+	    ))
+	    -- 旧版本识出来的(见 visionVersion):重识
+	    OR (bt.method = 'vision' AND bt.extractor <> ` + visionVersionSQL + `)
 	  )
 	  AND EXISTS (SELECT 1 FROM nodes n JOIN ai_prefs ap ON ap.user_id = n.owner_id AND ap.vision
 	              WHERE n.blob_id = b.id AND n.kind = 'file' AND n.deleted_at IS NULL)
@@ -555,13 +566,15 @@ func (v *AIVision) finish(ctx context.Context, taskID, blob uuid.UUID, o visionO
 	}
 }
 
-const visionPromptOne = `请识别这张图。按下面的格式回答,不要加别的话:
-第一行:用一句话说这张图是什么(比如「一张超市小票」「两只猫在沙发上」「报错截图」)。
-从第二行起:把图里的文字原样抄出来,保留原来的换行和顺序;图里没有字就只写第一行。`
+const visionPromptOne = `请识别这张图。只按下面的格式回答:
+第一行:用一句中文说这张图是什么(比如「一张超市小票」「两只猫在沙发上」「报错截图」)。
+从第二行起:把图里的文字原样抄出来,保留原来的换行和顺序;图里没有字就只写第一行。
+不要分析、总结或解释,不要用 Markdown(不要加粗、标题、列表符号),除了第一行,不要写任何图里没有的字。`
 
-const visionPromptPages = `下面是一份扫描文件的前 %d 页,按顺序。请按下面的格式回答,不要加别的话:
-第一行:用一句话说这份文件是什么(比如「一份租房合同」「一张增值税发票」)。
-从第二行起:把每一页的文字原样抄出来,按页的顺序,保留原来的换行;没有字就只写第一行。`
+const visionPromptPages = `下面是一份扫描文件的前 %d 页,按顺序。只按下面的格式回答:
+第一行:用一句中文说这份文件是什么(比如「一份租房合同」「一张增值税发票」)。
+从第二行起:把每一页的文字原样抄出来,按页的顺序,保留原来的换行;没有字就只写第一行。
+不要分析、总结或解释,不要用 Markdown(不要加粗、标题、列表符号),除了第一行,不要写任何文件里没有的字。`
 
 // recognize 取图、请求模型、写结果、记账和健康。
 func (v *AIVision) recognize(ctx context.Context, p *AIProvider, model string, blob uuid.UUID, attempts int) visionOutcome {
@@ -599,10 +612,22 @@ func (v *AIVision) recognize(ctx context.Context, p *AIProvider, model string, b
 	}
 	ctx2, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	r, err := send(ctx2, v.ai.clientFor(p), http.MethodPost, p.BaseURL+"/chat/completions", p.Kind, key, visionRequest(model, prompt, images, false), 4<<20)
-	// 推理模型不认 max_tokens 的,换 max_completion_tokens 再试一次(和「试一下」一样)
-	if err == nil && r.status == http.StatusBadRequest && bytes.Contains(r.body, []byte("max_completion_tokens")) {
-		r, err = send(ctx2, v.ai.clientFor(p), http.MethodPost, p.BaseURL+"/chat/completions", p.Kind, key, visionRequest(model, prompt, images, true), 4<<20)
+	// 识字用不着思考(3.32.0 线上平均每张输出三千 token,多半是思考):先带上关思考的参数;
+	// 上游回 400(不认这些参数)就去掉再发,被拒的请求不生成、不花钱。
+	// 推理模型不认 max_tokens 的,换 max_completion_tokens(和「试一下」一样)。
+	thinkOff, completion := true, false
+	r, err := send(ctx2, v.ai.clientFor(p), http.MethodPost, p.BaseURL+"/chat/completions", p.Kind, key, visionRequest(model, prompt, images, completion, thinkOff), 4<<20)
+	for retry := 0; retry < 2 && err == nil && r.status == http.StatusBadRequest; retry++ {
+		switch {
+		case !completion && bytes.Contains(r.body, []byte("max_completion_tokens")):
+			completion = true
+		case thinkOff:
+			thinkOff = false
+		default:
+			retry = 2
+			continue
+		}
+		r, err = send(ctx2, v.ai.clientFor(p), http.MethodPost, p.BaseURL+"/chat/completions", p.Kind, key, visionRequest(model, prompt, images, completion, thinkOff), 4<<20)
 	}
 	bg := context.WithoutCancel(ctx)
 	if err != nil {
@@ -634,7 +659,7 @@ func (v *AIVision) recognize(ctx context.Context, p *AIProvider, model string, b
 }
 
 // visionRequest OpenAI 兼容的 /chat/completions:一句说明 + 几张图(data URL)。
-func visionRequest(model, prompt string, images [][]byte, completionField bool) []byte {
+func visionRequest(model, prompt string, images [][]byte, completionField, thinkOff bool) []byte {
 	parts := []any{map[string]any{"type": "text", "text": prompt}}
 	for _, img := range images {
 		parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]any{
@@ -650,6 +675,11 @@ func visionRequest(model, prompt string, images [][]byte, completionField bool) 
 		body["max_completion_tokens"] = 4096
 	} else {
 		body["max_tokens"] = 4096
+	}
+	if thinkOff {
+		// OpenAI 一系认 reasoning_effort,DeepSeek / GLM / 豆包一系认 thinking.type;中转站多半原样转
+		body["reasoning_effort"] = "none"
+		body["thinking"] = map[string]any{"type": "disabled"}
 	}
 	b, _ := json.Marshal(body)
 	return b
@@ -694,7 +724,7 @@ func (v *AIVision) save(ctx context.Context, blob uuid.UUID, text string) error 
 	// 预览里「识别出的文字」才分得出第一行描述和原文、原文也不挤成一段
 	var lines []string
 	for _, l := range strings.Split(text, "\n") {
-		if l = strings.TrimSpace(l); l != "" {
+		if l = cleanVisionLine(l); l != "" {
 			lines = append(lines, l)
 		}
 	}
@@ -708,6 +738,17 @@ func (v *AIVision) save(ctx context.Context, blob uuid.UUID, text string) error 
 		VALUES ($1, $2, $3, $4, $5, NULL, 'vision', 0, now())
 		ON CONFLICT (blob_id) DO UPDATE SET status = EXCLUDED.status, extractor = EXCLUDED.extractor, content = EXCLUDED.content,
 			terms = EXCLUDED.terms, page_starts = NULL, method = 'vision', vision_attempts = 0, updated_at = now()`,
-		blob, status, fulltext.Version, content, terms)
+		blob, status, visionVersion, content, terms)
 	return err
+}
+
+var visionHeading = regexp.MustCompile(`^#{1,6}\s+`)
+
+// cleanVisionLine 去掉模型顺手加的 Markdown:加粗(**、__)、行首的标题井号;别的照原样(引用的「>」可能就是图里的字)。
+func cleanVisionLine(l string) string {
+	l = strings.TrimSpace(l)
+	l = visionHeading.ReplaceAllString(l, "")
+	l = strings.ReplaceAll(l, "**", "")
+	l = strings.ReplaceAll(l, "__", "")
+	return strings.TrimSpace(l)
 }

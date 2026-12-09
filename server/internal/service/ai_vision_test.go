@@ -33,6 +33,7 @@ type fakeVisionUpstream struct {
 	replies  []func(w http.ResponseWriter)
 	images   []int
 	prompts  []string
+	bodies   []string
 	requests int
 }
 
@@ -69,6 +70,7 @@ func (f *fakeVisionUpstream) handler(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	f.requests++
+	f.bodies = append(f.bodies, string(body))
 	f.images = append(f.images, n)
 	f.prompts = append(f.prompts, prompt)
 	var reply func(w http.ResponseWriter)
@@ -491,5 +493,67 @@ func TestAIVisionFailures(t *testing.T) {
 	v.Step(ctx)
 	if f.up.requests != before || f.taskStatus(t, later2) != "done" {
 		t.Fatalf("opted out but still recognized: %d → %d %q", before, f.up.requests, f.taskStatus(t, later2))
+	}
+}
+
+// 3.33.1:识字请求先关思考,上游不认(400)就去掉再发;模型顺手加的 Markdown 去掉;
+// 旧版本(3.32.0 换行被折掉的那批)的结果回填时重识,新结果出来前旧的照样在
+func TestAIVisionThinkOffAndRedo(t *testing.T) {
+	f := newVisionFixture(t)
+	ctx := t.Context()
+	v := f.vision
+	pid := f.site.ID
+	if _, err := v.SetSettings(ctx, f.boss, service.AIVisionSettings{Enabled: true, Provider: &pid, Model: "vis-1", DailyLimit: 10}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.SetMine(ctx, f.kid, true); err != nil {
+		t.Fatal(err)
+	}
+	shot := f.file(t, f.kid, "截图.png", "image/png", "unsupported", time.Now())
+
+	// 第一次请求被拒(不认 thinking),去掉关思考的参数再发一次;回的带 Markdown
+	f.up.push(func(w http.ResponseWriter) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":{"message":"Unrecognized request argument supplied: thinking"}}`)
+	})
+	f.up.push(func(w http.ResponseWriter) {
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"## 一张**报错**截图\n**Error:** connection __timeout__\n> 重试"}}],"usage":{"prompt_tokens":1000,"completion_tokens":20}}`)
+	})
+	if n, err := v.Backfill(ctx); err != nil || n != 1 {
+		t.Fatalf("backfill: %d %v", n, err)
+	}
+	if !v.Step(ctx) {
+		t.Fatal("step should process")
+	}
+	f.up.mu.Lock()
+	bodies := append([]string(nil), f.up.bodies...)
+	f.up.mu.Unlock()
+	if len(bodies) != 2 || !strings.Contains(bodies[0], `"reasoning_effort":"none"`) || !strings.Contains(bodies[0], `"thinking":{"type":"disabled"}`) ||
+		strings.Contains(bodies[1], "reasoning_effort") || strings.Contains(bodies[1], "thinking") {
+		t.Fatalf("think-off then plain: %d %v", len(bodies), bodies)
+	}
+	st, method, content, _ := f.text(t, shot)
+	if st != "done" || method != "vision" || content != "一张报错截图\nError: connection timeout\n> 重试" {
+		t.Fatalf("markdown stripped, lines kept: %s %s %q", st, method, content)
+	}
+	if n, _ := v.Backfill(ctx); n != 0 {
+		t.Fatalf("current version re-queued: %d", n)
+	}
+
+	// 3.32.0 那批(extractor = 1、换行被折掉):回填时重识;重识前旧字照样在
+	if _, err := f.pool.Exec(ctx, `UPDATE blob_texts SET extractor = 1, content = '一张报错截图 Error: connection timeout' WHERE blob_id = $1`, shot); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := v.Backfill(ctx); err != nil || n != 1 || f.taskStatus(t, shot) != "pending" {
+		t.Fatalf("old version should be re-queued: %d %v %q", n, err, f.taskStatus(t, shot))
+	}
+	if _, _, content, _ := f.text(t, shot); content != "一张报错截图 Error: connection timeout" {
+		t.Fatalf("old text gone before redo: %q", content)
+	}
+	if !v.Step(ctx) {
+		t.Fatal("redo should process")
+	}
+	if _, _, content, _ := f.text(t, shot); content != "一张增值税发票\n发票号码 77881234\n金额 100 元" {
+		t.Fatalf("redo result: %q", content)
 	}
 }

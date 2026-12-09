@@ -52,3 +52,17 @@ export function searchHint(mine: { siteEnabled: boolean; enabled: boolean; stats
   if (!mine?.siteEnabled || !mine.enabled) return ''
   return `图片识字:${visionProgress(mine.stats)}`
 }
+
+/**
+ * 识别出的文字拆成「描述 + 原文」(预览里的面板用):两行以上时第一行是描述。
+ * 只有一行时分不出来(3.32.0 那批换行被折掉了,或者模型没按格式回):原样当正文,不下「没有字」的结论。
+ */
+export function splitRecognized(text: string): { description: string; body: string } {
+  const lines = text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+  if (lines.length < 2) return { description: '', body: lines.join('\n') }
+  return { description: lines[0]!, body: lines.slice(1).join('\n') }
+}

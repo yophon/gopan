@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Close, CopyDocument } from '@element-plus/icons-vue'
 
+import { splitRecognized } from '@/assistant/vision'
+
 /**
  * 预览图片时「识别出的文字」(doc/37 三):模型回的第一行是这张图的描述,之后是图里的原文。
  * 桌面贴在右边,手机从下面拉上来;字能选中,也能一键复制原文。
@@ -10,10 +12,7 @@ import { Close, CopyDocument } from '@element-plus/icons-vue'
 const props = defineProps<{ text: string; mobile?: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-const parts = computed(() => {
-  const [first = '', ...rest] = props.text.replace(/\r\n/g, '\n').split('\n')
-  return { description: first.trim(), body: rest.join('\n').trim() }
-})
+const parts = computed(() => splitRecognized(props.text))
 
 async function copy() {
   // 有原文就只复制原文(描述是模型写的,一般不想要);只有描述就复制描述
@@ -41,7 +40,6 @@ async function copy() {
     <div class="body">
       <p v-if="parts.description" class="description">{{ parts.description }}</p>
       <pre v-if="parts.body" class="text">{{ parts.body }}</pre>
-      <p v-else class="none">这张图里没有字。</p>
       <p class="note">由模型识别,可能有错字。</p>
     </div>
   </aside>
@@ -124,11 +122,6 @@ async function copy() {
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
-}
-.none {
-  margin: 0;
-  color: #9ca3af;
-  font-size: 14px;
 }
 .note {
   margin: 12px 0 0;

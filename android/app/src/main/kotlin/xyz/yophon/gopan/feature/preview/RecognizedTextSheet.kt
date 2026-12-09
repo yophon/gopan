@@ -29,10 +29,14 @@ import androidx.compose.ui.unit.dp
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.ui.rememberSystemActions
 
-/** 模型回的「第一行描述 + 原文」拆开;和网页 RecognizedText.vue 一样 */
+/**
+ * 模型回的「第一行描述 + 原文」拆开(和网页 vision.ts 的 splitRecognized 一样):两行以上时第一行是描述。
+ * 只有一行时分不出来(3.32.0 那批换行被折掉了,或者模型没按格式回):原样当原文,不下「没有字」的结论。
+ */
 internal fun splitRecognized(text: String): Pair<String, String> {
-    val lines = text.replace("\r\n", "\n").split('\n')
-    return lines.first().trim() to lines.drop(1).joinToString("\n").trim()
+    val lines = text.replace("\r\n", "\n").split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    if (lines.size < 2) return "" to lines.joinToString("\n")
+    return lines.first() to lines.drop(1).joinToString("\n")
 }
 
 /** 预览图片时「识别出的文字」(doc/37 三):描述是小字,原文能选中、能复制 */
@@ -62,12 +66,10 @@ internal fun RecognizedTextSheet(text: String, onDismiss: () -> Unit) {
                 if (description.isNotEmpty()) {
                     Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                SelectionContainer {
-                    Text(
-                        body.ifEmpty { stringResource(R.string.preview_recognized_none) },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (body.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    )
+                if (body.isNotEmpty()) {
+                    SelectionContainer {
+                        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
                 Text(stringResource(R.string.preview_recognized_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             }
