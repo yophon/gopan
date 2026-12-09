@@ -469,3 +469,41 @@ func TestAIOwnProviderGuard(t *testing.T) {
 		t.Fatalf("admin syncs someone's own provider: %v", err)
 	}
 }
+
+// 有的中转站不公开模型列表(接口通、列表空):不能把模型全标成「上游没了」;以前标的清掉;检查连接说清楚(3.30.1)
+func TestAISyncEmptyUpstreamList(t *testing.T) {
+	f := newAIFixture(t)
+	ctx := t.Context()
+	ai := f.ai
+	good := "sk-good"
+	f.up.list = []map[string]any{{"id": "m-a"}}
+	site, err := ai.CreateProvider(ctx, f.boss, true, service.AIProviderInput{Name: "不公开列表", Kind: "openai", BaseURL: f.upURL, Models: []string{"m-a", "m-hidden"}, Key: &good})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 列表里只有 m-a:m-hidden 标上游没了
+	if _, err := ai.SyncModels(ctx, f.boss, site.ID); err != nil {
+		t.Fatal(err)
+	}
+	ms, _ := ai.ModelsFor(ctx, site.ID, true)
+	if m := modelByID(ms, "m-hidden"); m == nil || m.MissingSince == nil {
+		t.Fatalf("m-hidden should be missing: %+v", m)
+	}
+	// 列表变空:看不出谁下架了,谁都不标,以前标的也清掉
+	f.up.mu.Lock()
+	f.up.list = []map[string]any{}
+	f.up.mu.Unlock()
+	if _, err := ai.SyncModels(ctx, f.boss, site.ID); err != nil {
+		t.Fatal(err)
+	}
+	ms, _ = ai.ModelsFor(ctx, site.ID, true)
+	for _, m := range ms {
+		if m.MissingSince != nil {
+			t.Fatalf("%s marked missing on an empty upstream list", m.Model)
+		}
+	}
+	res, err := ai.CheckProvider(ctx, f.boss, &site.ID, nil)
+	if err != nil || !res.OK || len(res.Models) != 0 || !strings.Contains(res.Message, "列表是空的") {
+		t.Fatalf("check on empty list: %+v %v", res, err)
+	}
+}

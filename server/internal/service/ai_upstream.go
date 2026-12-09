@@ -519,6 +519,10 @@ func (a *AI) CheckProvider(ctx context.Context, caller uuid.UUID, id *uuid.UUID,
 	}
 	res.OK = true
 	res.Message = fmt.Sprintf("通了 · %d 个模型 · %s", len(list), secs(first.latency))
+	if len(list) == 0 {
+		// 有的中转站不公开模型列表(接口通、列表空),模型其实能用:手动添加
+		res.Message = fmt.Sprintf("通了 · %s;但上游的模型列表是空的,这家可能不公开列表,模型要手动添加", secs(first.latency))
+	}
 	if key != "" {
 		if r, err := send(ctx, a.clientFor(&p), http.MethodGet, listURL(p.Kind, p.BaseURL, ""), p.Kind, "", nil, aiListMaxBytes); err == nil && r.status == http.StatusOK {
 			if _, _, ok := parseModelList(p.Kind, r.body); ok {
@@ -624,7 +628,12 @@ func (a *AI) syncProvider(ctx context.Context, p *AIProvider) error {
 		}
 		rows++
 	}
-	if _, err := tx.Exec(ctx, `UPDATE ai_models SET missing_since = now()
+	// 上游列表是空的(有的中转站不公开列表):看不出谁下架了,不标;以前误标的也清掉
+	if len(ids) == 0 {
+		if _, err := tx.Exec(ctx, `UPDATE ai_models SET missing_since = NULL WHERE provider_id = $1 AND missing_since IS NOT NULL`, p.ID); err != nil {
+			return err
+		}
+	} else if _, err := tx.Exec(ctx, `UPDATE ai_models SET missing_since = now()
 		WHERE provider_id = $1 AND missing_since IS NULL AND NOT (model = ANY($2))`, p.ID, ids); err != nil {
 		return err
 	}
