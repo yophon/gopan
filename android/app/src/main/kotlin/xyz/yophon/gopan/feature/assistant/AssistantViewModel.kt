@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,6 +56,8 @@ data class AssistantUi(
     val stale: String? = null,
     /** 当前对话经服务器转发的用量和花费(doc/41);没有对话或还没取到为 null */
     val usage: AiConversationUsage? = null,
+    /** 「问助手」分享来的文字(doc/37 四):页面接到输入框后面后清掉 */
+    val prefill: String? = null,
 ) {
     /** 能选的服务:停用的(自己停掉的也是)不出现 */
     val available: List<AiProvider> get() = AssistantLogic.pickable(providers.orEmpty())
@@ -72,6 +75,7 @@ class AssistantViewModel @Inject constructor(
     private val engine: AssistantEngine,
     private val repo: AssistantRepository,
     private val prefs: UserPreferencesRepository,
+    private val askInbox: AskAssistantInbox,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<Routes.Assistant>()
     private val context: String = route.context.orEmpty()
@@ -139,6 +143,28 @@ class AssistantViewModel @Inject constructor(
             if (urls.size < uris.size) _ui.update { it.copy(message = appContext.getString(xyz.yophon.gopan.R.string.assistant_images_skipped)) }
         }
     }
+
+    /**
+     * 系统分享「问助手」带来的(doc/37 四):页面在前台时一直收。不在跑就新开一段对话;
+     * 图放进待发(最多 [ChatImages.MAX] 张),文字交给页面接到输入框后面。不自动发。
+     */
+    suspend fun receiveAsks() {
+        askInbox.pending.filterNotNull().collect {
+            val p = askInbox.take() ?: return@collect
+            if (!chat.value.running) newChat()
+            _ui.update { u ->
+                val all = u.pendingImages + p.images
+                val dropped = p.skipped + (all.size - ChatImages.MAX).coerceAtLeast(0)
+                u.copy(
+                    pendingImages = all.take(ChatImages.MAX),
+                    prefill = listOfNotNull(u.prefill, p.text).joinToString("\n").ifEmpty { null },
+                    message = if (dropped > 0) appContext.getString(xyz.yophon.gopan.R.string.assistant_images_skipped) else u.message,
+                )
+            }
+        }
+    }
+
+    fun prefillShown() = _ui.update { it.copy(prefill = null) }
 
     fun removeImage(index: Int) = _ui.update { u -> u.copy(pendingImages = u.pendingImages.filterIndexed { i, _ -> i != index }) }
 

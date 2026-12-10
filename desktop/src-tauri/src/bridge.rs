@@ -31,6 +31,8 @@ const REMOTE_PERMISSIONS: &[&str] = &[
     "allow-desktop-play-external",
     "allow-desktop-ai-fetch",
     "allow-desktop-ai-abort",
+    "allow-desktop-ask-image",
+    "allow-desktop-ask-done",
 ];
 
 /// 已经给过权限的服务器来源(换了服务器地址再加一份,旧的留着无害)
@@ -117,13 +119,17 @@ pub struct Hello {
     window: String,
     /// 右键菜单上传还等着选云端文件夹的(只给主窗口)
     picks: Vec<crate::shell::PickRequest>,
+    /// 右键「问助手」还没取走的(只给主窗口)
+    asks: Vec<crate::ask::AskRequest>,
 }
 
 /// 网页一加载就打个招呼:知道自己在桌面端里、在哪个窗口
 #[tauri::command]
 pub fn desktop_hello(app: AppHandle, window: WebviewWindow) -> Hello {
-    let picks = if window.label() == ui::MAIN { crate::shell::pending_picks(&app) } else { Vec::new() };
-    Hello { version: app.package_info().version.to_string(), window: window.label().to_string(), picks }
+    let main = window.label() == ui::MAIN;
+    let picks = if main { crate::shell::pending_picks(&app) } else { Vec::new() };
+    let asks = if main { crate::ask::pending(&app) } else { Vec::new() };
+    Hello { version: app.package_info().version.to_string(), window: window.label().to_string(), picks, asks }
 }
 
 /// 网页交来当前的 access token;null = 登出了(停掉后台的事)

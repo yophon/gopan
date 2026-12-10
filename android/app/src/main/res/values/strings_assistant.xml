@@ -4,6 +4,8 @@
     <string name="assistant_title">助手</string>
     <string name="assistant_entry_hint">让 AI 帮你找文件、读文档、整理、建分享</string>
     <string name="assistant_ask">问助手</string>
+    <!-- 系统分享菜单里的入口(doc/37 四) -->
+    <string name="assistant_share_label">问助手</string>
     <string name="assistant_history">对话记录</string>
     <string name="assistant_history_empty">还没有对话</string>
     <string name="assistant_untitled">(没有标题)</string>

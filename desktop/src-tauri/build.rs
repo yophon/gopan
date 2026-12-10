@@ -30,6 +30,9 @@ const COMMANDS: &[&str] = &[
     // 助手直连模型服务(doc/33 四)
     "desktop_ai_fetch",
     "desktop_ai_abort",
+    // 右键「问助手」(doc/37 四)
+    "desktop_ask_image",
+    "desktop_ask_done",
 ];
 
 /// 第一次启动时填好的默认服务器:仓库根 client.env 的 GOPAN_SERVER_URL(见 client.env.example),没有就用占位值

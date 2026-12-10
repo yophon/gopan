@@ -286,8 +286,8 @@ fn finished(app: &AppHandle, id: i64) {
             b
         }
     };
-    // 「上传并复制分享链接」的批次由 quickshare.rs 自己出通知
-    if crate::quickshare::task_finished(app, top) {
+    // 「上传并复制分享链接」「问助手」的批次由 quickshare.rs、ask.rs 自己出通知
+    if crate::quickshare::task_finished(app, top) || crate::ask::task_finished(app, top) {
         return;
     }
     let mut q = eng.toasts.lock().unwrap();

@@ -20,6 +20,7 @@ import xyz.yophon.gopan.core.share.NavRequest
 import xyz.yophon.gopan.core.transfer.AppVisibility
 import xyz.yophon.gopan.core.network.ChangeStream
 import xyz.yophon.gopan.core.ui.theme.GopanTheme
+import xyz.yophon.gopan.feature.assistant.AskAssistantInbox
 import xyz.yophon.gopan.feature.clips.ClipOpenRequests
 import javax.inject.Inject
 
@@ -39,6 +40,10 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var clipOpens: ClipOpenRequests
+
+    /** 系统分享菜单的「问助手」(doc/37 四) */
+    @Inject
+    lateinit var askAssistant: AskAssistantInbox
 
     /** 自动刷新的推送连接:在前台时连着(doc/32 二) */
     @Inject
@@ -96,6 +101,8 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent ?: return
+        // 「问助手」也是 SEND:按入口的组件名先认出来,不当成「存到 gopan」
+        if (askAssistant.accept(intent)) return
         if (incomingShare.accept(intent)) {
             navRequests.post(NavRequest.OPEN_CHAT)
             return

@@ -1,6 +1,7 @@
 //! 资源管理器右键菜单与「发送到」(doc/29 D5)。
 //!
-//! - 经典右键菜单(Win11 在「显示更多选项」里):文件、文件夹上加「上传到 gopan…」「发到传输助手」,写在 HKCU,不用管理员;
+//! - 经典右键菜单(Win11 在「显示更多选项」里):文件、文件夹上加「上传到 gopan…」「发到传输助手」「上传并复制分享链接」
+//!   「问助手」(doc/37 四,见 ask.rs),写在 HKCU,不用管理员;
 //! - 「发送到」里放两个快捷方式,多选很多文件时用它(一次把所有路径交过来);
 //! - 右键菜单每个选中项各起一个进程,单实例插件把参数转给已经在跑的那个,这里攒一小会儿合成一批;
 //! - 「上传到 gopan…」让主窗口里的网页选云端文件夹(desktop://pick-folder),选好交回来(desktop_pick_folder_done)再入队;
@@ -8,6 +9,7 @@
 //!
 //! 卸载时安装包的钩子(windows/hooks.nsh)把这些删掉。
 
+use crate::ask::ASK_ARG;
 use crate::{notify, transfer, ui};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -29,6 +31,7 @@ const VERBS: &[(&str, &str, &str)] = &[
     ("gopan.upload", "上传到 gopan…", UPLOAD_ARG),
     ("gopan.send", "发到传输助手", SEND_ARG),
     ("gopan.share", "上传并复制分享链接", SHARE_ARG),
+    ("gopan.ask", "问助手", ASK_ARG),
 ];
 const VERB_PARENTS: &[&str] = &[r"Software\Classes\*\shell", r"Software\Classes\Directory\shell"];
 /// (「发送到」里的文件名, 参数, 说明)
@@ -36,6 +39,7 @@ const SEND_TO: &[(&str, &str, &str)] = &[
     ("gopan.lnk", UPLOAD_ARG, "上传到 gopan"),
     ("gopan 传输助手.lnk", SEND_ARG, "发到 gopan 传输助手"),
     ("gopan 分享链接.lnk", SHARE_ARG, "上传到 gopan 并复制分享链接"),
+    ("gopan 问助手.lnk", ASK_ARG, "带着这些文件问 gopan 的助手"),
 ];
 /// 右键菜单多选时各进程陆续到达,攒这么久合成一批
 const GATHER: Duration = Duration::from_millis(700);
@@ -54,6 +58,8 @@ struct Pending {
     send: Vec<PathBuf>,
     /// 上传并复制分享链接(doc/31 四)
     share: Vec<PathBuf>,
+    /// 问助手(doc/37 四)
+    ask: Vec<PathBuf>,
     generation: u64,
 }
 
@@ -153,10 +159,12 @@ fn parse(argv: &[String]) -> Option<Pending> {
             UPLOAD_ARG => mode = Some(UPLOAD_ARG),
             SEND_ARG => mode = Some(SEND_ARG),
             SHARE_ARG => mode = Some(SHARE_ARG),
+            ASK_ARG => mode = Some(ASK_ARG),
             s if s.starts_with("--") => {}
             path => match mode {
                 Some(UPLOAD_ARG) => p.upload.push(PathBuf::from(path)),
                 Some(SEND_ARG) => p.send.push(PathBuf::from(path)),
+                Some(ASK_ARG) => p.ask.push(PathBuf::from(path)),
                 Some(_) => p.share.push(PathBuf::from(path)),
                 None => {}
             },
@@ -172,7 +180,7 @@ pub fn handle_args(app: &AppHandle, argv: &[String]) -> bool {
     let generation = {
         let mut guard = shell.pending.lock().unwrap();
         let p = &mut *guard;
-        for (from, to) in [(got.upload, &mut p.upload), (got.send, &mut p.send), (got.share, &mut p.share)] {
+        for (from, to) in [(got.upload, &mut p.upload), (got.send, &mut p.send), (got.share, &mut p.share), (got.ask, &mut p.ask)] {
             for f in from {
                 if !to.contains(&f) {
                     to.push(f);
@@ -186,18 +194,19 @@ pub fn handle_args(app: &AppHandle, argv: &[String]) -> bool {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(GATHER).await;
         let shell = app.state::<Shell>();
-        let (upload, send, share) = {
+        let (upload, send, share, ask) = {
             let mut p = shell.pending.lock().unwrap();
             if p.generation != generation {
                 return; // 后面又来了,等最后一个
             }
-            (std::mem::take(&mut p.upload), std::mem::take(&mut p.send), std::mem::take(&mut p.share))
+            (std::mem::take(&mut p.upload), std::mem::take(&mut p.send), std::mem::take(&mut p.share), std::mem::take(&mut p.ask))
         };
         flush(&app, upload, send);
         let share: Vec<PathBuf> = share.into_iter().filter(|p| p.exists()).collect();
         if !share.is_empty() {
             crate::quickshare::start(&app, share);
         }
+        crate::ask::start(&app, ask.into_iter().filter(|p| p.exists()).collect());
     });
     true
 }
@@ -280,10 +289,11 @@ mod tests {
         let p = parse(&args(&["gopan.exe", "--upload", "C:/a.txt", "C:/b"])).unwrap();
         assert_eq!(p.upload, vec![PathBuf::from("C:/a.txt"), PathBuf::from("C:/b")]);
         assert!(p.send.is_empty());
-        let p = parse(&args(&["gopan.exe", "--send", "C:/x.png", "--upload", "D:/y", "--share", "E:/z.mp4"])).unwrap();
+        let p = parse(&args(&["gopan.exe", "--send", "C:/x.png", "--upload", "D:/y", "--share", "E:/z.mp4", "--ask", "F:/q.jpg"])).unwrap();
         assert_eq!(p.send, vec![PathBuf::from("C:/x.png")]);
         assert_eq!(p.upload, vec![PathBuf::from("D:/y")]);
         assert_eq!(p.share, vec![PathBuf::from("E:/z.mp4")]);
+        assert_eq!(p.ask, vec![PathBuf::from("F:/q.jpg")]);
     }
 
     #[test]

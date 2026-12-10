@@ -29,7 +29,7 @@ import { modelInfoKey, type ModelInfo } from './models'
 import { SYSTEM_PROMPT } from './prompt'
 import type { AccessGroup, Permission } from './policy'
 import { ConflictError, GopanSessionStore } from './session'
-import { assistantContext, describeContext, type ConnectionMode } from './state'
+import { assistantAttached, assistantContext, describeContext, type ConnectionMode } from './state'
 import type { ViewItem } from './runtime'
 import { buildTranscript, changedContext, friendlyError, shortToolName, titleFrom, userContent, type TranscriptItem } from './transcript'
 
@@ -293,7 +293,7 @@ async function sendOnServer(input: string, images: string[], setup: ChatSetup) {
       conversationId: chat.conversation?.id ?? null,
       text: input,
       images: images.length ? images : null,
-      context: describeContext(assistantContext.value),
+      context: describeContext(assistantContext.value, assistantAttached.value),
       providerId: setup.provider.id,
       model: setup.model,
     })
@@ -385,6 +385,8 @@ export async function send(text: string, setup: ChatSetup, images: string[] = []
   const input = text.trim()
   if ((!input && !images.length) || !canSend.value) return
   if (chat.onServer) return sendOnServer(input, images, setup)
+  // 「你在看什么」在建 Agent 之前定下来:面板发出后马上清掉带过来的文件(doc/37 四)
+  const context = describeContext(assistantContext.value, assistantAttached.value)
   localTurn = true
   chat.running = true
   chat.error = ''
@@ -394,7 +396,7 @@ export async function send(text: string, setup: ChatSetup, images: string[] = []
   try {
     const h = await ensureAgent(setup, input || '图片')
     h.beginTurn()
-    const ctx = changedContext(describeContext(assistantContext.value), h.agent.messages)
+    const ctx = changedContext(context, h.agent.messages)
     for await (const ev of h.agent.prompt(userContent(input, ctx, images)) as AsyncGenerator<AgentEvent>) {
       if (ev.type === 'text_delta') chat.live += ev.delta
       else if (ev.type === 'assistant_message' || ev.type === 'tool_start' || ev.type === 'tool_result' || ev.type === 'user_message') {

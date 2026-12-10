@@ -12,8 +12,16 @@ export interface AssistantContext {
   selection: { id: string; name: string; kind: string }[]
 }
 
+/** 「问助手」带过来的文件(doc/37 四):不在当前文件夹里也算「这几个」,发出这句话后清掉 */
+export interface AttachedFile {
+  id: string
+  name: string
+  kind: 'file' | 'folder'
+}
+
 export const assistantOpen = ref(false)
 export const assistantContext = shallowRef<AssistantContext | null>(null)
+export const assistantAttached = shallowRef<AttachedFile[]>([])
 
 export function setAssistantContext(ctx: AssistantContext | null) {
   assistantContext.value = ctx
@@ -23,14 +31,21 @@ export function toggleAssistant(open?: boolean) {
   assistantOpen.value = open ?? !assistantOpen.value
 }
 
-/** 交给模型的「你在看什么」 */
-export function describeContext(ctx: AssistantContext | null): string {
-  if (!ctx) return ''
-  const lines = [`用户正在看:${ctx.path}${ctx.folderId ? `(文件夹 id ${ctx.folderId})` : '(根目录)'}`]
-  if (ctx.selection.length > 0) {
-    const shown = ctx.selection.slice(0, 50).map((s) => `- ${s.name}(${s.kind === 'folder' ? '文件夹' : '文件'},id ${s.id})`)
-    lines.push(`选中了 ${ctx.selection.length} 项:`, ...shown)
-    if (ctx.selection.length > 50) lines.push(`……还有 ${ctx.selection.length - 50} 项`)
+const itemLine = (s: { id: string; name: string; kind: string }) => `- ${s.name}(${s.kind === 'folder' ? '文件夹' : '文件'},id ${s.id})`
+
+/** 交给模型的「你在看什么」;[attached] 是「问助手」带过来的文件(doc/37 四) */
+export function describeContext(ctx: AssistantContext | null, attached: readonly AttachedFile[] = []): string {
+  const lines: string[] = []
+  if (ctx) {
+    lines.push(`用户正在看:${ctx.path}${ctx.folderId ? `(文件夹 id ${ctx.folderId})` : '(根目录)'}`)
+    if (ctx.selection.length > 0) {
+      lines.push(`选中了 ${ctx.selection.length} 项:`, ...ctx.selection.slice(0, 50).map(itemLine))
+      if (ctx.selection.length > 50) lines.push(`……还有 ${ctx.selection.length - 50} 项`)
+    }
+  }
+  if (attached.length > 0) {
+    lines.push(`用户带过来 ${attached.length} 项(刚传进传输助手的文件夹,「这几个」指的是它们):`, ...attached.slice(0, 50).map(itemLine))
+    if (attached.length > 50) lines.push(`……还有 ${attached.length - 50} 项`)
   }
   return lines.join('\n')
 }

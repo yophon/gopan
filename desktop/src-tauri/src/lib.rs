@@ -2,6 +2,7 @@
 
 mod aifetch;
 mod api;
+mod ask;
 mod auth;
 mod bridge;
 mod capture;
@@ -56,6 +57,7 @@ pub fn run() {
         .manage(shell::Shell::default())
         .manage(handoff::Handoffs::default())
         .manage(quickshare::QuickShares::default())
+        .manage(ask::Asks::default())
         .invoke_handler(tauri::generate_handler![
             bridge::app_status,
             bridge::server_connect,
@@ -82,6 +84,8 @@ pub fn run() {
             aifetch::desktop_ai_abort,
             quicknote::quick_note_send,
             quicknote::quick_note_close,
+            ask::desktop_ask_image,
+            ask::desktop_ask_done,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

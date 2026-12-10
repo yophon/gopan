@@ -83,6 +83,31 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 系统分享菜单的「问助手」(doc/37 四):相册、别的 App 分享图片(最多 4 张)或一段文字,打开助手页、
+             图附在输入框上、文字填进输入框,不自动发。指向 MainActivity,它按组件名认出这个入口(AskAssistantInbox) -->
+        <activity-alias
+            android:name=".AskAssistantTarget"
+            android:exported="true"
+            android:icon="@mipmap/ic_ask_assistant"
+            android:label="@string/assistant_share_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- 长按图标的「上传文件」、小组件的「发照片」「发文件」:透明的一页,只弹系统选择器,选好入队就关。
              taskAffinity 为空、不进最近任务:选完回到原来的桌面 -->
         <activity

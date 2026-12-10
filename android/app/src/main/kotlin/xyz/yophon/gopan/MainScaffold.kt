@@ -72,6 +72,7 @@ import xyz.yophon.gopan.core.ui.nav.navExit
 import xyz.yophon.gopan.feature.drive.ifResumed
 import xyz.yophon.gopan.feature.transfers.TransfersScreen
 import xyz.yophon.gopan.feature.account.accountGraph
+import xyz.yophon.gopan.feature.assistant.AskOpenViewModel
 import xyz.yophon.gopan.feature.chat.chatGraph
 import xyz.yophon.gopan.feature.drive.driveGraph
 import xyz.yophon.gopan.feature.shares.sharesGraph
@@ -230,6 +231,15 @@ fun MainScaffold(onOpenPreview: (nodeId: String) -> Unit, viewModel: MainScaffol
         val nodeId = clipNode ?: return@LaunchedEffect
         navController.navigate(Routes.ClipReader(nodeId = nodeId)) { launchSingleTop = true }
         clipOpen.consume(nodeId)
+    }
+
+    // 系统分享「问助手」(doc/37 四):跳到助手页,分享来的图和文字由助手页取走
+    val ask: AskOpenViewModel = hiltViewModel()
+    val askOpen by ask.open.collectAsStateWithLifecycle()
+    LaunchedEffect(askOpen) {
+        val id = askOpen ?: return@LaunchedEffect
+        navController.navigate(Routes.Assistant()) { launchSingleTop = true }
+        ask.consume(id)
     }
 
     // 列表上的离线标记(doc/26):文件页、搜索、收藏 / 最近都读它

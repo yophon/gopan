@@ -4,6 +4,7 @@
  * - 登录凭据:原生那边不存凭据。token 变了就交过去;它要用而手上的快过期时发 desktop://need-token,这边刷新后再交。
  * - 外壳让网页跳路由:desktop://navigate(从小窗打开主窗口里的某个文件夹等)。
  * - 本机传输(下载到电脑、右键菜单上传)的任务列表:见 transfers.ts;右键菜单上传时选云端文件夹:见 pick.ts。
+ * - 右键菜单「问助手」带来的图和文件:见 ask.ts(doc/37 四)。
  * 外壳只对本站开放 desktop_* 这一小组命令(见 desktop/src-tauri/src/bridge.rs)。
  */
 import { ref, watch } from 'vue'
@@ -13,6 +14,7 @@ import { singleFlightRefresh } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useUploadsStore } from '@/stores/uploads'
 import { tokenExpiring } from './token'
+import { takeAsk, type AskRequest } from './ask'
 import { startDesktopEdits } from './edits'
 import { addPick, type PickRequest } from './pick'
 import { startDesktopTransfers } from './transfers'
@@ -54,10 +56,12 @@ export async function startDesktopBridge(router: Router): Promise<void> {
   if (!isDesktop()) return
   // 先挂上监听再打招呼:招呼的回复里带着还没答复的「选文件夹」,之后的走事件,两头都不漏
   onDesktop<PickRequest>('desktop://pick-folder', (r) => addPick(r))
+  onDesktop<AskRequest>('desktop://ask-assistant', (r) => void takeAsk(r))
   try {
-    const hello = await invokeDesktop<{ version: string; window: string; picks?: PickRequest[] }>('desktop_hello')
+    const hello = await invokeDesktop<{ version: string; window: string; picks?: PickRequest[]; asks?: AskRequest[] }>('desktop_hello')
     windowLabel.value = hello.window
     for (const p of hello.picks ?? []) addPick(p)
+    for (const a of hello.asks ?? []) void takeAsk(a)
   } catch {
     // 外壳没给这个站点权限(比如服务器地址对不上):当普通网页用
     return

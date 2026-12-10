@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-ask-image"
+description = "Enables the desktop_ask_image command without any pre-configured scope."
+commands.allow = ["desktop_ask_image"]
+
+[[permission]]
+identifier = "deny-desktop-ask-image"
+description = "Denies the desktop_ask_image command without any pre-configured scope."
+commands.deny = ["desktop_ask_image"]

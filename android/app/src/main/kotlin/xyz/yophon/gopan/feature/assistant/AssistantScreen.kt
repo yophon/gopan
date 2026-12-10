@@ -86,8 +86,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.assistant.AssistantApproval
 import xyz.yophon.gopan.core.assistant.AssistantItem
@@ -125,6 +128,14 @@ fun AssistantScreen(
     LifecycleStartEffect(viewModel) {
         viewModel.onVisible()
         onStopOrDispose { }
+    }
+    // 系统分享「问助手」(doc/37 四):在前台时收;压在别的页面下面时不收,免得被看不见的这页取走
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.receiveAsks() } }
+    LaunchedEffect(ui.prefill) {
+        val text = ui.prefill ?: return@LaunchedEffect
+        input = listOf(input.trim(), text).filter { it.isNotEmpty() }.joinToString("\n")
+        viewModel.prefillShown()
     }
     val waiting = chat.running && chat.live.isEmpty() && chat.approval == null
 

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { AlarmClock, Clock, Close, Cloudy, Delete, EditPen, Picture, Promotion, Setting, VideoPause } from '@element-plus/icons-vue'
+import { AlarmClock, Clock, Close, Cloudy, Delete, EditPen, Paperclip, Picture, Promotion, Setting, VideoPause } from '@element-plus/icons-vue'
 
 import { request } from '@/api/client'
 import { errorText } from '@/api/errors'
@@ -20,8 +20,20 @@ import {
 import { canSend, chat, newChat, openChat, send, setOnServer, stop } from '@/assistant/controller'
 import { toolLabel } from '@/assistant/describe'
 import { fitBudget, MAX_IMAGES, shrinkImage, type PendingImage } from '@/assistant/images'
+import { assistantInbox, takeDelivery } from '@/assistant/inbox'
 import { conversationCost, conversationCostTitle, modelInfoOf } from '@/assistant/models'
-import { assistantContext, loadMode, loadPick, pickable, resolvePick, savePick, staleReason, toggleAssistant, type ConnectionMode } from '@/assistant/state'
+import {
+  assistantAttached,
+  assistantContext,
+  loadMode,
+  loadPick,
+  pickable,
+  resolvePick,
+  savePick,
+  staleReason,
+  toggleAssistant,
+  type ConnectionMode,
+} from '@/assistant/state'
 import { useBreakpoints } from '@/composables/breakpoints'
 import { formatTime } from '@/utils/format'
 import AssistantReply from './AssistantReply.vue'
@@ -197,6 +209,8 @@ async function submit() {
     void queryClient.invalidateQueries({ queryKey: ['aiConversations'] })
     void queryClient.invalidateQueries({ queryKey: ['aiProviders'] }) // 今天的用量
   })
+  // 带过来的文件随这句话交出去了(send 在第一个 await 之前就把「你在看什么」定下来了)
+  assistantAttached.value = []
 }
 function onKey(e: Event | KeyboardEvent) {
   if (!(e instanceof KeyboardEvent)) return
@@ -205,6 +219,36 @@ function onKey(e: Event | KeyboardEvent) {
     void submit()
   }
 }
+
+// ---------- 「问助手」带过来的(doc/37 四):桌面端资源管理器右键交来的图和文件 ----------
+// 不在跑就新开一段对话;图进待发,文件进「你在看什么」,文字接在输入框后面;不自动发,补一句再发
+const composerInput = ref<{ focus: () => void } | null>(null)
+async function receive() {
+  const d = takeDelivery()
+  if (!d) return
+  if (!chat.running) startNew()
+  if (d.files.length) {
+    const have = new Set(assistantAttached.value.map((f) => f.id))
+    assistantAttached.value = [...assistantAttached.value, ...d.files.filter((f) => !have.has(f.id))]
+  }
+  if (d.text) input.value = [input.value.trim(), d.text].filter(Boolean).join('\n')
+  await addImages(d.images)
+  await nextTick()
+  composerInput.value?.focus()
+}
+watch(
+  assistantInbox,
+  (d) => {
+    if (d) void receive()
+  },
+  { immediate: true },
+)
+const attachedLabel = computed(() => {
+  const list = assistantAttached.value
+  if (!list.length) return ''
+  return list.length === 1 ? list[0]!.name : `${list[0]!.name} 等 ${list.length} 项`
+})
+const attachedTitle = computed(() => ['带给助手的文件(在传输助手的文件夹里):', ...assistantAttached.value.map((f) => f.name)].join('\n'))
 
 // 选中了文件才提一句(「这几个」指的是它们);在哪个文件夹不用说,模型那边知道
 const selectionLabel = computed(() => {
@@ -352,8 +396,13 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
     <!-- 输入框和传输助手的一样是个胶囊:发图、在服务器上跑、输入、发送在一起 -->
     <footer v-if="!showHistory" class="composer">
       <div class="composer-box">
-        <div v-if="pending.length || selectionLabel" class="composer-top">
+        <div v-if="pending.length || selectionLabel || attachedLabel" class="composer-top">
           <span v-if="selectionLabel" class="selection">{{ selectionLabel }}</span>
+          <span v-if="attachedLabel" class="selection attached" :title="attachedTitle">
+            <el-icon><Paperclip /></el-icon>
+            <span class="attached-name">{{ attachedLabel }}</span>
+            <button type="button" class="attached-remove" title="不带这些文件" aria-label="不带这些文件" @click="assistantAttached = []">×</button>
+          </span>
           <div v-for="(p, i) in pending" :key="i" class="pending-item">
             <img :src="p.url" alt="" />
             <button type="button" class="pending-remove" title="不发这张" @click="pending = pending.filter((_, j) => j !== i)">×</button>
@@ -384,6 +433,7 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
           />
           <input ref="picker" type="file" accept="image/*" multiple hidden @change="onPick" />
           <el-input
+            ref="composerInput"
             v-model="input"
             type="textarea"
             :autosize="{ minRows: 1, maxRows: 6 }"
@@ -774,6 +824,30 @@ const statusMark: Record<string, string> = { running: '…', ok: '✓', error: '
   --el-button-disabled-bg-color: transparent;
   --el-button-disabled-border-color: transparent;
   --el-button-disabled-text-color: var(--el-text-color-placeholder);
+}
+.attached {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.attached-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attached-remove {
+  flex: none;
+  padding: 0 0 0 2px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.attached-remove:hover {
+  color: var(--el-text-color-primary);
 }
 .pending-item {
   position: relative;
