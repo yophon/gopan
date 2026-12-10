@@ -10,6 +10,8 @@ __pycache__/
 /.env
 # 安卓 / 桌面端打包用的实例地址:只提交 client.env.example
 /client.env
+# 发版脚本(scripts/release.sh)的个人配置:只提交 release.env.example
+/release.env
 /secrets/
 /gopan-linux
 # 服务器上的安卓安装包发版目录(doc/09「安卓安装包发布」)
