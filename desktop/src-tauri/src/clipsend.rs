@@ -42,7 +42,7 @@ fn read_clipboard() -> Clip {
 }
 
 /// 「20261026-153012」:本地时间
-fn stamp() -> String {
+pub(crate) fn stamp() -> String {
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
 }
@@ -62,7 +62,7 @@ fn prune(dir: &Path) {
     }
 }
 
-fn write_temp(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+pub(crate) fn write_temp(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
     let dir = temp_dir(app);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     prune(&dir);
@@ -72,11 +72,11 @@ fn write_temp(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<PathBuf, Stri
 }
 
 /// 长文字发成文件;短的直接一条消息
-fn text_needs_file(text: &str) -> bool {
+pub(crate) fn text_needs_file(text: &str) -> bool {
     text.len() > MAX_BODY_BYTES
 }
 
-fn preview(text: &str) -> String {
+pub(crate) fn preview(text: &str) -> String {
     let t: String = text.trim().chars().take(40).collect();
     if text.trim().chars().count() > 40 {
         format!("{t}…")
@@ -85,7 +85,7 @@ fn preview(text: &str) -> String {
     }
 }
 
-fn open_mini_on_click(app: &AppHandle) -> Option<Box<dyn Fn() + Send + Sync>> {
+pub(crate) fn open_mini_on_click(app: &AppHandle) -> Option<Box<dyn Fn() + Send + Sync>> {
     let a = app.clone();
     Some(Box::new(move || {
         let h = a.clone();

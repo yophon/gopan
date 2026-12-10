@@ -19,6 +19,7 @@ import MiniPlayer from '@/components/player/MiniPlayer.vue'
 import { previewState } from '@/composables/preview'
 import { desktopWindow } from '@/desktop/bridge'
 import { assistantOpen, toggleAssistant } from '@/assistant/state'
+import { quickNoteOpen, useQuickNoteShortcut } from '@/composables/quickNote'
 
 // 弹窗 / 抽屉第一次打开时才加载(连同它们用到的表格、表单、标签页这些组件),之后一直挂着,关的动画照常。
 // 上传抽屉要轮询后台任务、迷你播放条持有全站唯一的 <audio>,这两个照旧常驻
@@ -30,6 +31,8 @@ const NotificationDrawer = defineAsyncComponent(() => import('@/components/notif
 const DesktopUploadPicker = defineAsyncComponent(() => import('@/desktop/DesktopUploadPicker.vue'))
 // 助手(doc/33):连同 tau 内核一起按需加载,点开才下载
 const AssistantPanel = defineAsyncComponent(() => import('@/components/assistant/AssistantPanel.vue'))
+// 随手记一笔(doc/44):任何页面按 N 打开
+const QuickNoteDialog = defineAsyncComponent(() => import('@/components/QuickNoteDialog.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -48,6 +51,9 @@ const roomForAssistant = useMediaQuery('(min-width: 1444px)')
 // 桌面端的传输助手小窗(doc/29 D3):只要会话本身,导航、上传抽屉、播放条都不要
 const embed = computed(() => route.query.embed === '1' || desktopWindow() === 'mini')
 
+// 随手记的 N 快捷键;传输助手小窗本身就是会话,不用
+useQuickNoteShortcut(() => !embed.value)
+
 // ---------- 移动端导航抽屉 ----------
 
 const navOpen = ref(false)
@@ -64,8 +70,9 @@ const mcpDialogVisible = ref(false)
 
 const notifyVisible = ref(false)
 
-const opened = reactive({ preview: false, pwd: false, dav: false, mcp: false, notify: false, assistant: false })
+const opened = reactive({ preview: false, pwd: false, dav: false, mcp: false, notify: false, assistant: false, quickNote: false })
 watchEffect(() => {
+  if (quickNoteOpen.value) opened.quickNote = true
   if (assistantOpen.value) opened.assistant = true
   if (previewState.visible) opened.preview = true
   if (pwdDialogVisible.value) opened.pwd = true
@@ -184,6 +191,7 @@ async function onLogout() {
     <MCPAccessDialog v-if="opened.mcp" v-model="mcpDialogVisible" />
     <NotificationDrawer v-if="opened.notify" v-model="notifyVisible" />
     <AssistantPanel v-if="opened.assistant && !embed" v-show="assistantOpen" />
+    <QuickNoteDialog v-if="opened.quickNote && !embed" v-model="quickNoteOpen" />
   </el-container>
 </template>
 

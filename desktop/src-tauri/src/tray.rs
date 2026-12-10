@@ -1,7 +1,7 @@
 //! 托盘(doc/29):单击打开传输助手小窗,双击打开主窗口;右键菜单里是常用入口、最近传输与退出。
 //! 单击要等一会儿看是不是双击,免得双击时小窗也跳出来。
 
-use crate::{capture, clipsend, transfer, ui};
+use crate::{capture, clipsend, quicknote, transfer, ui};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -33,6 +33,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &[
             &MenuItem::with_id(app, "open", "打开 gopan", true, None::<&str>)?,
             &MenuItem::with_id(app, "chat", "传输助手", true, None::<&str>)?,
+            &MenuItem::with_id(app, "note", "随手记", true, None::<&str>)?,
             &MenuItem::with_id(app, "send", "把剪贴板发到传输助手", true, None::<&str>)?,
             &MenuItem::with_id(app, "capture", "截图上传", true, None::<&str>)?,
             &recent_menu,
@@ -55,6 +56,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => ui::show_main(app),
             "chat" => ui::open_mini(app),
+            "note" => quicknote::open(app),
             "send" => clipsend::send_clipboard(app),
             "capture" => capture::start_capture(app),
             "settings" => ui::open_settings(app),

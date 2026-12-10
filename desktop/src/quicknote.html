@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>随手记 · gopan</title>
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      body {
+        display: flex;
+        flex-direction: column;
+        padding: 12px 14px 12px;
+        gap: 8px;
+      }
+      textarea {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--field);
+        font: inherit;
+        color: inherit;
+        resize: none;
+        outline: none;
+      }
+      textarea:focus {
+        border-color: var(--fg);
+      }
+      footer {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      #status {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .btn {
+        padding: 5px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <textarea id="text" placeholder="想到什么写什么,回车发到传输助手" spellcheck="false" autofocus></textarea>
+    <footer>
+      <p id="status" class="muted" role="status"></p>
+      <button id="send" class="btn primary">发送</button>
+    </footer>
+    <script>
+      // 随手记一笔(doc/44):回车发送、Shift+回车换行、Esc 收起;草稿存在 localStorage,关掉、发不出去都不丢
+      const { invoke } = window.__TAURI__.core
+      const $ = (id) => document.getElementById(id)
+      const KEY = 'gopan.quicknote.draft'
+      const MAX_BODY_BYTES = 4000
+      const HINT = 'Enter 发送 · Shift+Enter 换行 · Esc 收起'
+      const input = $('text')
+      const send = $('send')
+      let sending = false
+
+      function bytes(s) {
+        return new TextEncoder().encode(s).length
+      }
+
+      function refresh(error) {
+        const body = input.value.trim()
+        send.disabled = sending || !body
+        const status = $('status')
+        status.classList.toggle('error', !!error)
+        status.classList.toggle('muted', !error)
+        status.textContent = error || (bytes(body) > MAX_BODY_BYTES ? '字数超过一条消息的上限,会存成 txt 文件发' : HINT)
+      }
+
+      function focusEnd() {
+        input.focus()
+        input.setSelectionRange(input.value.length, input.value.length)
+      }
+
+      async function submit() {
+        if (sending || !input.value.trim()) return
+        sending = true
+        refresh()
+        try {
+          await invoke('quick_note_send', { text: input.value })
+          input.value = ''
+          localStorage.removeItem(KEY)
+          refresh()
+        } catch (e) {
+          refresh(`${e}。写的字还在,可以再发一次。`)
+        } finally {
+          sending = false
+          send.disabled = !input.value.trim()
+        }
+      }
+
+      input.value = localStorage.getItem(KEY) || ''
+      input.addEventListener('input', () => {
+        if (input.value) localStorage.setItem(KEY, input.value)
+        else localStorage.removeItem(KEY)
+        refresh()
+      })
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault()
+          void submit()
+        }
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') void invoke('quick_note_close')
+      })
+      send.addEventListener('click', () => void submit())
+      // 每次叫出来都把光标放回输入框
+      window.addEventListener('focus', focusEnd)
+      refresh()
+      focusEnd()
+    </script>
+  </body>
+</html>

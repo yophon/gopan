@@ -105,6 +105,26 @@
                 android:resource="@xml/widget_chat_info" />
         </receiver>
 
+        <!-- 随手记一笔(doc/44):小组件、长按图标打开的小框,压在桌面上,发完就关;不进最近任务 -->
+        <activity
+            android:name=".feature.quicknote.QuickNoteActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Gopan.Sheet"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+        <receiver
+            android:name=".feature.quicknote.QuickNoteWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_quick_note_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_note_info" />
+        </receiver>
+
         <!-- 拍照落点与「用其他应用打开」交给其它应用时用的 content:// -->
         <provider
             android:name="androidx.core.content.FileProvider"

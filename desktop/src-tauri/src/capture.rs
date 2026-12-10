@@ -25,7 +25,8 @@ pub fn apply_shortcuts(app: &AppHandle, s: &Settings) -> Result<(), String> {
     let capture = s.hotkey_capture.trim();
     let clipboard = s.hotkey_clipboard.trim();
     let send = s.hotkey_send.trim();
-    let keys: Vec<String> = [capture, clipboard, send].iter().filter(|k| !k.is_empty()).map(|k| k.to_ascii_lowercase()).collect();
+    let note = s.hotkey_note.trim();
+    let keys: Vec<String> = [capture, clipboard, send, note].iter().filter(|k| !k.is_empty()).map(|k| k.to_ascii_lowercase()).collect();
     if keys.iter().enumerate().any(|(i, k)| keys[..i].contains(k)) {
         return Err("几个快捷键不能一样".into());
     }
@@ -52,6 +53,17 @@ pub fn apply_shortcuts(app: &AppHandle, s: &Settings) -> Result<(), String> {
             }
         })
         .map_err(|e| format!("上传剪贴板图片的快捷键 {clipboard} 用不了(格式不对或被别的程序占了):{e}"))?;
+    }
+    // 随手记(doc/44)放最后:它注册不上不连累前面几个
+    if !note.is_empty() {
+        gs.on_shortcut(note, |app, _shortcut, event| {
+            if event.state == ShortcutState::Pressed {
+                // 建窗口放到主线程上做(和托盘单击打开小窗一样)
+                let h = app.clone();
+                let _ = app.run_on_main_thread(move || crate::quicknote::open(&h));
+            }
+        })
+        .map_err(|e| format!("随手记的快捷键 {note} 用不了(格式不对或被别的程序占了):{e}"))?;
     }
     Ok(())
 }

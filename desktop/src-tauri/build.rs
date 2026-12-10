@@ -9,6 +9,9 @@ const COMMANDS: &[&str] = &[
     "pick_directory",
     "update_check",
     "open_main",
+    // 本地页面:随手记小窗(doc/44)
+    "quick_note_send",
+    "quick_note_close",
     // 远程网页(主窗口、传输助手小窗)
     "desktop_hello",
     "desktop_set_token",

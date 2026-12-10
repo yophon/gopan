@@ -93,6 +93,7 @@
           <span>框选截图并上传</span><input id="hotkeyCapture" type="text" spellcheck="false" placeholder="如 Ctrl+Alt+Q,留空不用" />
           <span>上传剪贴板里的图片</span><input id="hotkeyClipboard" type="text" spellcheck="false" placeholder="如 Ctrl+Alt+W,留空不用" />
           <span>剪贴板发到传输助手</span><input id="hotkeySend" type="text" spellcheck="false" placeholder="如 Ctrl+Alt+E,留空不用" />
+          <span>随手记一笔</span><input id="hotkeyNote" type="text" spellcheck="false" placeholder="如 Ctrl+Alt+R,留空不用" />
         </div>
         <div class="choices" style="margin-top: 10px">
           <span class="muted">截图传完复制</span>
@@ -126,6 +127,7 @@
         $('hotkeyCapture').value = current.hotkeyCapture
         $('hotkeyClipboard').value = current.hotkeyClipboard
         $('hotkeySend').value = current.hotkeySend
+        $('hotkeyNote').value = current.hotkeyNote
         for (const r of document.querySelectorAll('input[name=copyFormat]')) r.checked = r.value === current.copyFormat
         $('notifyChat').checked = current.notifyChat
         $('shellMenu').checked = current.shellMenu
@@ -150,6 +152,7 @@
           hotkeyCapture: $('hotkeyCapture').value.trim(),
           hotkeyClipboard: $('hotkeyClipboard').value.trim(),
           hotkeySend: $('hotkeySend').value.trim(),
+          hotkeyNote: $('hotkeyNote').value.trim(),
           copyFormat: document.querySelector('input[name=copyFormat]:checked')?.value ?? 'markdown',
           notifyChat: $('notifyChat').checked,
           shellMenu: $('shellMenu').checked,

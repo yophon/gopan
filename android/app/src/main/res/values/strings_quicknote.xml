@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 随手记一笔(doc/44):桌面小组件、长按图标的快捷方式、弹出的小框 -->
+<resources>
+    <string name="quick_note_title">随手记</string>
+    <string name="quick_note_subtitle">写完发到传输助手</string>
+    <string name="quick_note_placeholder">想到什么写什么</string>
+    <string name="quick_note_send">发送</string>
+    <string name="quick_note_send_again">再发一次</string>
+    <string name="quick_note_close">关闭</string>
+    <string name="quick_note_open_app">打开 gopan 登录</string>
+    <string name="quick_note_need_login">还没登录。写的字留着,登录后从这里再发。</string>
+    <string name="quick_note_failed">没发出去:%1$s。写的字留着,可以再发一次。</string>
+    <string name="quick_note_failed_unknown">出错了</string>
+    <string name="quick_note_as_file">字数超过一条消息的上限,会存成 txt 文件发</string>
+    <string name="quick_note_sent">已发到传输助手</string>
+    <string name="quick_note_sent_file">字数太多,存成 txt 发到传输助手了</string>
+
+    <string name="shortcut_quick_note">随手记</string>
+    <string name="shortcut_quick_note_long">随手记一笔,发到传输助手</string>
+
+    <string name="widget_quick_note_title">随手记</string>
+    <string name="widget_quick_note_hint">随手记一笔…</string>
+    <string name="widget_quick_note_open">随手记一笔,发到传输助手</string>
+    <string name="widget_quick_note_description">点一下就能写一句,发到传输助手</string>
+</resources>

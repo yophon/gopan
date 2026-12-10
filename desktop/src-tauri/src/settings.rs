@@ -21,6 +21,8 @@ pub struct Settings {
     pub hotkey_clipboard: String,
     /// 把剪贴板里的东西(文字、图片、复制的文件)发到传输助手
     pub hotkey_send: String,
+    /// 随手记一笔(doc/44):弹个小窗写一句发到传输助手
+    pub hotkey_note: String,
     /// 截图传完复制什么:markdown / url / html
     pub copy_format: String,
     /// 传输助手的新消息弹通知
@@ -39,6 +41,8 @@ impl Default for Settings {
             hotkey_capture: "Ctrl+Alt+Q".into(),
             hotkey_clipboard: "Ctrl+Alt+W".into(),
             hotkey_send: "Ctrl+Alt+E".into(),
+            // 接着 Q、W、E 往右;N、J 被 DeskNote 用了
+            hotkey_note: "Ctrl+Alt+R".into(),
             copy_format: "markdown".into(),
             notify_chat: true,
             shell_menu: true,
@@ -127,6 +131,8 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"serverUrl":"https://a.example"}"#).unwrap();
         assert_eq!(s.server_url, "https://a.example");
         assert_eq!(s.hotkey_capture, "Ctrl+Alt+Q");
+        // 老版本存的设置里没有随手记的快捷键:升级后用默认的
+        assert_eq!(s.hotkey_note, "Ctrl+Alt+R");
         assert!(s.notify_chat);
     }
 }

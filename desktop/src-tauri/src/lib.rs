@@ -12,6 +12,7 @@ mod handoff;
 mod notify;
 mod player;
 mod prefs;
+mod quicknote;
 mod quickshare;
 mod settings;
 mod shell;
@@ -37,7 +38,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| on_second_instance(app, argv)))
         .plugin(
             tauri_plugin_window_state::Builder::new()
-                .with_denylist(&[ui::SETTINGS, ui::MINI])
+                .with_denylist(&[ui::SETTINGS, ui::MINI, quicknote::WINDOW])
                 .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
                 .skip_initial_state(ui::MAIN)
                 .build(),
@@ -79,6 +80,8 @@ pub fn run() {
             player::desktop_play_external,
             aifetch::desktop_ai_fetch,
             aifetch::desktop_ai_abort,
+            quicknote::quick_note_send,
+            quicknote::quick_note_close,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
