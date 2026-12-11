@@ -47,4 +47,6 @@
     <string name="admin_msg_disabled">已禁用 %1$s,其会话与分享即刻失效</string>
     <string name="admin_msg_enabled">已启用 %1$s</string>
     <string name="admin_msg_retried">已重排 %1$d 个失败任务</string>
+    <string name="admin_backup_title">备份</string>
+    <string name="admin_backup_banner_hint">下次备份成功后这条会自己消失。</string>
 </resources>

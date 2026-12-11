@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# 假 df:FAKE_DF_AVAIL 设了、且问的是 FAKE_DF_UNDER 下面的路径时,把可用空间改成它(测「异地空间不足」);其余照转真的 df。
+real=/bin/df
+[ -x "$real" ] || real=/usr/bin/df
+if [ -n "${FAKE_DF_AVAIL:-}" ] && [ -n "${FAKE_DF_UNDER:-}" ]; then
+    last=${!#}
+    case "$(cd "$last" 2>/dev/null && pwd)" in
+        "$FAKE_DF_UNDER"*)
+            out=$("$real" "$@") || exit $?
+            # 只认 --output=avail[,size] 的写法(backup.sh 就这么用)
+            head -1 <<< "$out"
+            tail -n +2 <<< "$out" | awk -v a="$FAKE_DF_AVAIL" '{ $1 = a; print }'
+            exit 0 ;;
+    esac
+fi
+exec "$real" "$@"

@@ -85,6 +85,38 @@ type ComplexityRoot struct {
 		NextCursor func(childComplexity int) int
 	}
 
+	AdminBackup struct {
+		LastOkAt     func(childComplexity int) int
+		LastRun      func(childComplexity int) int
+		Problem      func(childComplexity int) int
+		ProblemLevel func(childComplexity int) int
+		Stale        func(childComplexity int) int
+	}
+
+	AdminBackupOffsite struct {
+		Error      func(childComplexity int) int
+		FreeBytes  func(childComplexity int) int
+		LastOkAt   func(childComplexity int) int
+		Newest     func(childComplexity int) int
+		Ok         func(childComplexity int) int
+		Oldest     func(childComplexity int) int
+		Snapshots  func(childComplexity int) int
+		Target     func(childComplexity int) int
+		TotalBytes func(childComplexity int) int
+		UsedBytes  func(childComplexity int) int
+	}
+
+	AdminBackupRun struct {
+		DbBytes    func(childComplexity int) int
+		Error      func(childComplexity int) int
+		FinishedAt func(childComplexity int) int
+		LocalBytes func(childComplexity int) int
+		Mode       func(childComplexity int) int
+		Offsite    func(childComplexity int) int
+		Ok         func(childComplexity int) int
+		StartedAt  func(childComplexity int) int
+	}
+
 	AdminLink struct {
 		ID         func(childComplexity int) int
 		MonthBytes func(childComplexity int) int
@@ -1025,6 +1057,7 @@ type ComplexityRoot struct {
 		Activities                func(childComplexity int, filter *ActivityFilter, cursor *string, limit *int) int
 		ActivityActors            func(childComplexity int) int
 		AdminAiProviders          func(childComplexity int) int
+		AdminBackup               func(childComplexity int) int
 		AdminLinkStats            func(childComplexity int) int
 		AdminOverview             func(childComplexity int) int
 		AdminStorage              func(childComplexity int) int
@@ -1511,6 +1544,7 @@ type QueryResolver interface {
 	SpaceEmptyFolders(ctx context.Context, limit *int) ([]*SpaceFile, error)
 	SpaceIdle(ctx context.Context) (*SpaceIdle, error)
 	AdminStorage(ctx context.Context) (*AdminStorage, error)
+	AdminBackup(ctx context.Context) (*AdminBackup, error)
 	Feeds(ctx context.Context) ([]*Feed, error)
 	Feed(ctx context.Context, id string) (*Feed, error)
 	FeedItems(ctx context.Context, feedID string, cursor *string) (*FeedItemPage, error)
@@ -1732,6 +1766,147 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ActivityPage.NextCursor(childComplexity), true
+
+	case "AdminBackup.lastOkAt":
+		if e.ComplexityRoot.AdminBackup.LastOkAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackup.LastOkAt(childComplexity), true
+	case "AdminBackup.lastRun":
+		if e.ComplexityRoot.AdminBackup.LastRun == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackup.LastRun(childComplexity), true
+	case "AdminBackup.problem":
+		if e.ComplexityRoot.AdminBackup.Problem == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackup.Problem(childComplexity), true
+	case "AdminBackup.problemLevel":
+		if e.ComplexityRoot.AdminBackup.ProblemLevel == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackup.ProblemLevel(childComplexity), true
+	case "AdminBackup.stale":
+		if e.ComplexityRoot.AdminBackup.Stale == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackup.Stale(childComplexity), true
+
+	case "AdminBackupOffsite.error":
+		if e.ComplexityRoot.AdminBackupOffsite.Error == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.Error(childComplexity), true
+	case "AdminBackupOffsite.freeBytes":
+		if e.ComplexityRoot.AdminBackupOffsite.FreeBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.FreeBytes(childComplexity), true
+	case "AdminBackupOffsite.lastOkAt":
+		if e.ComplexityRoot.AdminBackupOffsite.LastOkAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.LastOkAt(childComplexity), true
+	case "AdminBackupOffsite.newest":
+		if e.ComplexityRoot.AdminBackupOffsite.Newest == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.Newest(childComplexity), true
+	case "AdminBackupOffsite.ok":
+		if e.ComplexityRoot.AdminBackupOffsite.Ok == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.Ok(childComplexity), true
+	case "AdminBackupOffsite.oldest":
+		if e.ComplexityRoot.AdminBackupOffsite.Oldest == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.Oldest(childComplexity), true
+	case "AdminBackupOffsite.snapshots":
+		if e.ComplexityRoot.AdminBackupOffsite.Snapshots == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.Snapshots(childComplexity), true
+	case "AdminBackupOffsite.target":
+		if e.ComplexityRoot.AdminBackupOffsite.Target == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.Target(childComplexity), true
+	case "AdminBackupOffsite.totalBytes":
+		if e.ComplexityRoot.AdminBackupOffsite.TotalBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.TotalBytes(childComplexity), true
+	case "AdminBackupOffsite.usedBytes":
+		if e.ComplexityRoot.AdminBackupOffsite.UsedBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupOffsite.UsedBytes(childComplexity), true
+
+	case "AdminBackupRun.dbBytes":
+		if e.ComplexityRoot.AdminBackupRun.DbBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.DbBytes(childComplexity), true
+	case "AdminBackupRun.error":
+		if e.ComplexityRoot.AdminBackupRun.Error == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.Error(childComplexity), true
+	case "AdminBackupRun.finishedAt":
+		if e.ComplexityRoot.AdminBackupRun.FinishedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.FinishedAt(childComplexity), true
+	case "AdminBackupRun.localBytes":
+		if e.ComplexityRoot.AdminBackupRun.LocalBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.LocalBytes(childComplexity), true
+	case "AdminBackupRun.mode":
+		if e.ComplexityRoot.AdminBackupRun.Mode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.Mode(childComplexity), true
+	case "AdminBackupRun.offsite":
+		if e.ComplexityRoot.AdminBackupRun.Offsite == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.Offsite(childComplexity), true
+	case "AdminBackupRun.ok":
+		if e.ComplexityRoot.AdminBackupRun.Ok == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.Ok(childComplexity), true
+	case "AdminBackupRun.startedAt":
+		if e.ComplexityRoot.AdminBackupRun.StartedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminBackupRun.StartedAt(childComplexity), true
 
 	case "AdminLink.id":
 		if e.ComplexityRoot.AdminLink.ID == nil {
@@ -6478,6 +6653,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AdminAiProviders(childComplexity), true
+	case "Query.adminBackup":
+		if e.ComplexityRoot.Query.AdminBackup == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AdminBackup(childComplexity), true
 	case "Query.adminLinkStats":
 		if e.ComplexityRoot.Query.AdminLinkStats == nil {
 			break
@@ -8976,6 +9157,50 @@ type AdminStorage {
   activityBytes: Int64!
 }
 
+# 管理端:备份(doc/42)。宿主机上的 scripts/backup.sh 每次跑完把结果报上来
+type AdminBackup {
+  # 上次本地备份成功的时间;从没报过平安(没装备份)时为 null
+  lastOkAt: Time
+  # 超过 36 小时没有成功
+  stale: Boolean!
+  # 要管理员处理的事,一句话;没问题时为 null。problemLevel:warn / alert
+  problem: String
+  problemLevel: String
+  # 最近一次运行的详情;3.34.0 之前的脚本只报平安,没有这些
+  lastRun: AdminBackupRun
+}
+
+type AdminBackupRun {
+  startedAt: Time!
+  finishedAt: Time
+  # 本地那份做完了
+  ok: Boolean!
+  error: String
+  # sync:对象每天增量同步到异地;tar:每天在本机打全量包
+  mode: String!
+  # 本机备份目录占用、这次数据库导出的大小
+  localBytes: Int64!
+  dbBytes: Int64!
+  # 没配异地时为 null
+  offsite: AdminBackupOffsite
+}
+
+type AdminBackupOffsite {
+  # 备份机和目录,如 yuyun:/srv/gopan-backup
+  target: String!
+  ok: Boolean!
+  error: String
+  lastOkAt: Time
+  # 异地盘剩余、总量,备份目录占用(每天的快照共用没变的文件,只算一次);拿不到时为 0
+  freeBytes: Int64!
+  totalBytes: Int64!
+  usedBytes: Int64!
+  # 对象快照有几份,最早、最新是哪天(YYYY-MM-DD)
+  snapshots: Int!
+  oldest: String
+  newest: String
+}
+
 # ---------- 订阅(doc/23 四) ----------
 
 enum FeedKind { RSS, GITHUB }
@@ -9258,6 +9483,8 @@ type Query {
   spaceEmptyFolders(limit: Int = 200): [SpaceFile!]!
   spaceIdle: SpaceIdle!
   adminStorage: AdminStorage!
+  # 备份状态(doc/42)
+  adminBackup: AdminBackup!
 
   # 订阅
   feeds: [Feed!]!
@@ -9993,6 +10220,70 @@ func (ec *executionContext) childFields_ActivityPage(ctx context.Context, field 
 		return ec.fieldContext_ActivityPage_nextCursor(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ActivityPage", field.Name)
+}
+
+func (ec *executionContext) childFields_AdminBackup(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "lastOkAt":
+		return ec.fieldContext_AdminBackup_lastOkAt(ctx, field)
+	case "stale":
+		return ec.fieldContext_AdminBackup_stale(ctx, field)
+	case "problem":
+		return ec.fieldContext_AdminBackup_problem(ctx, field)
+	case "problemLevel":
+		return ec.fieldContext_AdminBackup_problemLevel(ctx, field)
+	case "lastRun":
+		return ec.fieldContext_AdminBackup_lastRun(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AdminBackup", field.Name)
+}
+
+func (ec *executionContext) childFields_AdminBackupOffsite(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "target":
+		return ec.fieldContext_AdminBackupOffsite_target(ctx, field)
+	case "ok":
+		return ec.fieldContext_AdminBackupOffsite_ok(ctx, field)
+	case "error":
+		return ec.fieldContext_AdminBackupOffsite_error(ctx, field)
+	case "lastOkAt":
+		return ec.fieldContext_AdminBackupOffsite_lastOkAt(ctx, field)
+	case "freeBytes":
+		return ec.fieldContext_AdminBackupOffsite_freeBytes(ctx, field)
+	case "totalBytes":
+		return ec.fieldContext_AdminBackupOffsite_totalBytes(ctx, field)
+	case "usedBytes":
+		return ec.fieldContext_AdminBackupOffsite_usedBytes(ctx, field)
+	case "snapshots":
+		return ec.fieldContext_AdminBackupOffsite_snapshots(ctx, field)
+	case "oldest":
+		return ec.fieldContext_AdminBackupOffsite_oldest(ctx, field)
+	case "newest":
+		return ec.fieldContext_AdminBackupOffsite_newest(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AdminBackupOffsite", field.Name)
+}
+
+func (ec *executionContext) childFields_AdminBackupRun(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "startedAt":
+		return ec.fieldContext_AdminBackupRun_startedAt(ctx, field)
+	case "finishedAt":
+		return ec.fieldContext_AdminBackupRun_finishedAt(ctx, field)
+	case "ok":
+		return ec.fieldContext_AdminBackupRun_ok(ctx, field)
+	case "error":
+		return ec.fieldContext_AdminBackupRun_error(ctx, field)
+	case "mode":
+		return ec.fieldContext_AdminBackupRun_mode(ctx, field)
+	case "localBytes":
+		return ec.fieldContext_AdminBackupRun_localBytes(ctx, field)
+	case "dbBytes":
+		return ec.fieldContext_AdminBackupRun_dbBytes(ctx, field)
+	case "offsite":
+		return ec.fieldContext_AdminBackupRun_offsite(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AdminBackupRun", field.Name)
 }
 
 func (ec *executionContext) childFields_AdminLink(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -16171,6 +16462,553 @@ func (ec *executionContext) _ActivityPage_nextCursor(ctx context.Context, field 
 }
 func (ec *executionContext) fieldContext_ActivityPage_nextCursor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ActivityPage", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackup_lastOkAt(ctx context.Context, field graphql.CollectedField, obj *AdminBackup) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackup_lastOkAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastOkAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackup_lastOkAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackup", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackup_stale(ctx context.Context, field graphql.CollectedField, obj *AdminBackup) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackup_stale(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stale, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackup_stale(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackup", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackup_problem(ctx context.Context, field graphql.CollectedField, obj *AdminBackup) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackup_problem(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Problem, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackup_problem(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackup", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackup_problemLevel(ctx context.Context, field graphql.CollectedField, obj *AdminBackup) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackup_problemLevel(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProblemLevel, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackup_problemLevel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackup", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackup_lastRun(ctx context.Context, field graphql.CollectedField, obj *AdminBackup) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackup_lastRun(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastRun, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminBackupRun) graphql.Marshaler {
+			return ec.marshalOAdminBackupRun2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminBackupRun(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackup_lastRun(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminBackup",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminBackupRun(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminBackupOffsite_target(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_target(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Target, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_target(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_ok(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_ok(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ok, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_ok(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_error(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_error(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Error, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_error(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_lastOkAt(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_lastOkAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastOkAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_lastOkAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_freeBytes(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_freeBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FreeBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_freeBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_totalBytes(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_totalBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TotalBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_totalBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_usedBytes(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_usedBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UsedBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_usedBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_snapshots(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_snapshots(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Snapshots, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_snapshots(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_oldest(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_oldest(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Oldest, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_oldest(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupOffsite_newest(ctx context.Context, field graphql.CollectedField, obj *AdminBackupOffsite) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupOffsite_newest(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Newest, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupOffsite_newest(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupOffsite", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_startedAt(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_startedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.StartedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_startedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupRun", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_finishedAt(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_finishedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FinishedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_finishedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupRun", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_ok(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_ok(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Ok, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_ok(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupRun", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_error(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_error(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Error, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_error(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_mode(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_mode(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mode, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_mode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_localBytes(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_localBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LocalBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_localBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupRun", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_dbBytes(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_dbBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DbBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_dbBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminBackupRun", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AdminBackupRun_offsite(ctx context.Context, field graphql.CollectedField, obj *AdminBackupRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminBackupRun_offsite(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Offsite, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminBackupOffsite) graphql.Marshaler {
+			return ec.marshalOAdminBackupOffsite2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminBackupOffsite(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminBackupRun_offsite(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminBackupRun",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminBackupOffsite(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _AdminLink_id(ctx context.Context, field graphql.CollectedField, obj *AdminLink) (ret graphql.Marshaler) {
@@ -37204,6 +38042,38 @@ func (ec *executionContext) fieldContext_Query_adminStorage(_ context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_adminBackup(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_adminBackup(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AdminBackup(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminBackup) graphql.Marshaler {
+			return ec.marshalNAdminBackup2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminBackup(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_adminBackup(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminBackup(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_feeds(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -43234,6 +44104,220 @@ func (ec *executionContext) _ActivityPage(ctx context.Context, sel ast.Selection
 			}
 		case "nextCursor":
 			out.Values[i] = ec._ActivityPage_nextCursor(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var adminBackupImplementors = []string{"AdminBackup"}
+
+func (ec *executionContext) _AdminBackup(ctx context.Context, sel ast.SelectionSet, obj *AdminBackup) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, adminBackupImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AdminBackup")
+		case "lastOkAt":
+			out.Values[i] = ec._AdminBackup_lastOkAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "stale":
+			out.Values[i] = ec._AdminBackup_stale(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "problem":
+			out.Values[i] = ec._AdminBackup_problem(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "problemLevel":
+			out.Values[i] = ec._AdminBackup_problemLevel(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastRun":
+			out.Values[i] = ec._AdminBackup_lastRun(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var adminBackupOffsiteImplementors = []string{"AdminBackupOffsite"}
+
+func (ec *executionContext) _AdminBackupOffsite(ctx context.Context, sel ast.SelectionSet, obj *AdminBackupOffsite) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, adminBackupOffsiteImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AdminBackupOffsite")
+		case "target":
+			out.Values[i] = ec._AdminBackupOffsite_target(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ok":
+			out.Values[i] = ec._AdminBackupOffsite_ok(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "error":
+			out.Values[i] = ec._AdminBackupOffsite_error(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastOkAt":
+			out.Values[i] = ec._AdminBackupOffsite_lastOkAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "freeBytes":
+			out.Values[i] = ec._AdminBackupOffsite_freeBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalBytes":
+			out.Values[i] = ec._AdminBackupOffsite_totalBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "usedBytes":
+			out.Values[i] = ec._AdminBackupOffsite_usedBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "snapshots":
+			out.Values[i] = ec._AdminBackupOffsite_snapshots(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "oldest":
+			out.Values[i] = ec._AdminBackupOffsite_oldest(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "newest":
+			out.Values[i] = ec._AdminBackupOffsite_newest(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var adminBackupRunImplementors = []string{"AdminBackupRun"}
+
+func (ec *executionContext) _AdminBackupRun(ctx context.Context, sel ast.SelectionSet, obj *AdminBackupRun) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, adminBackupRunImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AdminBackupRun")
+		case "startedAt":
+			out.Values[i] = ec._AdminBackupRun_startedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "finishedAt":
+			out.Values[i] = ec._AdminBackupRun_finishedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "ok":
+			out.Values[i] = ec._AdminBackupRun_ok(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "error":
+			out.Values[i] = ec._AdminBackupRun_error(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mode":
+			out.Values[i] = ec._AdminBackupRun_mode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "localBytes":
+			out.Values[i] = ec._AdminBackupRun_localBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "dbBytes":
+			out.Values[i] = ec._AdminBackupRun_dbBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "offsite":
+			out.Values[i] = ec._AdminBackupRun_offsite(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -51705,6 +52789,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "adminBackup":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_adminBackup(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "feeds":
 			field := field
 
@@ -54074,6 +55180,20 @@ func (ec *executionContext) unmarshalNActorKind2githubᚗcomᚋyophonᚋgopanᚋ
 
 func (ec *executionContext) marshalNActorKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐActorKind(ctx context.Context, sel ast.SelectionSet, v ActorKind) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNAdminBackup2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminBackup(ctx context.Context, sel ast.SelectionSet, v AdminBackup) graphql.Marshaler {
+	return ec._AdminBackup(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAdminBackup2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminBackup(ctx context.Context, sel ast.SelectionSet, v *AdminBackup) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AdminBackup(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNAdminLink2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminLinkᚄ(ctx context.Context, sel ast.SelectionSet, v []*AdminLink) graphql.Marshaler {
@@ -56957,6 +58077,20 @@ func (ec *executionContext) marshalOActorKind2ᚖgithubᚗcomᚋyophonᚋgopan�
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOAdminBackupOffsite2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminBackupOffsite(ctx context.Context, sel ast.SelectionSet, v *AdminBackupOffsite) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AdminBackupOffsite(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOAdminBackupRun2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminBackupRun(ctx context.Context, sel ast.SelectionSet, v *AdminBackupRun) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AdminBackupRun(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOAiBalance2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiBalance(ctx context.Context, sel ast.SelectionSet, v *AiBalance) graphql.Marshaler {

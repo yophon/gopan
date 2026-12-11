@@ -972,6 +972,50 @@ type AdminStorage {
   activityBytes: Int64!
 }
 
+# 管理端:备份(doc/42)。宿主机上的 scripts/backup.sh 每次跑完把结果报上来
+type AdminBackup {
+  # 上次本地备份成功的时间;从没报过平安(没装备份)时为 null
+  lastOkAt: Time
+  # 超过 36 小时没有成功
+  stale: Boolean!
+  # 要管理员处理的事,一句话;没问题时为 null。problemLevel:warn / alert
+  problem: String
+  problemLevel: String
+  # 最近一次运行的详情;3.34.0 之前的脚本只报平安,没有这些
+  lastRun: AdminBackupRun
+}
+
+type AdminBackupRun {
+  startedAt: Time!
+  finishedAt: Time
+  # 本地那份做完了
+  ok: Boolean!
+  error: String
+  # sync:对象每天增量同步到异地;tar:每天在本机打全量包
+  mode: String!
+  # 本机备份目录占用、这次数据库导出的大小
+  localBytes: Int64!
+  dbBytes: Int64!
+  # 没配异地时为 null
+  offsite: AdminBackupOffsite
+}
+
+type AdminBackupOffsite {
+  # 备份机和目录,如 yuyun:/srv/gopan-backup
+  target: String!
+  ok: Boolean!
+  error: String
+  lastOkAt: Time
+  # 异地盘剩余、总量,备份目录占用(每天的快照共用没变的文件,只算一次);拿不到时为 0
+  freeBytes: Int64!
+  totalBytes: Int64!
+  usedBytes: Int64!
+  # 对象快照有几份,最早、最新是哪天(YYYY-MM-DD)
+  snapshots: Int!
+  oldest: String
+  newest: String
+}
+
 # ---------- 订阅(doc/23 四) ----------
 
 enum FeedKind { RSS, GITHUB }
@@ -1254,6 +1298,8 @@ type Query {
   spaceEmptyFolders(limit: Int = 200): [SpaceFile!]!
   spaceIdle: SpaceIdle!
   adminStorage: AdminStorage!
+  # 备份状态(doc/42)
+  adminBackup: AdminBackup!
 
   # 订阅
   feeds: [Feed!]!

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# 假 docker(backup_drill.sh 用):把 backup.sh / restore.sh 里用到的几种 docker 调用换成本机的进程和目录。
+#   docker compose -f … exec -T postgres <pg_dump|psql|pg_restore|pg_isready> …  → 本机客户端连 FAKE_PG_PORT
+#   docker compose -f … exec -T gopan gopan admin …                               → $FAKE_GOPAN_BIN admin …
+#   docker compose -f … stop|start|create|up -d [选项] <服务>…                    → 起停本机的 minio、gopan 进程
+#   docker volume ls -q / docker volume inspect                                    → $FAKE_MINIO_DATA
+#   docker run --rm -v <卷>:/data -v <目录>:/backup <镜像> <命令>…                  → 把 /data、/backup 换成真路径后在本机跑
+set -euo pipefail
+: "${FAKE_ROOT:?}" "${FAKE_PG_PORT:?}" "${FAKE_MINIO_DATA:?}" "${FAKE_GOPAN_BIN:?}" "${FAKE_MINIO_BIN:?}"
+RUN=$FAKE_ROOT/run
+mkdir -p "$RUN"
+
+running() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
+start_svc() {
+    running "$1" && return 0
+    case "$1" in
+        minio)
+            mkdir -p "$FAKE_MINIO_DATA"
+            MINIO_ROOT_USER=gopan MINIO_ROOT_PASSWORD=gopan-minio-dev nohup "$FAKE_MINIO_BIN" server "$FAKE_MINIO_DATA" \
+                --address "127.0.0.1:$FAKE_MINIO_PORT" --console-address "127.0.0.1:$((FAKE_MINIO_PORT + 10))" \
+                > "$RUN/minio.log" 2>&1 &
+            echo $! > "$RUN/minio.pid"
+            for _ in $(seq 60); do curl -sf "http://127.0.0.1:$FAKE_MINIO_PORT/minio/health/ready" > /dev/null && return 0; sleep 0.5; done
+            echo "假 docker:minio 没起来" >&2; return 1 ;;
+        gopan)
+            start_svc minio
+            env GOPAN_DB_URL="$FAKE_DB_URL" GOPAN_LISTEN="127.0.0.1:$FAKE_GOPAN_PORT" GOPAN_PPROF_LISTEN="127.0.0.1:$((FAKE_GOPAN_PORT + 100))" \
+                GOPAN_S3_ENDPOINT="127.0.0.1:$FAKE_MINIO_PORT" GOPAN_S3_PUBLIC_ENDPOINT="127.0.0.1:$FAKE_MINIO_PORT" \
+                GOPAN_S3_KEY=gopan GOPAN_S3_SECRET=gopan-minio-dev GOPAN_S3_BUCKET=gopan \
+                GOPAN_JWT_SECRET=drill-secret-drill-secret-drill-secret GOPAN_GOTENBERG_URL= \
+                nohup "$FAKE_GOPAN_BIN" > "$RUN/gopan.log" 2>&1 &
+            echo $! > "$RUN/gopan.pid"
+            for _ in $(seq 60); do curl -sf "http://127.0.0.1:$FAKE_GOPAN_PORT/healthz" > /dev/null && return 0; sleep 0.5; done
+            echo "假 docker:gopan 没起来" >&2; tail -5 "$RUN/gopan.log" >&2; return 1 ;;
+        postgres) ;;   # 库一直开着
+    esac
+}
+stop_svc() {
+    case "$1" in minio|gopan) ;; *) return 0 ;; esac
+    if running "$1"; then
+        kill "$(cat "$RUN/$1.pid")"
+        for _ in $(seq 40); do running "$1" || break; sleep 0.25; done
+    fi
+    rm -f "$RUN/$1.pid"
+}
+
+case "${1:-}" in
+    compose)
+        shift
+        while [ "${1:-}" = "-f" ]; do shift 2; done
+        sub=$1; shift
+        case "$sub" in
+            exec)
+                [ "${1:-}" = "-T" ] && shift
+                svc=$1; shift
+                case "$svc" in
+                    postgres)
+                        cmd=$1; shift
+                        args=()
+                        while [ $# -gt 0 ]; do
+                            if [ "$1" = "-U" ]; then shift 2; continue; fi
+                            args+=("$1"); shift
+                        done
+                        exec "$cmd" -h localhost -p "$FAKE_PG_PORT" -U postgres "${args[@]}" ;;
+                    gopan)
+                        [ "${1:-}" = "gopan" ] && shift
+                        exec env GOPAN_DB_URL="$FAKE_DB_URL" "$FAKE_GOPAN_BIN" "$@" ;;
+                esac ;;
+            stop) for s in "$@"; do stop_svc "$s"; done ;;
+            start|create|up)
+                for s in "$@"; do
+                    case "$s" in -*) continue ;; esac
+                    if [ "$sub" = create ]; then mkdir -p "$FAKE_MINIO_DATA"; else start_svc "$s"; fi
+                done ;;
+            *) echo "假 docker:不认 compose $sub" >&2; exit 1 ;;
+        esac ;;
+    volume)
+        case "$2" in
+            ls) [ -d "$FAKE_MINIO_DATA" ] && echo gopan_miniodata || true ;;
+            inspect) echo "$FAKE_MINIO_DATA" ;;
+        esac ;;
+    run)
+        shift
+        data="" backup=""
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --rm) shift ;;
+                -v) m=${2%:ro}; host=${m%%:*}; inner=${m#*:}
+                    [ "$host" = gopan_miniodata ] && host=$FAKE_MINIO_DATA
+                    case "$inner" in /data) data=$host ;; /backup) backup=$host ;; esac
+                    shift 2 ;;
+                *) shift; break ;;   # 镜像名
+            esac
+        done
+        cmd=()
+        for a in "$@"; do a=${a//\/backup/$backup}; a=${a//\/data/$data}; cmd+=("$a"); done
+        exec "${cmd[@]}" ;;
+    *) echo "假 docker:不认 $*" >&2; exit 1 ;;
+esac

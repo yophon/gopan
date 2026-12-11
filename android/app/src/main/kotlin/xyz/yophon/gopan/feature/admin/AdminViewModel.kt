@@ -18,6 +18,7 @@ import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.auth.SessionStore
 import xyz.yophon.gopan.core.data.ScreenCache
 import xyz.yophon.gopan.core.data.ScreenKey
+import xyz.yophon.gopan.core.data.admin.AdminBackup
 import xyz.yophon.gopan.core.data.admin.AdminOverview
 import xyz.yophon.gopan.core.data.admin.AdminRepository
 import xyz.yophon.gopan.core.data.admin.AdminUser
@@ -26,6 +27,7 @@ import xyz.yophon.gopan.feature.drive.ListStatus
 import xyz.yophon.gopan.feature.drive.UiText
 import java.util.Locale
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
 /** 管理端的弹层 */
@@ -50,6 +52,8 @@ data class AdminUiState(
     val refreshing: Boolean = false,
     val users: List<AdminUser> = emptyList(),
     val overview: AdminOverview? = null,
+    /** 备份状态(doc/42);服务端太老、或读失败时为 null,不影响页面其余部分 */
+    val backup: AdminBackup? = null,
     val dialog: AdminDialog? = null,
     /** 对话框里的提交中 / 服务端错误 */
     val submitting: Boolean = false,
@@ -62,7 +66,7 @@ sealed interface AdminEffect {
 }
 
 /**
- * 管理端:概览(用户数、用量、物理存储、任务队列,失败任务可重排)、用户列表、建号、调配额、禁用 / 启用、重置密码。
+ * 管理端:概览(用户数、用量、物理存储、任务队列,失败任务可重排)、备份状态、用户列表、建号、调配额、禁用 / 启用、重置密码。
  * 与网页端「管理」页一致;自己不能禁用自己。
  */
 @HiltViewModel
@@ -102,10 +106,13 @@ class AdminViewModel @Inject constructor(
                 coroutineScope {
                     val users = async { repo.users() }
                     val overview = async { repo.overview() }
-                    users.await() to overview.await()
+                    val backup = async { backupOrNull() }
+                    Triple(users.await(), overview.await(), backup.await())
                 }
-            }.onSuccess { (users, overview) ->
-                _state.update { it.copy(status = ListStatus.Content, users = sortUsers(users), overview = overview, refreshing = false) }
+            }.onSuccess { (users, overview, backup) ->
+                _state.update {
+                    it.copy(status = ListStatus.Content, users = sortUsers(users), overview = overview, backup = backup, refreshing = false)
+                }
             }.onFailure { e ->
                 if (_state.value.status == ListStatus.Content) {
                     _state.update { it.copy(refreshing = false) }
@@ -115,6 +122,15 @@ class AdminViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** 备份状态读不出来(老服务端没有这个字段、宿主机没装备份)不算页面加载失败 */
+    private suspend fun backupOrNull(): AdminBackup? = try {
+        repo.backup()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     fun show(dialog: AdminDialog) = _state.update { it.copy(dialog = dialog, dialogError = null) }

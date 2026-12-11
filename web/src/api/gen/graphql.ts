@@ -98,6 +98,41 @@ export type ActorKind =
   | 'WEB'
   | 'WEBDAV';
 
+export type AdminBackup = {
+  __typename?: 'AdminBackup';
+  lastOkAt?: Maybe<Scalars['Time']['output']>;
+  lastRun?: Maybe<AdminBackupRun>;
+  problem?: Maybe<Scalars['String']['output']>;
+  problemLevel?: Maybe<Scalars['String']['output']>;
+  stale: Scalars['Boolean']['output'];
+};
+
+export type AdminBackupOffsite = {
+  __typename?: 'AdminBackupOffsite';
+  error?: Maybe<Scalars['String']['output']>;
+  freeBytes: Scalars['Int64']['output'];
+  lastOkAt?: Maybe<Scalars['Time']['output']>;
+  newest?: Maybe<Scalars['String']['output']>;
+  ok: Scalars['Boolean']['output'];
+  oldest?: Maybe<Scalars['String']['output']>;
+  snapshots: Scalars['Int']['output'];
+  target: Scalars['String']['output'];
+  totalBytes: Scalars['Int64']['output'];
+  usedBytes: Scalars['Int64']['output'];
+};
+
+export type AdminBackupRun = {
+  __typename?: 'AdminBackupRun';
+  dbBytes: Scalars['Int64']['output'];
+  error?: Maybe<Scalars['String']['output']>;
+  finishedAt?: Maybe<Scalars['Time']['output']>;
+  localBytes: Scalars['Int64']['output'];
+  mode: Scalars['String']['output'];
+  offsite?: Maybe<AdminBackupOffsite>;
+  ok: Scalars['Boolean']['output'];
+  startedAt: Scalars['Time']['output'];
+};
+
 export type AdminLink = {
   __typename?: 'AdminLink';
   id: Scalars['ID']['output'];
@@ -2057,6 +2092,7 @@ export type Query = {
   activities: ActivityPage;
   activityActors: Array<ActivityActorSummary>;
   adminAiProviders: Array<AiProvider>;
+  adminBackup: AdminBackup;
   adminLinkStats: AdminLinkStats;
   adminOverview: AdminOverview;
   adminStorage: AdminStorage;
@@ -2774,6 +2810,11 @@ export type AdminRetryFailedTasksMutationVariables = Exact<{ [key: string]: neve
 
 
 export type AdminRetryFailedTasksMutation = { __typename?: 'Mutation', adminRetryFailedTasks: number };
+
+export type AdminBackupQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type AdminBackupQuery = { __typename?: 'Query', adminBackup: { __typename?: 'AdminBackup', lastOkAt?: string | null, stale: boolean, problem?: string | null, problemLevel?: string | null, lastRun?: { __typename?: 'AdminBackupRun', startedAt: string, finishedAt?: string | null, ok: boolean, error?: string | null, mode: string, localBytes: number, dbBytes: number, offsite?: { __typename?: 'AdminBackupOffsite', target: string, ok: boolean, error?: string | null, lastOkAt?: string | null, freeBytes: number, totalBytes: number, usedBytes: number, snapshots: number, oldest?: string | null, newest?: string | null } | null } | null } };
 
 export type AppPasswordsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -5240,6 +5281,37 @@ export const AdminRetryFailedTasksDocument = new TypedDocumentString(`
   adminRetryFailedTasks
 }
     `) as unknown as TypedDocumentString<AdminRetryFailedTasksMutation, AdminRetryFailedTasksMutationVariables>;
+export const AdminBackupDocument = new TypedDocumentString(`
+    query AdminBackup {
+  adminBackup {
+    lastOkAt
+    stale
+    problem
+    problemLevel
+    lastRun {
+      startedAt
+      finishedAt
+      ok
+      error
+      mode
+      localBytes
+      dbBytes
+      offsite {
+        target
+        ok
+        error
+        lastOkAt
+        freeBytes
+        totalBytes
+        usedBytes
+        snapshots
+        oldest
+        newest
+      }
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<AdminBackupQuery, AdminBackupQueryVariables>;
 export const AppPasswordsDocument = new TypedDocumentString(`
     query AppPasswords {
   appPasswords {

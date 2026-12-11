@@ -64,6 +64,38 @@ type ActivityPage struct {
 	NextCursor *string     `json:"nextCursor,omitempty"`
 }
 
+type AdminBackup struct {
+	LastOkAt     *time.Time      `json:"lastOkAt,omitempty"`
+	Stale        bool            `json:"stale"`
+	Problem      *string         `json:"problem,omitempty"`
+	ProblemLevel *string         `json:"problemLevel,omitempty"`
+	LastRun      *AdminBackupRun `json:"lastRun,omitempty"`
+}
+
+type AdminBackupOffsite struct {
+	Target     string     `json:"target"`
+	Ok         bool       `json:"ok"`
+	Error      *string    `json:"error,omitempty"`
+	LastOkAt   *time.Time `json:"lastOkAt,omitempty"`
+	FreeBytes  int64      `json:"freeBytes"`
+	TotalBytes int64      `json:"totalBytes"`
+	UsedBytes  int64      `json:"usedBytes"`
+	Snapshots  int        `json:"snapshots"`
+	Oldest     *string    `json:"oldest,omitempty"`
+	Newest     *string    `json:"newest,omitempty"`
+}
+
+type AdminBackupRun struct {
+	StartedAt  time.Time           `json:"startedAt"`
+	FinishedAt *time.Time          `json:"finishedAt,omitempty"`
+	Ok         bool                `json:"ok"`
+	Error      *string             `json:"error,omitempty"`
+	Mode       string              `json:"mode"`
+	LocalBytes int64               `json:"localBytes"`
+	DbBytes    int64               `json:"dbBytes"`
+	Offsite    *AdminBackupOffsite `json:"offsite,omitempty"`
+}
+
 type AdminLink struct {
 	ID         string     `json:"id"`
 	Owner      string     `json:"owner"`

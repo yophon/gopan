@@ -19,8 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Person
@@ -35,6 +37,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +77,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import xyz.yophon.gopan.R
+import xyz.yophon.gopan.core.data.admin.AdminBackup
 import xyz.yophon.gopan.core.data.admin.AdminOverview
 import xyz.yophon.gopan.core.data.admin.AdminUser
 import xyz.yophon.gopan.core.ui.components.ErrorState
@@ -148,8 +152,14 @@ fun AdminScreen(onBack: () -> Unit, viewModel: AdminViewModel = hiltViewModel())
                 ListStatus.Loading -> LoadingState()
                 is ListStatus.Error -> FullPage { ErrorState(status.message, onRetry = viewModel::retry) }
                 ListStatus.Content -> LazyColumn(Modifier.fillMaxSize().testTag("admin_list"), contentPadding = PaddingValues(bottom = bottomBarPadding(88.dp))) {
+                    state.backup?.problem?.let { problem ->
+                        item { BackupBanner(problem, alert = state.backup?.problemAlert == true) }
+                    }
                     state.overview?.let { o ->
                         item { OverviewCards(o, retrying = state.retrying, onRetryFailed = viewModel::retryFailedTasks) }
+                    }
+                    state.backup?.let { b ->
+                        item { BackupCardView(b) }
                     }
                     item {
                         Text(
@@ -196,6 +206,64 @@ private fun OverviewCards(o: AdminOverview, retrying: Boolean, onRetryFailed: ()
                 }
                 Spacer(Modifier.size(8.dp))
                 Text(stringResource(R.string.admin_retry_failed, o.failedTasks))
+            }
+        }
+    }
+}
+
+/** 备份出问题时挂在最上面,直到下次备份成功(doc/42) */
+@Composable
+private fun BackupBanner(problem: String, alert: Boolean) {
+    val bg = if (alert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer
+    val fg = if (alert) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer
+    Surface(
+        color = bg,
+        contentColor = fg,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).fillMaxWidth().testTag("admin_backup_banner"),
+    ) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = null, modifier = Modifier.size(20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(problem, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.admin_backup_banner_hint), style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupCardView(b: AdminBackup) {
+    val card = remember(b) { backupCard(b) }
+    val colors = MaterialTheme.colorScheme
+    fun toneColor(t: BackupCard.Tone?): Color? = when (t) {
+        BackupCard.Tone.Bad -> colors.error
+        BackupCard.Tone.Warn -> colors.tertiary
+        BackupCard.Tone.Ok -> colors.primary
+        BackupCard.Tone.Muted -> colors.onSurfaceVariant
+        null -> null
+    }
+    Card(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().testTag("admin_backup_card")) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Outlined.Backup, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+                Text(stringResource(R.string.admin_backup_title), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Tag(card.tag, toneColor(card.tone) ?: colors.primary)
+            }
+            Text(card.headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(card.sub, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            card.rows.forEach { r ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(r.label, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.weight(0.32f))
+                    Text(r.value, style = MaterialTheme.typography.bodySmall, color = toneColor(r.tone) ?: Color.Unspecified, modifier = Modifier.weight(0.68f))
+                }
+            }
+            card.offsitePercent?.let { pct ->
+                LinearProgressIndicator(
+                    progress = { pct / 100f },
+                    color = if (pct >= 90) colors.error else if (pct >= 80) colors.tertiary else colors.primary,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
             }
         }
     }

@@ -54,3 +54,33 @@ mutation AdminResetPassword($userId: ID!) {
 mutation AdminRetryFailedTasks {
   adminRetryFailedTasks
 }
+
+# 备份状态(doc/42)
+query AdminBackup {
+  adminBackup {
+    lastOkAt
+    stale
+    problem
+    problemLevel
+    lastRun {
+      startedAt
+      ok
+      error
+      mode
+      localBytes
+      dbBytes
+      offsite {
+        target
+        ok
+        error
+        lastOkAt
+        freeBytes
+        totalBytes
+        usedBytes
+        snapshots
+        oldest
+        newest
+      }
+    }
+  }
+}

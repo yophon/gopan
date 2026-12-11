@@ -3072,6 +3072,11 @@ func (r *queryResolver) AdminStorage(ctx context.Context) (*AdminStorage, error)
 	return r.adminStorage(ctx)
 }
 
+// AdminBackup is the resolver for the adminBackup field.
+func (r *queryResolver) AdminBackup(ctx context.Context) (*AdminBackup, error) {
+	return r.adminBackup(ctx)
+}
+
 // Feeds is the resolver for the feeds field.
 func (r *queryResolver) Feeds(ctx context.Context) ([]*Feed, error) {
 	return r.listFeeds(ctx)

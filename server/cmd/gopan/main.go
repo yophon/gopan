@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -67,16 +68,20 @@ func main() {
 //	gopan admin promote <username>   把已注册用户提升为管理员(首个管理员只能从这里产生)
 //	gopan admin notify --title T [--body B] [--level info|warn|alert]   给所有管理员发一条通知(备份脚本失败时用)
 //	gopan admin notify --heartbeat backup   报平安:超过 36 小时没报就提醒管理员(doc/22 三.3)
+//	gopan admin backup-report < report.json  备份脚本报这一次的结果,管理页显示(doc/42);本地成功时顺带报平安
 func adminCmd(args []string) error {
 	dbURL := os.Getenv("GOPAN_DB_URL")
-	if len(args) >= 1 && args[0] == "notify" {
+	if len(args) >= 1 && (args[0] == "notify" || args[0] == "backup-report") {
 		if dbURL == "" {
 			return fmt.Errorf("需要设置 GOPAN_DB_URL")
+		}
+		if args[0] == "backup-report" {
+			return backupReportCmd(dbURL)
 		}
 		return notifyCmd(dbURL, args[1:])
 	}
 	if len(args) != 2 || args[0] != "promote" {
-		return fmt.Errorf("用法:gopan admin promote <username> | gopan admin notify --title T [--body B] [--level warn] | gopan admin notify --heartbeat backup(需要 GOPAN_DB_URL)")
+		return fmt.Errorf("用法:gopan admin promote <username> | gopan admin notify --title T [--body B] [--level warn] | gopan admin notify --heartbeat backup | gopan admin backup-report < 报告.json(需要 GOPAN_DB_URL)")
 	}
 	if dbURL == "" {
 		return fmt.Errorf("需要设置 GOPAN_DB_URL")
@@ -131,6 +136,26 @@ func notifyCmd(dbURL string, args []string) error {
 		Kind: service.EvBackup, Level: *level, Title: *title, Body: *body, Target: &service.Target{Kind: service.TgAdmin},
 	})
 	return nil
+}
+
+// backupReportCmd 从标准输入读一份备份报告(JSON,最多 64KB)存起来,只写库。
+func backupReportCmd(dbURL string) error {
+	raw, err := io.ReadAll(io.LimitReader(os.Stdin, 64<<10))
+	if err != nil {
+		return err
+	}
+	r, err := service.ParseBackupReport(raw)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dbURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	n := service.NewNotifier(pool, fetcher.Guard{}, strings.TrimRight(os.Getenv("GOPAN_PUBLIC_URL"), "/"))
+	return n.SaveBackupReport(ctx, r)
 }
 
 func run() error {

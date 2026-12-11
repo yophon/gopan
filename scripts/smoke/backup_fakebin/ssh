@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# 假 ssh(backup_drill.sh 用):丢掉选项和主机名,把命令在本机跑。stdin 原样传下去,rsync 也能借它当通道。
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o|-p|-l|-i|-F|-E) shift 2 ;;
+        -*) shift ;;
+        *) shift; break ;;   # 主机名
+    esac
+done
+exec bash -c "$*"

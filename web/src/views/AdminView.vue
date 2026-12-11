@@ -7,6 +7,7 @@ import { MoreFilled, Plus, RefreshRight } from '@element-plus/icons-vue'
 import { request } from '@/api/client'
 import { errorText } from '@/api/errors'
 import {
+  AdminBackupDocument,
   AdminCreateUserDocument,
   AdminLinkStatsDocument,
   AdminOverviewDocument,
@@ -23,6 +24,7 @@ import type { AdminLinkStatsQuery, AdminUsersQuery } from '@/api/gen/graphql'
 import { useAuthStore } from '@/stores/auth'
 import { formatBytes, formatTime } from '@/utils/format'
 import { absoluteLinkUrl, linkStatusMeta } from '@/utils/links'
+import { backupView } from '@/utils/backup'
 import { useBreakpoints } from '@/composables/breakpoints'
 import { useLinksEnabled } from '@/composables/links'
 import NodeActionSheet from '@/components/nodes/NodeActionSheet.vue'
@@ -92,6 +94,14 @@ const storage = computed(() => storageData.value?.adminStorage ?? null)
 const dedupeSaved = computed(() =>
   storage.value ? Math.max(0, storage.value.logicalBytes - storage.value.physicalBytes) : 0,
 )
+
+// 备份(doc/42):宿主机上的备份脚本每次跑完报上来。有问题时在页面顶上挂一条,直到下次成功
+const { data: backupData } = useQuery({
+  queryKey: ['adminBackup'],
+  queryFn: () => request(AdminBackupDocument),
+})
+const backup = computed(() => backupData.value?.adminBackup ?? null)
+const backupInfo = computed(() => (backup.value ? backupView(backup.value) : null))
 
 /** 内容索引:有文字可搜的份数,其余分类一行列出(只列非零的) */
 const indexed = computed(() => {
@@ -272,6 +282,16 @@ const retryMutation = useMutation({
   <div class="admin">
     <h3 class="page-title">管理</h3>
 
+    <el-alert
+      v-if="backup?.problem"
+      :type="backup.problemLevel === 'alert' ? 'error' : 'warning'"
+      :closable="false"
+      show-icon
+      :title="backup.problem"
+      description="下次备份成功后这条会自己消失。"
+      class="backup-alert"
+    />
+
     <div v-if="overview" class="cards">
       <el-card shadow="never">
         <div class="card-label">用户</div>
@@ -326,6 +346,28 @@ const retryMutation = useMutation({
           <dt>等待回收</dt>
           <dd>{{ formatBytes(storage.pendingGcBytes) }}</dd>
         </dl>
+      </el-card>
+      <el-card v-if="backupInfo" shadow="never" class="storage-card">
+        <div class="card-label backup-label">
+          备份
+          <el-tag size="small" :type="backupInfo.tag.type">{{ backupInfo.tag.label }}</el-tag>
+        </div>
+        <div class="card-value">{{ backupInfo.value }}</div>
+        <div class="card-sub">{{ backupInfo.sub }}</div>
+        <dl v-if="backupInfo.rows.length" class="backup-list">
+          <template v-for="r in backupInfo.rows" :key="r.label">
+            <dt>{{ r.label }}</dt>
+            <dd :class="r.tone && `is-${r.tone}`">{{ r.value }}</dd>
+          </template>
+        </dl>
+        <el-progress
+          v-if="backupInfo.offsitePercent !== null"
+          :percentage="backupInfo.offsitePercent"
+          :status="backupInfo.offsitePercent >= 90 ? 'exception' : backupInfo.offsitePercent >= 80 ? 'warning' : undefined"
+          :stroke-width="6"
+          :show-text="false"
+          class="card-progress"
+        />
       </el-card>
       <el-card v-if="linkStats" shadow="never">
         <div class="card-label">直链流量(本月)</div>
@@ -596,6 +638,35 @@ const retryMutation = useMutation({
   .storage-list {
     grid-template-columns: auto minmax(0, 1fr);
   }
+}
+.backup-alert {
+  margin-bottom: 12px;
+}
+.backup-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.backup-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.backup-list dt {
+  color: var(--el-text-color-secondary);
+}
+.backup-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.backup-list dd.is-danger {
+  color: var(--el-color-danger);
+}
+.backup-list dd.is-warning {
+  color: var(--el-color-warning);
 }
 .link-top {
   margin-bottom: 20px;
