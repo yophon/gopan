@@ -470,11 +470,16 @@ select count(*) from nodes where deleted_at is null;")
   remote VER <<'EOF'
 set -euo pipefail
 cd "$DEPLOY_DIR"
-docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "pre-$VER.sql.gz.tmp"
+# </dev/null:这段脚本本身是从标准输入喂给 bash 的,exec -T 会把后面几行当成自己的输入读走
+docker compose -f "$COMPOSE_FILE" exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' </dev/null | gzip > "pre-$VER.sql.gz.tmp"
 gzip -t "pre-$VER.sql.gz.tmp"
 mv "pre-$VER.sql.gz.tmp" "pre-$VER.sql.gz"
 echo "  备份好了:$DEPLOY_DIR/pre-$VER.sql.gz($(du -h "pre-$VER.sql.gz" | cut -f1))"
 EOF
+  # 远端那段要是有哪条命令偷读了标准输入,后面几行会被吞掉、bash 照样退出 0(3.35.0 碰到过:只留下 .tmp,
+  # 脚本却接着部署了)。回来再单独确认一次备份在、完整,不在就不往下走
+  ssh "${SSH_OPTS[@]}" "$DEPLOY_SSH" "cd $(printf %q "$DEPLOY_DIR") && gzip -t $(printf %q "pre-$VER.sql.gz")" </dev/null \
+    || die "上线前的备份没做成:pre-$VER.sql.gz 不在或不完整,先别部署"
   state_set DUMP "pre-$VER.sql.gz"
 }
 
