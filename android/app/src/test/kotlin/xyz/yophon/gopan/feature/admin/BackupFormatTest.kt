@@ -7,7 +7,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import xyz.yophon.gopan.core.auth.SessionStore
-import xyz.yophon.gopan.core.auth.UserSummary
 import xyz.yophon.gopan.core.data.ScreenCache
 import xyz.yophon.gopan.core.data.admin.AdminBackup
 import xyz.yophon.gopan.core.data.admin.BackupOffsite
@@ -78,14 +77,13 @@ class BackupFormatTest {
 
     @Test
     fun `backup status loads with the page and its failure does not break the page`() = runTest {
-        val store = SessionStore().apply { setSignedIn("t", UserSummary("me", "admin", 0, 0, true)) }
         val good = BackupFakeRepository { ok }
-        val vm = AdminViewModel(good, store, ScreenCache(SessionStore()))
+        val vm = AdminViewModel(good, ScreenCache(SessionStore()))
         advanceUntilIdle()
         assertThat(vm.state.value.backup).isEqualTo(ok)
 
         val broken = BackupFakeRepository { throw GopanException(GopanErrors.INTERNAL, "Cannot query field adminBackup") }
-        val vm2 = AdminViewModel(broken, store, ScreenCache(SessionStore()))
+        val vm2 = AdminViewModel(broken, ScreenCache(SessionStore()))
         advanceUntilIdle()
         assertThat(vm2.state.value.status).isEqualTo(ListStatus.Content)
         assertThat(vm2.state.value.backup).isNull()

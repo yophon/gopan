@@ -20,6 +20,10 @@ export interface NodeListItem {
   statsStale?: boolean | null
   /** 收藏(doc/24);访客页、回收站不选这个字段 */
   starred?: boolean | null
+  /** 文件名搜索里只靠曾用名搜到时,命中的曾用名(doc/45);只有属主自己的搜索结果有 */
+  formerName?: string | null
+  /** 文件名搜索里只靠描述搜到时,描述里命中的那一段(doc/51);只有属主自己的搜索结果有 */
+  descriptionHit?: string | null
 }
 
 /** 长按/⋮ 弹出的操作条目 */

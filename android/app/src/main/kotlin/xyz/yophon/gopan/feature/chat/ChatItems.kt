@@ -270,6 +270,8 @@ fun MediaGrid(
     highlightId: String?,
     onOpen: (ChatMessage) -> Unit,
     onLongPress: (ChatMessage) -> Unit,
+    /** 多选整理时选中的格子(加框) */
+    selectedIds: Set<String> = emptySet(),
 ) {
     val columns = if (messages.size == 2) 2 else 3
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -283,7 +285,7 @@ fun MediaGrid(
                             .weight(1f)
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .then(if (m.id == highlightId) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
+                            .then(if (m.id == highlightId || m.id in selectedIds) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
                             .combinedClickable(onClick = { onOpen(m) }, onLongClick = { onLongPress(m) })
                             .testTag("chat_grid_cell"),
                     ) {

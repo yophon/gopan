@@ -1,9 +1,9 @@
 -- name: CreateTransferSession :one
 INSERT INTO transfer_sessions (
     id, owner_id, target_parent, target_name, size, mime, expected_sha256,
-    object_key, transport, minio_upload_id, part_size, idempotency_key, expires_at
+    object_key, transport, minio_upload_id, part_size, idempotency_key, expires_at, upload_name
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 RETURNING *;
 
 -- name: GetTransferSession :one

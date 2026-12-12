@@ -62,6 +62,12 @@ const router = createRouter({
           component: () => import('@/views/DevicesView.vue'),
         },
         {
+          // 我的账号(doc/52):用量、能用的功能、和账号有关的记录
+          path: 'account',
+          name: 'account',
+          component: () => import('@/views/AccountView.vue'),
+        },
+        {
           path: 'drive/:folderId?',
           name: 'drive',
           component: () => import('@/views/DriveView.vue'),
@@ -96,6 +102,12 @@ const router = createRouter({
           path: 'activity',
           name: 'activity',
           component: () => import('@/views/ActivityView.vue'),
+        },
+        {
+          // 自动规则:新上传的文件自动改名、归档、交给助手(doc/49)
+          path: 'rules',
+          name: 'rules',
+          component: () => import('@/views/AutoRulesView.vue'),
         },
         {
           path: 'space',

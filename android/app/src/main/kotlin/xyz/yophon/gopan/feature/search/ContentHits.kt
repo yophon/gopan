@@ -40,9 +40,11 @@ import xyz.yophon.gopan.core.data.Node
 import xyz.yophon.gopan.core.data.TextRange
 import xyz.yophon.gopan.core.data.highlightRanges
 import xyz.yophon.gopan.core.ui.format.formatRelativeTime
+import xyz.yophon.gopan.feature.drive.FileCategory
 import xyz.yophon.gopan.feature.drive.LoadMoreFooter
 import xyz.yophon.gopan.feature.drive.LoadMoreTrigger
 import xyz.yophon.gopan.feature.drive.NodeVisual
+import xyz.yophon.gopan.feature.drive.fileCategory
 import xyz.yophon.gopan.feature.drive.isNearEnd
 import xyz.yophon.gopan.feature.drive.bottomBarPadding
 
@@ -82,6 +84,7 @@ fun highlightSnippet(snippet: String, ranges: List<TextRange>, style: SpanStyle)
 /** 片段最多显示几行:命中前约 60 字,窄屏上大约落在第 4 行 */
 const val SNIPPET_MAX_LINES = 5
 
+/** [hits]:要显示的结果(去掉了便签文件,见 [SearchUiState.contentHits]);可能整页都被去掉,这时只剩底部的加载更多 */
 @Composable
 internal fun ContentHitList(
     content: ContentResults,
@@ -90,15 +93,16 @@ internal fun ContentHitList(
     onLocate: (Node) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
+    hits: List<ContentHit> = content.hits,
 ) {
     val listState = rememberLazyListState()
     LoadMoreTrigger(
-        itemCount = content.hits.size,
+        itemCount = hits.size,
         isNearEnd = { listState.isNearEnd() },
         onLoadMore = onLoadMore,
     )
     LazyColumn(state = listState, modifier = modifier.testTag("search_content_list"), contentPadding = PaddingValues(bottom = bottomBarPadding(24.dp))) {
-        items(content.hits, key = { it.node.id }, contentType = { "hit" }) { hit ->
+        items(hits, key = { it.node.id }, contentType = { "hit" }) { hit ->
             ContentHitRow(hit, onClick = { onClick(hit) }, onLongClick = { onLongClick(hit) }, onLocate = { onLocate(hit.node) })
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         }
@@ -110,9 +114,12 @@ internal fun ContentHitList(
     }
 }
 
+/** 图片的命中来自图片识字(doc/37):标一下,不然片段里的字和图对不上号 */
+internal fun ContentHit.isFromImage(): Boolean = fileCategory(node) == FileCategory.IMAGE
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContentHitRow(hit: ContentHit, onClick: () -> Unit, onLongClick: () -> Unit, onLocate: () -> Unit) {
+internal fun ContentHitRow(hit: ContentHit, onClick: () -> Unit, onLongClick: () -> Unit, onLocate: () -> Unit) {
     val node = hit.node
     val markBg = MaterialTheme.colorScheme.tertiaryContainer
     val markFg = MaterialTheme.colorScheme.onTertiaryContainer
@@ -141,10 +148,13 @@ private fun ContentHitRow(hit: ContentHit, onClick: () -> Unit, onLongClick: () 
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                hit.page?.let { PageTag(it) }
+                hit.page?.let { PageTag(stringResource(R.string.search_content_page, it), tag = "hit_page") }
+                if (hit.isFromImage()) PageTag(stringResource(R.string.search_hit_ocr), tag = "hit_ocr")
             }
+            // 便签文件夹以外的便签:片段是原始 json,不露出来(和网页一致,doc/47 三);点开预览认得出是便签
+            val noteLike = remember(node.name, hit.snippet) { SearchText.looksLikeDeskNote(node.name, hit.snippet) }
             Text(
-                snippet,
+                if (noteLike) AnnotatedString(stringResource(R.string.search_hit_note_like)) else snippet,
                 maxLines = SNIPPET_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
@@ -168,17 +178,17 @@ private fun ContentHitRow(hit: ContentHit, onClick: () -> Unit, onLongClick: () 
     }
 }
 
-/** 「第 N 页」小标签:只是说明,不可点 */
+/** 「第 N 页」「图中文字」这类小标签:只是说明,不可点 */
 @Composable
-private fun PageTag(page: Int) {
+internal fun PageTag(text: String, tag: String = "hit_page") {
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.testTag("hit_page"),
+        modifier = Modifier.testTag(tag),
     ) {
         Text(
-            stringResource(R.string.search_content_page, page),
+            text,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),

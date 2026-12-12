@@ -46,7 +46,7 @@ func (f *verFixture) put(t *testing.T, parent *uuid.UUID, name string, content [
 	if _, err := f.obj.PutStream(ctx, tmp, bytes.NewReader(content), "application/octet-stream"); err != nil {
 		t.Fatal(err)
 	}
-	n, err := f.uploads.CommitStreamed(ctx, f.owner, parent, name, shaHex(content), int64(len(content)), tmp)
+	n, err := f.uploads.CommitStreamed(ctx, f.owner, parent, name, name, shaHex(content), int64(len(content)), tmp)
 	if err != nil {
 		t.Fatal(err)
 	}

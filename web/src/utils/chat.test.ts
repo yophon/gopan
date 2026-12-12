@@ -4,6 +4,7 @@ import {
   collapseText,
   dayLabel,
   escapeHtml,
+  extractLinks,
   groupByDay,
   groupMedia,
   isCollapsible,
@@ -180,6 +181,32 @@ describe('linkify / 折叠', () => {
 
   it('没有 URL 的文本只做转义', () => {
     expect(linkify('a < b')).toBe('a &lt; b')
+  })
+
+  it('链接末尾的中英文标点、右括号和全角括号不算进地址(和安卓一样)', () => {
+    expect(extractLinks('看 https://example.com/page, 然后')).toEqual(['https://example.com/page'])
+    expect(extractLinks('链接 https://example.com/a.')).toEqual(['https://example.com/a'])
+    expect(extractLinks('「https://example.com/z」')).toEqual(['https://example.com/z'])
+    expect(extractLinks('『https://example.com/w』《https://example.com/v》')).toEqual(['https://example.com/w', 'https://example.com/v'])
+    expect(extractLinks('https://example.com/q?x=1; next')).toEqual(['https://example.com/q?x=1'])
+    expect(extractLinks('(见 https://example.com/x)')).toEqual(['https://example.com/x'])
+    expect(extractLinks('（见 https://example.com/y）')).toEqual(['https://example.com/y'])
+    expect(extractLinks('真的吗 https://example.com/r?! 好')).toEqual(['https://example.com/r'])
+    // 查询串里的 & 、路径里的点照旧;只有 http(s)
+    expect(extractLinks('https://example.com/a.b/c?x=1&y=2 和 ftp://x.y 和 javascript:alert(1)')).toEqual(['https://example.com/a.b/c?x=1&y=2'])
+    // 去重、按出现顺序;太短的不算
+    expect(extractLinks('https://a.cn https://b.cn https://a.cn。 http://')).toEqual(['https://a.cn', 'https://b.cn'])
+  })
+
+  it('气泡里的链接和 extractLinks 同一套:末尾标点留在链接外面', () => {
+    const html = linkify('看 https://example.com/page, 和「https://example.com/z」')
+    expect(html).toBe(
+      '看 <a href="https://example.com/page" target="_blank" rel="noopener noreferrer">https://example.com/page</a>, 和「<a href="https://example.com/z" target="_blank" rel="noopener noreferrer">https://example.com/z</a>」',
+    )
+    // 引号紧跟在链接后面:不进链接,照常转义
+    expect(linkify(`"https://example.com/q"`)).toBe(
+      '&quot;<a href="https://example.com/q" target="_blank" rel="noopener noreferrer">https://example.com/q</a>&quot;',
+    )
   })
 
   it('超过 8 行才折叠,折叠取前 8 行', () => {

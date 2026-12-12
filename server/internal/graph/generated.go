@@ -45,6 +45,24 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
+	AccountUsage struct {
+		AiByPurpose    func(childComplexity int) int
+		AiCost         func(childComplexity int) int
+		AiDays         func(childComplexity int) int
+		AiInputTokens  func(childComplexity int) int
+		AiOutputTokens func(childComplexity int) int
+		AiRequests     func(childComplexity int) int
+		AiTokensToday  func(childComplexity int) int
+		FileCount      func(childComplexity int) int
+		FolderCount    func(childComplexity int) int
+		LinkCount      func(childComplexity int) int
+		QuotaBytes     func(childComplexity int) int
+		ShareCount     func(childComplexity int) int
+		TrashBytes     func(childComplexity int) int
+		TrashCount     func(childComplexity int) int
+		UsedBytes      func(childComplexity int) int
+	}
+
 	Activity struct {
 		Action     func(childComplexity int) int
 		Actor      func(childComplexity int) int
@@ -155,14 +173,32 @@ type ComplexityRoot struct {
 	}
 
 	AdminUser struct {
-		AiTokensToday func(childComplexity int) int
-		CreatedAt     func(childComplexity int) int
-		Disabled      func(childComplexity int) int
-		ID            func(childComplexity int) int
-		IsAdmin       func(childComplexity int) int
-		QuotaBytes    func(childComplexity int) int
-		UsedBytes     func(childComplexity int) int
-		Username      func(childComplexity int) int
+		ActiveSessions func(childComplexity int) int
+		AiTokensToday  func(childComplexity int) int
+		CreatedAt      func(childComplexity int) int
+		Disabled       func(childComplexity int) int
+		FileCount      func(childComplexity int) int
+		ID             func(childComplexity int) int
+		IsAdmin        func(childComplexity int) int
+		LastSeenAt     func(childComplexity int) int
+		QuotaBytes     func(childComplexity int) int
+		UsedBytes      func(childComplexity int) int
+		Username       func(childComplexity int) int
+	}
+
+	AdminUserDetail struct {
+		Capabilities       func(childComplexity int) int
+		RecentAudit        func(childComplexity int) int
+		RevokeAdminBlocked func(childComplexity int) int
+		Sessions           func(childComplexity int) int
+		Usage              func(childComplexity int) int
+		User               func(childComplexity int) int
+	}
+
+	AdminUserPage struct {
+		Items      func(childComplexity int) int
+		NextCursor func(childComplexity int) int
+		Total      func(childComplexity int) int
 	}
 
 	AiBalance struct {
@@ -266,6 +302,14 @@ type ComplexityRoot struct {
 		SyncedAt    func(childComplexity int) int
 		UpdatedAt   func(childComplexity int) int
 		UsedTokens  func(childComplexity int) int
+	}
+
+	AiPurposeUsage struct {
+		Cost         func(childComplexity int) int
+		InputTokens  func(childComplexity int) int
+		OutputTokens func(childComplexity int) int
+		Purpose      func(childComplexity int) int
+		Requests     func(childComplexity int) int
 	}
 
 	AiRun struct {
@@ -402,9 +446,114 @@ type ComplexityRoot struct {
 		Scopes            func(childComplexity int) int
 	}
 
+	AuditEntry struct {
+		Action     func(childComplexity int) int
+		ActorID    func(childComplexity int) int
+		ActorName  func(childComplexity int) int
+		At         func(childComplexity int) int
+		Changes    func(childComplexity int) int
+		ID         func(childComplexity int) int
+		IP         func(childComplexity int) int
+		Summary    func(childComplexity int) int
+		TargetID   func(childComplexity int) int
+		TargetKind func(childComplexity int) int
+		TargetName func(childComplexity int) int
+		Via        func(childComplexity int) int
+	}
+
+	AuditPage struct {
+		Items      func(childComplexity int) int
+		NextCursor func(childComplexity int) int
+	}
+
 	AuthPayload struct {
 		AccessToken func(childComplexity int) int
 		User        func(childComplexity int) int
+	}
+
+	AutoRule struct {
+		ArchiveByType     func(childComplexity int) int
+		ArchiveFolderID   func(childComplexity int) int
+		ArchiveFolderPath func(childComplexity int) int
+		Assistant         func(childComplexity int) int
+		CreatedAt         func(childComplexity int) int
+		Describe          func(childComplexity int) int
+		Enabled           func(childComplexity int) int
+		EnabledAt         func(childComplexity int) int
+		Extensions        func(childComplexity int) int
+		FolderID          func(childComplexity int) int
+		FolderPath        func(childComplexity int) int
+		ID                func(childComplexity int) int
+		LastRunAt         func(childComplexity int) int
+		Name              func(childComplexity int) int
+		NamePattern       func(childComplexity int) int
+		RenameBlocked     func(childComplexity int) int
+		RenameTemplate    func(childComplexity int) int
+		UpdatedAt         func(childComplexity int) int
+	}
+
+	AutoRuleAssistant struct {
+		Model      func(childComplexity int) int
+		Prompt     func(childComplexity int) int
+		ProviderID func(childComplexity int) int
+	}
+
+	AutoRuleDescribe struct {
+		Model      func(childComplexity int) int
+		ProviderID func(childComplexity int) int
+	}
+
+	AutoRulePreview struct {
+		Assistant     func(childComplexity int) int
+		AssistantNote func(childComplexity int) int
+		Describe      func(childComplexity int) int
+		DescribeNote  func(childComplexity int) int
+		FromPath      func(childComplexity int) int
+		InFolder      func(childComplexity int) int
+		Matched       func(childComplexity int) int
+		NewFolder     func(childComplexity int) int
+		Reason        func(childComplexity int) int
+		RenameNote    func(childComplexity int) int
+		ToPath        func(childComplexity int) int
+	}
+
+	AutoRuleRun struct {
+		AiConversationID func(childComplexity int) int
+		AiError          func(childComplexity int) int
+		AiStatus         func(childComplexity int) int
+		Attempts         func(childComplexity int) int
+		BatchID          func(childComplexity int) int
+		CreatedAt        func(childComplexity int) int
+		DescribeNote     func(childComplexity int) int
+		DescribeStatus   func(childComplexity int) int
+		Error            func(childComplexity int) int
+		FinalName        func(childComplexity int) int
+		FinishedAt       func(childComplexity int) int
+		FromPath         func(childComplexity int) int
+		ID               func(childComplexity int) int
+		NodeID           func(childComplexity int) int
+		OriginalName     func(childComplexity int) int
+		RenameNote       func(childComplexity int) int
+		RuleID           func(childComplexity int) int
+		RuleName         func(childComplexity int) int
+		Status           func(childComplexity int) int
+		ToPath           func(childComplexity int) int
+		Undoable         func(childComplexity int) int
+	}
+
+	AutoRuleRunPage struct {
+		Items      func(childComplexity int) int
+		NextCursor func(childComplexity int) int
+	}
+
+	CapabilityState struct {
+		AccountAllowed func(childComplexity int) int
+		Effective      func(childComplexity int) int
+		Key            func(childComplexity int) int
+		Label          func(childComplexity int) int
+		Reason         func(childComplexity int) int
+		SelfEnabled    func(childComplexity int) int
+		SiteEnabled    func(childComplexity int) int
 	}
 
 	ChatMessage struct {
@@ -804,15 +953,21 @@ type ComplexityRoot struct {
 		AdminPauseLink           func(childComplexity int, id string, paused bool) int
 		AdminResetPassword       func(childComplexity int, userID string) int
 		AdminRetryFailedTasks    func(childComplexity int) int
+		AdminRevokeAllSessions   func(childComplexity int, userID string) int
 		AdminRevokeLink          func(childComplexity int, id string) int
+		AdminRevokeSession       func(childComplexity int, userID string, familyID string) int
+		AdminSetAdmin            func(childComplexity int, userID string, admin bool) int
+		AdminSetCapability       func(childComplexity int, userID string, key Capability, allowed bool) int
 		AdminSetDisabled         func(childComplexity int, userID string, disabled bool) int
 		AdminSetQuota            func(childComplexity int, userID string, quotaBytes int64) int
+		AdminSetSiteSettings     func(childComplexity int, input SiteSettingsInput) int
 		AnswerAiRun              func(childComplexity int, id string, answer string) int
 		AppendAiEntries          func(childComplexity int, conversationID string, fromSeq int, entries []string) int
 		CancelJob                func(childComplexity int, id string) int
 		ChangePassword           func(childComplexity int, oldPassword string, newPassword string) int
 		CheckAiProvider          func(childComplexity int, id *string, draft *AiProviderInput) int
 		ClearFinishedJobs        func(childComplexity int) int
+		ClearNodeDescription     func(childComplexity int, nodeID string) int
 		ClearNotifications       func(childComplexity int) int
 		ClearProgress            func(childComplexity int, nodeID string) int
 		ClearRecent              func(childComplexity int, ids []string) int
@@ -826,6 +981,7 @@ type ComplexityRoot struct {
 		CreateAiProvider         func(childComplexity int, input AiProviderInput) int
 		CreateAiSchedule         func(childComplexity int, input AiScheduleInput) int
 		CreateAppPassword        func(childComplexity int, name string) int
+		CreateAutoRule           func(childComplexity int, input AutoRuleInput) int
 		CreateFeed               func(childComplexity int, input FeedInput) int
 		CreateFileRequest        func(childComplexity int, folderID string, input FileRequestInput, password *string) int
 		CreateFolder             func(childComplexity int, parentID *string, name string) int
@@ -838,6 +994,7 @@ type ComplexityRoot struct {
 		DeleteAiConversation     func(childComplexity int, id string) int
 		DeleteAiProvider         func(childComplexity int, id string) int
 		DeleteAiSchedule         func(childComplexity int, id string) int
+		DeleteAutoRule           func(childComplexity int, id string) int
 		DeleteChatMessage        func(childComplexity int, id string) int
 		DeleteFeed               func(childComplexity int, id string) int
 		DeleteFileVersions       func(childComplexity int, ids []string) int
@@ -847,6 +1004,7 @@ type ComplexityRoot struct {
 		ExtractArchive           func(childComplexity int, nodeID string, base *string, paths []string, parentID *string) int
 		FetchFeedItem            func(childComplexity int, itemID string, mode FeedMode) int
 		FetchUrls                func(childComplexity int, urls []string, parentID *string) int
+		GenerateNodeDescription  func(childComplexity int, nodeID string, providerID string, model string) int
 		ImportOpml               func(childComplexity int, opml string) int
 		InitUpload               func(childComplexity int, parentID *string, name string, sha256 string, size int64, replace *bool) int
 		Login                    func(childComplexity int, username string, password string) int
@@ -897,9 +1055,12 @@ type ComplexityRoot struct {
 		SetAiVisionMine          func(childComplexity int, enabled bool) int
 		SetAiVisionSettings      func(childComplexity int, input AiVisionSettingsInput) int
 		SetAssistantAccess       func(childComplexity int, disabled bool, groups []*AssistantGroupInput) int
+		SetAutoRuleEnabled       func(childComplexity int, id string, enabled bool) int
 		SetClipPrefs             func(childComplexity int, input ClipPrefsInput) int
 		SetLinkPrefs             func(childComplexity int, input LinkPrefsInput) int
 		SetMCPAccessRoot         func(childComplexity int, credentialID string, credentialType string, rootPath *string) int
+		SetMyCapability          func(childComplexity int, key Capability, enabled bool) int
+		SetNodeDescription       func(childComplexity int, nodeID string, text string, aiModel *string, expectedUpdatedAt *time.Time) int
 		SetShareUpload           func(childComplexity int, id string, allow bool) int
 		SetStarred               func(childComplexity int, ids []string, starred bool) int
 		ShareAbortUpload         func(childComplexity int, sessionID string) int
@@ -912,10 +1073,12 @@ type ComplexityRoot struct {
 		TestAiModel              func(childComplexity int, providerID string, model string) int
 		TestNotifyChannel        func(childComplexity int, id string) int
 		UndoActivities           func(childComplexity int, selection UndoSelection) int
+		UndoAutoRuleRun          func(childComplexity int, id string) int
 		UpdateAiConversation     func(childComplexity int, id string, title *string, providerID *string, model *string) int
 		UpdateAiModels           func(childComplexity int, providerID string, changes []*AiModelChange) int
 		UpdateAiProvider         func(childComplexity int, id string, input AiProviderInput) int
 		UpdateAiSchedule         func(childComplexity int, id string, input AiScheduleInput) int
+		UpdateAutoRule           func(childComplexity int, id string, input AutoRuleInput) int
 		UpdateFeed               func(childComplexity int, id string, input FeedInput) int
 		UpdateFileRequest        func(childComplexity int, id string, input FileRequestInput) int
 		UpdateLink               func(childComplexity int, id string, input DirectLinkInput) int
@@ -923,28 +1086,62 @@ type ComplexityRoot struct {
 		VerifySharePassword      func(childComplexity int, token string, password string) int
 	}
 
-	Node struct {
+	MyAccount struct {
+		Capabilities func(childComplexity int) int
 		CreatedAt    func(childComplexity int) int
-		DeletedAt    func(childComplexity int) int
-		DownloadURL  func(childComplexity int) int
-		ID           func(childComplexity int) int
-		Kind         func(childComplexity int) int
-		Mime         func(childComplexity int) int
-		Name         func(childComplexity int) int
-		OpenedAt     func(childComplexity int) int
-		ParentID     func(childComplexity int) int
-		Path         func(childComplexity int) int
-		PlayProgress func(childComplexity int) int
-		Preview      func(childComplexity int) int
-		PurgeAt      func(childComplexity int) int
-		Sha256       func(childComplexity int) int
-		Size         func(childComplexity int) int
-		Starred      func(childComplexity int) int
-		StatsStale   func(childComplexity int) int
-		StreamURL    func(childComplexity int) int
-		SubtreeBytes func(childComplexity int) int
-		SubtreeCount func(childComplexity int) int
-		UpdatedAt    func(childComplexity int) int
+		IsAdmin      func(childComplexity int) int
+		Usage        func(childComplexity int) int
+		Username     func(childComplexity int) int
+	}
+
+	Node struct {
+		CreatedAt      func(childComplexity int) int
+		DeletedAt      func(childComplexity int) int
+		Description    func(childComplexity int) int
+		DescriptionHit func(childComplexity int) int
+		DownloadURL    func(childComplexity int) int
+		FormerName     func(childComplexity int) int
+		ID             func(childComplexity int) int
+		Kind           func(childComplexity int) int
+		Mime           func(childComplexity int) int
+		Name           func(childComplexity int) int
+		OpenedAt       func(childComplexity int) int
+		ParentID       func(childComplexity int) int
+		Path           func(childComplexity int) int
+		PlayProgress   func(childComplexity int) int
+		Preview        func(childComplexity int) int
+		PurgeAt        func(childComplexity int) int
+		Sha256         func(childComplexity int) int
+		Size           func(childComplexity int) int
+		Starred        func(childComplexity int) int
+		StatsStale     func(childComplexity int) int
+		StreamURL      func(childComplexity int) int
+		SubtreeBytes   func(childComplexity int) int
+		SubtreeCount   func(childComplexity int) int
+		UpdatedAt      func(childComplexity int) int
+	}
+
+	NodeDescription struct {
+		AiModel   func(childComplexity int) int
+		Source    func(childComplexity int) int
+		Text      func(childComplexity int) int
+		UpdatedAt func(childComplexity int) int
+	}
+
+	NodeDescriptionDraft struct {
+		Basis        func(childComplexity int) int
+		Cost         func(childComplexity int) int
+		InputTokens  func(childComplexity int) int
+		Model        func(childComplexity int) int
+		OutputTokens func(childComplexity int) int
+		ProviderID   func(childComplexity int) int
+		Text         func(childComplexity int) int
+	}
+
+	NodeNameEntry struct {
+		At   func(childComplexity int) int
+		Kind func(childComplexity int) int
+		Name func(childComplexity int) int
 	}
 
 	NodePage struct {
@@ -1057,10 +1254,15 @@ type ComplexityRoot struct {
 		Activities                func(childComplexity int, filter *ActivityFilter, cursor *string, limit *int) int
 		ActivityActors            func(childComplexity int) int
 		AdminAiProviders          func(childComplexity int) int
+		AdminAuditLog             func(childComplexity int, filter *AuditFilter, cursor *string, limit *int) int
 		AdminBackup               func(childComplexity int) int
 		AdminLinkStats            func(childComplexity int) int
 		AdminOverview             func(childComplexity int) int
+		AdminSiteSettings         func(childComplexity int) int
 		AdminStorage              func(childComplexity int) int
+		AdminUsage                func(childComplexity int, days *int) int
+		AdminUserDetail           func(childComplexity int, id string) int
+		AdminUserList             func(childComplexity int, filter *AdminUserFilter, cursor *string, limit *int) int
 		AdminUsers                func(childComplexity int) int
 		AiConversation            func(childComplexity int, id string) int
 		AiConversations           func(childComplexity int, before *time.Time, limit *int) int
@@ -1081,6 +1283,8 @@ type ComplexityRoot struct {
 		ArchiveEntries            func(childComplexity int, nodeID string, path *string, cursor *string) int
 		ArchiveInfo               func(childComplexity int, nodeID string) int
 		AssistantAccess           func(childComplexity int) int
+		AutoRuleRuns              func(childComplexity int, ruleID *string, cursor *string, limit *int) int
+		AutoRules                 func(childComplexity int) int
 		ChatFolder                func(childComplexity int) int
 		ChatMessages              func(childComplexity int, limit *int, before *string, after *string, query *string) int
 		Children                  func(childComplexity int, parentID *string, cursor *string, order *NodeOrder, desc *bool) int
@@ -1109,6 +1313,8 @@ type ComplexityRoot struct {
 		McpAccessRoots            func(childComplexity int) int
 		McpAudit                  func(childComplexity int, beforeID *int64, limit *int) int
 		Me                        func(childComplexity int) int
+		MyAccount                 func(childComplexity int) int
+		MyAuditLog                func(childComplexity int, cursor *string, limit *int) int
 		MyFileRequests            func(childComplexity int) int
 		MyJobs                    func(childComplexity int, active *bool, cursor *string) int
 		MyLinks                   func(childComplexity int, cursor *string) int
@@ -1116,6 +1322,7 @@ type ComplexityRoot struct {
 		Node                      func(childComplexity int, id string) int
 		NodeClip                  func(childComplexity int, nodeID string) int
 		NodeLink                  func(childComplexity int, nodeID string) int
+		NodeNameHistory           func(childComplexity int, nodeID string) int
 		NodesByIds                func(childComplexity int, ids []string) int
 		NodesByPaths              func(childComplexity int, paths []string) int
 		Notifications             func(childComplexity int, cursor *string, unreadOnly *bool) int
@@ -1124,6 +1331,7 @@ type ComplexityRoot struct {
 		OauthAuthorizationRequest func(childComplexity int, input OAuthAuthorizationInput) int
 		OauthGrants               func(childComplexity int) int
 		Playlist                  func(childComplexity int, nodeID string) int
+		PreviewAutoRule           func(childComplexity int, nodeID string, ruleID *string, input *AutoRuleInput) int
 		PreviewFeed               func(childComplexity int, url string, assetPattern *string, prerelease *bool) int
 		RecentFiles               func(childComplexity int, limit *int) int
 		RecentPlays               func(childComplexity int, limit *int) int
@@ -1215,6 +1423,30 @@ type ComplexityRoot struct {
 		LastVisitKind func(childComplexity int) int
 		UploadCount   func(childComplexity int) int
 		VerifyCount   func(childComplexity int) int
+	}
+
+	SiteSettings struct {
+		AiDescribe func(childComplexity int) int
+		AutoRename func(childComplexity int) int
+	}
+
+	SiteUsage struct {
+		AdminCount     func(childComplexity int) int
+		AiByPurpose    func(childComplexity int) int
+		AiCost         func(childComplexity int) int
+		AiDays         func(childComplexity int) int
+		AiInputTokens  func(childComplexity int) int
+		AiOutputTokens func(childComplexity int) int
+		AiRequests     func(childComplexity int) int
+		BlobBytes      func(childComplexity int) int
+		DisabledCount  func(childComplexity int) int
+		FileCount      func(childComplexity int) int
+		FolderCount    func(childComplexity int) int
+		QuotaBytes     func(childComplexity int) int
+		TopAi          func(childComplexity int) int
+		TopStorage     func(childComplexity int) int
+		UsedBytes      func(childComplexity int) int
+		UserCount      func(childComplexity int) int
 	}
 
 	SpaceCategory struct {
@@ -1312,6 +1544,14 @@ type ComplexityRoot struct {
 		UnreadNotifications func(childComplexity int) int
 		UsedBytes           func(childComplexity int) int
 		Username            func(childComplexity int) int
+	}
+
+	UserAiUsage struct {
+		Cost         func(childComplexity int) int
+		InputTokens  func(childComplexity int) int
+		OutputTokens func(childComplexity int) int
+		Requests     func(childComplexity int) int
+		User         func(childComplexity int) int
 	}
 }
 
@@ -1467,6 +1707,20 @@ type MutationResolver interface {
 	AnswerAiRun(ctx context.Context, id string, answer string) (bool, error)
 	StopAiRun(ctx context.Context, id string) (bool, error)
 	SetAiConversationRunner(ctx context.Context, id string, runner AiRunner) (bool, error)
+	CreateAutoRule(ctx context.Context, input AutoRuleInput) (*AutoRule, error)
+	UpdateAutoRule(ctx context.Context, id string, input AutoRuleInput) (*AutoRule, error)
+	SetAutoRuleEnabled(ctx context.Context, id string, enabled bool) (*AutoRule, error)
+	DeleteAutoRule(ctx context.Context, id string) (bool, error)
+	UndoAutoRuleRun(ctx context.Context, id string) (*UndoResult, error)
+	SetNodeDescription(ctx context.Context, nodeID string, text string, aiModel *string, expectedUpdatedAt *time.Time) (*Node, error)
+	ClearNodeDescription(ctx context.Context, nodeID string) (*Node, error)
+	GenerateNodeDescription(ctx context.Context, nodeID string, providerID string, model string) (*NodeDescriptionDraft, error)
+	SetMyCapability(ctx context.Context, key Capability, enabled bool) (*CapabilityState, error)
+	AdminSetSiteSettings(ctx context.Context, input SiteSettingsInput) (*SiteSettings, error)
+	AdminSetAdmin(ctx context.Context, userID string, admin bool) (*AdminUser, error)
+	AdminSetCapability(ctx context.Context, userID string, key Capability, allowed bool) (*CapabilityState, error)
+	AdminRevokeSession(ctx context.Context, userID string, familyID string) (bool, error)
+	AdminRevokeAllSessions(ctx context.Context, userID string) (int, error)
 }
 type NodeResolver interface {
 	Preview(ctx context.Context, obj *Node) (*PreviewInfo, error)
@@ -1477,6 +1731,8 @@ type NodeResolver interface {
 	Path(ctx context.Context, obj *Node) (*string, error)
 	Starred(ctx context.Context, obj *Node) (bool, error)
 	OpenedAt(ctx context.Context, obj *Node) (*time.Time, error)
+
+	Description(ctx context.Context, obj *Node) (*NodeDescription, error)
 }
 type QueryResolver interface {
 	McpAccessRoots(ctx context.Context) ([]*MCPAccessRoot, error)
@@ -1535,6 +1791,7 @@ type QueryResolver interface {
 	StarredNodes(ctx context.Context) ([]*Node, error)
 	RecentFiles(ctx context.Context, limit *int) ([]*Node, error)
 	FileVersions(ctx context.Context, nodeID string) (*FileVersionList, error)
+	NodeNameHistory(ctx context.Context, nodeID string) ([]*NodeNameEntry, error)
 	TextFile(ctx context.Context, nodeID string) (*TextFile, error)
 	SpaceOverview(ctx context.Context) (*SpaceOverview, error)
 	SpaceFolders(ctx context.Context, parentID *string) (*SpaceFolderLevel, error)
@@ -1572,6 +1829,16 @@ type QueryResolver interface {
 	AiConversations(ctx context.Context, before *time.Time, limit *int) ([]*AiConversation, error)
 	AiConversation(ctx context.Context, id string) (*AiConversation, error)
 	AiEntries(ctx context.Context, conversationID string, fromSeq *int) ([]string, error)
+	AutoRules(ctx context.Context) ([]*AutoRule, error)
+	AutoRuleRuns(ctx context.Context, ruleID *string, cursor *string, limit *int) (*AutoRuleRunPage, error)
+	PreviewAutoRule(ctx context.Context, nodeID string, ruleID *string, input *AutoRuleInput) (*AutoRulePreview, error)
+	MyAccount(ctx context.Context) (*MyAccount, error)
+	MyAuditLog(ctx context.Context, cursor *string, limit *int) (*AuditPage, error)
+	AdminSiteSettings(ctx context.Context) (*SiteSettings, error)
+	AdminUserList(ctx context.Context, filter *AdminUserFilter, cursor *string, limit *int) (*AdminUserPage, error)
+	AdminUserDetail(ctx context.Context, id string) (*AdminUserDetail, error)
+	AdminUsage(ctx context.Context, days *int) (*SiteUsage, error)
+	AdminAuditLog(ctx context.Context, filter *AuditFilter, cursor *string, limit *int) (*AuditPage, error)
 }
 type UserResolver interface {
 	UnreadNotifications(ctx context.Context, obj *User) (int, error)
@@ -1594,6 +1861,97 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	ec := newExecutionContext(nil, e, nil)
 	_ = ec
 	switch typeName + "." + field {
+
+	case "AccountUsage.aiByPurpose":
+		if e.ComplexityRoot.AccountUsage.AiByPurpose == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.AiByPurpose(childComplexity), true
+	case "AccountUsage.aiCost":
+		if e.ComplexityRoot.AccountUsage.AiCost == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.AiCost(childComplexity), true
+	case "AccountUsage.aiDays":
+		if e.ComplexityRoot.AccountUsage.AiDays == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.AiDays(childComplexity), true
+	case "AccountUsage.aiInputTokens":
+		if e.ComplexityRoot.AccountUsage.AiInputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.AiInputTokens(childComplexity), true
+	case "AccountUsage.aiOutputTokens":
+		if e.ComplexityRoot.AccountUsage.AiOutputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.AiOutputTokens(childComplexity), true
+	case "AccountUsage.aiRequests":
+		if e.ComplexityRoot.AccountUsage.AiRequests == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.AiRequests(childComplexity), true
+	case "AccountUsage.aiTokensToday":
+		if e.ComplexityRoot.AccountUsage.AiTokensToday == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.AiTokensToday(childComplexity), true
+	case "AccountUsage.fileCount":
+		if e.ComplexityRoot.AccountUsage.FileCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.FileCount(childComplexity), true
+	case "AccountUsage.folderCount":
+		if e.ComplexityRoot.AccountUsage.FolderCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.FolderCount(childComplexity), true
+	case "AccountUsage.linkCount":
+		if e.ComplexityRoot.AccountUsage.LinkCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.LinkCount(childComplexity), true
+	case "AccountUsage.quotaBytes":
+		if e.ComplexityRoot.AccountUsage.QuotaBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.QuotaBytes(childComplexity), true
+	case "AccountUsage.shareCount":
+		if e.ComplexityRoot.AccountUsage.ShareCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.ShareCount(childComplexity), true
+	case "AccountUsage.trashBytes":
+		if e.ComplexityRoot.AccountUsage.TrashBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.TrashBytes(childComplexity), true
+	case "AccountUsage.trashCount":
+		if e.ComplexityRoot.AccountUsage.TrashCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.TrashCount(childComplexity), true
+	case "AccountUsage.usedBytes":
+		if e.ComplexityRoot.AccountUsage.UsedBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AccountUsage.UsedBytes(childComplexity), true
 
 	case "Activity.action":
 		if e.ComplexityRoot.Activity.Action == nil {
@@ -2062,6 +2420,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AdminStorage.TextIndexBytes(childComplexity), true
 
+	case "AdminUser.activeSessions":
+		if e.ComplexityRoot.AdminUser.ActiveSessions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUser.ActiveSessions(childComplexity), true
 	case "AdminUser.aiTokensToday":
 		if e.ComplexityRoot.AdminUser.AiTokensToday == nil {
 			break
@@ -2080,6 +2444,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AdminUser.Disabled(childComplexity), true
+	case "AdminUser.fileCount":
+		if e.ComplexityRoot.AdminUser.FileCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUser.FileCount(childComplexity), true
 	case "AdminUser.id":
 		if e.ComplexityRoot.AdminUser.ID == nil {
 			break
@@ -2092,6 +2462,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AdminUser.IsAdmin(childComplexity), true
+	case "AdminUser.lastSeenAt":
+		if e.ComplexityRoot.AdminUser.LastSeenAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUser.LastSeenAt(childComplexity), true
 	case "AdminUser.quotaBytes":
 		if e.ComplexityRoot.AdminUser.QuotaBytes == nil {
 			break
@@ -2110,6 +2486,62 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AdminUser.Username(childComplexity), true
+
+	case "AdminUserDetail.capabilities":
+		if e.ComplexityRoot.AdminUserDetail.Capabilities == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserDetail.Capabilities(childComplexity), true
+	case "AdminUserDetail.recentAudit":
+		if e.ComplexityRoot.AdminUserDetail.RecentAudit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserDetail.RecentAudit(childComplexity), true
+	case "AdminUserDetail.revokeAdminBlocked":
+		if e.ComplexityRoot.AdminUserDetail.RevokeAdminBlocked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserDetail.RevokeAdminBlocked(childComplexity), true
+	case "AdminUserDetail.sessions":
+		if e.ComplexityRoot.AdminUserDetail.Sessions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserDetail.Sessions(childComplexity), true
+	case "AdminUserDetail.usage":
+		if e.ComplexityRoot.AdminUserDetail.Usage == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserDetail.Usage(childComplexity), true
+	case "AdminUserDetail.user":
+		if e.ComplexityRoot.AdminUserDetail.User == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserDetail.User(childComplexity), true
+
+	case "AdminUserPage.items":
+		if e.ComplexityRoot.AdminUserPage.Items == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserPage.Items(childComplexity), true
+	case "AdminUserPage.nextCursor":
+		if e.ComplexityRoot.AdminUserPage.NextCursor == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserPage.NextCursor(childComplexity), true
+	case "AdminUserPage.total":
+		if e.ComplexityRoot.AdminUserPage.Total == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AdminUserPage.Total(childComplexity), true
 
 	case "AiBalance.alert":
 		if e.ComplexityRoot.AiBalance.Alert == nil {
@@ -2580,6 +3012,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AiProvider.UsedTokens(childComplexity), true
+
+	case "AiPurposeUsage.cost":
+		if e.ComplexityRoot.AiPurposeUsage.Cost == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiPurposeUsage.Cost(childComplexity), true
+	case "AiPurposeUsage.inputTokens":
+		if e.ComplexityRoot.AiPurposeUsage.InputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiPurposeUsage.InputTokens(childComplexity), true
+	case "AiPurposeUsage.outputTokens":
+		if e.ComplexityRoot.AiPurposeUsage.OutputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiPurposeUsage.OutputTokens(childComplexity), true
+	case "AiPurposeUsage.purpose":
+		if e.ComplexityRoot.AiPurposeUsage.Purpose == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiPurposeUsage.Purpose(childComplexity), true
+	case "AiPurposeUsage.requests":
+		if e.ComplexityRoot.AiPurposeUsage.Requests == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AiPurposeUsage.Requests(childComplexity), true
 
 	case "AiRun.approval":
 		if e.ComplexityRoot.AiRun.Approval == nil {
@@ -3147,6 +3610,92 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.AssistantGroup.Scopes(childComplexity), true
 
+	case "AuditEntry.action":
+		if e.ComplexityRoot.AuditEntry.Action == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.Action(childComplexity), true
+	case "AuditEntry.actorId":
+		if e.ComplexityRoot.AuditEntry.ActorID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.ActorID(childComplexity), true
+	case "AuditEntry.actorName":
+		if e.ComplexityRoot.AuditEntry.ActorName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.ActorName(childComplexity), true
+	case "AuditEntry.at":
+		if e.ComplexityRoot.AuditEntry.At == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.At(childComplexity), true
+	case "AuditEntry.changes":
+		if e.ComplexityRoot.AuditEntry.Changes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.Changes(childComplexity), true
+	case "AuditEntry.id":
+		if e.ComplexityRoot.AuditEntry.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.ID(childComplexity), true
+	case "AuditEntry.ip":
+		if e.ComplexityRoot.AuditEntry.IP == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.IP(childComplexity), true
+	case "AuditEntry.summary":
+		if e.ComplexityRoot.AuditEntry.Summary == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.Summary(childComplexity), true
+	case "AuditEntry.targetId":
+		if e.ComplexityRoot.AuditEntry.TargetID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.TargetID(childComplexity), true
+	case "AuditEntry.targetKind":
+		if e.ComplexityRoot.AuditEntry.TargetKind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.TargetKind(childComplexity), true
+	case "AuditEntry.targetName":
+		if e.ComplexityRoot.AuditEntry.TargetName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.TargetName(childComplexity), true
+	case "AuditEntry.via":
+		if e.ComplexityRoot.AuditEntry.Via == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditEntry.Via(childComplexity), true
+
+	case "AuditPage.items":
+		if e.ComplexityRoot.AuditPage.Items == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditPage.Items(childComplexity), true
+	case "AuditPage.nextCursor":
+		if e.ComplexityRoot.AuditPage.NextCursor == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AuditPage.NextCursor(childComplexity), true
+
 	case "AuthPayload.accessToken":
 		if e.ComplexityRoot.AuthPayload.AccessToken == nil {
 			break
@@ -3159,6 +3708,397 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.AuthPayload.User(childComplexity), true
+
+	case "AutoRule.archiveByType":
+		if e.ComplexityRoot.AutoRule.ArchiveByType == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.ArchiveByType(childComplexity), true
+	case "AutoRule.archiveFolderId":
+		if e.ComplexityRoot.AutoRule.ArchiveFolderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.ArchiveFolderID(childComplexity), true
+	case "AutoRule.archiveFolderPath":
+		if e.ComplexityRoot.AutoRule.ArchiveFolderPath == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.ArchiveFolderPath(childComplexity), true
+	case "AutoRule.assistant":
+		if e.ComplexityRoot.AutoRule.Assistant == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.Assistant(childComplexity), true
+	case "AutoRule.createdAt":
+		if e.ComplexityRoot.AutoRule.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.CreatedAt(childComplexity), true
+	case "AutoRule.describe":
+		if e.ComplexityRoot.AutoRule.Describe == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.Describe(childComplexity), true
+	case "AutoRule.enabled":
+		if e.ComplexityRoot.AutoRule.Enabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.Enabled(childComplexity), true
+	case "AutoRule.enabledAt":
+		if e.ComplexityRoot.AutoRule.EnabledAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.EnabledAt(childComplexity), true
+	case "AutoRule.extensions":
+		if e.ComplexityRoot.AutoRule.Extensions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.Extensions(childComplexity), true
+	case "AutoRule.folderId":
+		if e.ComplexityRoot.AutoRule.FolderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.FolderID(childComplexity), true
+	case "AutoRule.folderPath":
+		if e.ComplexityRoot.AutoRule.FolderPath == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.FolderPath(childComplexity), true
+	case "AutoRule.id":
+		if e.ComplexityRoot.AutoRule.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.ID(childComplexity), true
+	case "AutoRule.lastRunAt":
+		if e.ComplexityRoot.AutoRule.LastRunAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.LastRunAt(childComplexity), true
+	case "AutoRule.name":
+		if e.ComplexityRoot.AutoRule.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.Name(childComplexity), true
+	case "AutoRule.namePattern":
+		if e.ComplexityRoot.AutoRule.NamePattern == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.NamePattern(childComplexity), true
+	case "AutoRule.renameBlocked":
+		if e.ComplexityRoot.AutoRule.RenameBlocked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.RenameBlocked(childComplexity), true
+	case "AutoRule.renameTemplate":
+		if e.ComplexityRoot.AutoRule.RenameTemplate == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.RenameTemplate(childComplexity), true
+	case "AutoRule.updatedAt":
+		if e.ComplexityRoot.AutoRule.UpdatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRule.UpdatedAt(childComplexity), true
+
+	case "AutoRuleAssistant.model":
+		if e.ComplexityRoot.AutoRuleAssistant.Model == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleAssistant.Model(childComplexity), true
+	case "AutoRuleAssistant.prompt":
+		if e.ComplexityRoot.AutoRuleAssistant.Prompt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleAssistant.Prompt(childComplexity), true
+	case "AutoRuleAssistant.providerId":
+		if e.ComplexityRoot.AutoRuleAssistant.ProviderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleAssistant.ProviderID(childComplexity), true
+
+	case "AutoRuleDescribe.model":
+		if e.ComplexityRoot.AutoRuleDescribe.Model == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleDescribe.Model(childComplexity), true
+	case "AutoRuleDescribe.providerId":
+		if e.ComplexityRoot.AutoRuleDescribe.ProviderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleDescribe.ProviderID(childComplexity), true
+
+	case "AutoRulePreview.assistant":
+		if e.ComplexityRoot.AutoRulePreview.Assistant == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.Assistant(childComplexity), true
+	case "AutoRulePreview.assistantNote":
+		if e.ComplexityRoot.AutoRulePreview.AssistantNote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.AssistantNote(childComplexity), true
+	case "AutoRulePreview.describe":
+		if e.ComplexityRoot.AutoRulePreview.Describe == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.Describe(childComplexity), true
+	case "AutoRulePreview.describeNote":
+		if e.ComplexityRoot.AutoRulePreview.DescribeNote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.DescribeNote(childComplexity), true
+	case "AutoRulePreview.fromPath":
+		if e.ComplexityRoot.AutoRulePreview.FromPath == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.FromPath(childComplexity), true
+	case "AutoRulePreview.inFolder":
+		if e.ComplexityRoot.AutoRulePreview.InFolder == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.InFolder(childComplexity), true
+	case "AutoRulePreview.matched":
+		if e.ComplexityRoot.AutoRulePreview.Matched == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.Matched(childComplexity), true
+	case "AutoRulePreview.newFolder":
+		if e.ComplexityRoot.AutoRulePreview.NewFolder == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.NewFolder(childComplexity), true
+	case "AutoRulePreview.reason":
+		if e.ComplexityRoot.AutoRulePreview.Reason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.Reason(childComplexity), true
+	case "AutoRulePreview.renameNote":
+		if e.ComplexityRoot.AutoRulePreview.RenameNote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.RenameNote(childComplexity), true
+	case "AutoRulePreview.toPath":
+		if e.ComplexityRoot.AutoRulePreview.ToPath == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRulePreview.ToPath(childComplexity), true
+
+	case "AutoRuleRun.aiConversationId":
+		if e.ComplexityRoot.AutoRuleRun.AiConversationID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.AiConversationID(childComplexity), true
+	case "AutoRuleRun.aiError":
+		if e.ComplexityRoot.AutoRuleRun.AiError == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.AiError(childComplexity), true
+	case "AutoRuleRun.aiStatus":
+		if e.ComplexityRoot.AutoRuleRun.AiStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.AiStatus(childComplexity), true
+	case "AutoRuleRun.attempts":
+		if e.ComplexityRoot.AutoRuleRun.Attempts == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.Attempts(childComplexity), true
+	case "AutoRuleRun.batchId":
+		if e.ComplexityRoot.AutoRuleRun.BatchID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.BatchID(childComplexity), true
+	case "AutoRuleRun.createdAt":
+		if e.ComplexityRoot.AutoRuleRun.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.CreatedAt(childComplexity), true
+	case "AutoRuleRun.describeNote":
+		if e.ComplexityRoot.AutoRuleRun.DescribeNote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.DescribeNote(childComplexity), true
+	case "AutoRuleRun.describeStatus":
+		if e.ComplexityRoot.AutoRuleRun.DescribeStatus == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.DescribeStatus(childComplexity), true
+	case "AutoRuleRun.error":
+		if e.ComplexityRoot.AutoRuleRun.Error == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.Error(childComplexity), true
+	case "AutoRuleRun.finalName":
+		if e.ComplexityRoot.AutoRuleRun.FinalName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.FinalName(childComplexity), true
+	case "AutoRuleRun.finishedAt":
+		if e.ComplexityRoot.AutoRuleRun.FinishedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.FinishedAt(childComplexity), true
+	case "AutoRuleRun.fromPath":
+		if e.ComplexityRoot.AutoRuleRun.FromPath == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.FromPath(childComplexity), true
+	case "AutoRuleRun.id":
+		if e.ComplexityRoot.AutoRuleRun.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.ID(childComplexity), true
+	case "AutoRuleRun.nodeId":
+		if e.ComplexityRoot.AutoRuleRun.NodeID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.NodeID(childComplexity), true
+	case "AutoRuleRun.originalName":
+		if e.ComplexityRoot.AutoRuleRun.OriginalName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.OriginalName(childComplexity), true
+	case "AutoRuleRun.renameNote":
+		if e.ComplexityRoot.AutoRuleRun.RenameNote == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.RenameNote(childComplexity), true
+	case "AutoRuleRun.ruleId":
+		if e.ComplexityRoot.AutoRuleRun.RuleID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.RuleID(childComplexity), true
+	case "AutoRuleRun.ruleName":
+		if e.ComplexityRoot.AutoRuleRun.RuleName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.RuleName(childComplexity), true
+	case "AutoRuleRun.status":
+		if e.ComplexityRoot.AutoRuleRun.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.Status(childComplexity), true
+	case "AutoRuleRun.toPath":
+		if e.ComplexityRoot.AutoRuleRun.ToPath == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.ToPath(childComplexity), true
+	case "AutoRuleRun.undoable":
+		if e.ComplexityRoot.AutoRuleRun.Undoable == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRun.Undoable(childComplexity), true
+
+	case "AutoRuleRunPage.items":
+		if e.ComplexityRoot.AutoRuleRunPage.Items == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRunPage.Items(childComplexity), true
+	case "AutoRuleRunPage.nextCursor":
+		if e.ComplexityRoot.AutoRuleRunPage.NextCursor == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AutoRuleRunPage.NextCursor(childComplexity), true
+
+	case "CapabilityState.accountAllowed":
+		if e.ComplexityRoot.CapabilityState.AccountAllowed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CapabilityState.AccountAllowed(childComplexity), true
+	case "CapabilityState.effective":
+		if e.ComplexityRoot.CapabilityState.Effective == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CapabilityState.Effective(childComplexity), true
+	case "CapabilityState.key":
+		if e.ComplexityRoot.CapabilityState.Key == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CapabilityState.Key(childComplexity), true
+	case "CapabilityState.label":
+		if e.ComplexityRoot.CapabilityState.Label == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CapabilityState.Label(childComplexity), true
+	case "CapabilityState.reason":
+		if e.ComplexityRoot.CapabilityState.Reason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CapabilityState.Reason(childComplexity), true
+	case "CapabilityState.selfEnabled":
+		if e.ComplexityRoot.CapabilityState.SelfEnabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CapabilityState.SelfEnabled(childComplexity), true
+	case "CapabilityState.siteEnabled":
+		if e.ComplexityRoot.CapabilityState.SiteEnabled == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CapabilityState.SiteEnabled(childComplexity), true
 
 	case "ChatMessage.body":
 		if e.ComplexityRoot.ChatMessage.Body == nil {
@@ -4852,6 +5792,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AdminRetryFailedTasks(childComplexity), true
+	case "Mutation.adminRevokeAllSessions":
+		if e.ComplexityRoot.Mutation.AdminRevokeAllSessions == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adminRevokeAllSessions_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdminRevokeAllSessions(childComplexity, args["userId"].(string)), true
 	case "Mutation.adminRevokeLink":
 		if e.ComplexityRoot.Mutation.AdminRevokeLink == nil {
 			break
@@ -4863,6 +5814,39 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AdminRevokeLink(childComplexity, args["id"].(string)), true
+	case "Mutation.adminRevokeSession":
+		if e.ComplexityRoot.Mutation.AdminRevokeSession == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adminRevokeSession_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdminRevokeSession(childComplexity, args["userId"].(string), args["familyId"].(string)), true
+	case "Mutation.adminSetAdmin":
+		if e.ComplexityRoot.Mutation.AdminSetAdmin == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adminSetAdmin_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdminSetAdmin(childComplexity, args["userId"].(string), args["admin"].(bool)), true
+	case "Mutation.adminSetCapability":
+		if e.ComplexityRoot.Mutation.AdminSetCapability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adminSetCapability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdminSetCapability(childComplexity, args["userId"].(string), args["key"].(Capability), args["allowed"].(bool)), true
 	case "Mutation.adminSetDisabled":
 		if e.ComplexityRoot.Mutation.AdminSetDisabled == nil {
 			break
@@ -4885,6 +5869,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AdminSetQuota(childComplexity, args["userId"].(string), args["quotaBytes"].(int64)), true
+	case "Mutation.adminSetSiteSettings":
+		if e.ComplexityRoot.Mutation.AdminSetSiteSettings == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_adminSetSiteSettings_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.AdminSetSiteSettings(childComplexity, args["input"].(SiteSettingsInput)), true
 	case "Mutation.answerAiRun":
 		if e.ComplexityRoot.Mutation.AnswerAiRun == nil {
 			break
@@ -4946,6 +5941,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ClearFinishedJobs(childComplexity), true
+	case "Mutation.clearNodeDescription":
+		if e.ComplexityRoot.Mutation.ClearNodeDescription == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_clearNodeDescription_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ClearNodeDescription(childComplexity, args["nodeId"].(string)), true
 	case "Mutation.clearNotifications":
 		if e.ComplexityRoot.Mutation.ClearNotifications == nil {
 			break
@@ -5084,6 +6090,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.CreateAppPassword(childComplexity, args["name"].(string)), true
+	case "Mutation.createAutoRule":
+		if e.ComplexityRoot.Mutation.CreateAutoRule == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_createAutoRule_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.CreateAutoRule(childComplexity, args["input"].(AutoRuleInput)), true
 	case "Mutation.createFeed":
 		if e.ComplexityRoot.Mutation.CreateFeed == nil {
 			break
@@ -5216,6 +6233,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteAiSchedule(childComplexity, args["id"].(string)), true
+	case "Mutation.deleteAutoRule":
+		if e.ComplexityRoot.Mutation.DeleteAutoRule == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteAutoRule_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.DeleteAutoRule(childComplexity, args["id"].(string)), true
 	case "Mutation.deleteChatMessage":
 		if e.ComplexityRoot.Mutation.DeleteChatMessage == nil {
 			break
@@ -5310,6 +6338,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.FetchUrls(childComplexity, args["urls"].([]string), args["parentId"].(*string)), true
+	case "Mutation.generateNodeDescription":
+		if e.ComplexityRoot.Mutation.GenerateNodeDescription == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_generateNodeDescription_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.GenerateNodeDescription(childComplexity, args["nodeId"].(string), args["providerId"].(string), args["model"].(string)), true
 	case "Mutation.importOpml":
 		if e.ComplexityRoot.Mutation.ImportOpml == nil {
 			break
@@ -5840,6 +6879,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetAssistantAccess(childComplexity, args["disabled"].(bool), args["groups"].([]*AssistantGroupInput)), true
+	case "Mutation.setAutoRuleEnabled":
+		if e.ComplexityRoot.Mutation.SetAutoRuleEnabled == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setAutoRuleEnabled_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetAutoRuleEnabled(childComplexity, args["id"].(string), args["enabled"].(bool)), true
 	case "Mutation.setClipPrefs":
 		if e.ComplexityRoot.Mutation.SetClipPrefs == nil {
 			break
@@ -5873,6 +6923,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.SetMCPAccessRoot(childComplexity, args["credentialId"].(string), args["credentialType"].(string), args["rootPath"].(*string)), true
+	case "Mutation.setMyCapability":
+		if e.ComplexityRoot.Mutation.SetMyCapability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setMyCapability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetMyCapability(childComplexity, args["key"].(Capability), args["enabled"].(bool)), true
+	case "Mutation.setNodeDescription":
+		if e.ComplexityRoot.Mutation.SetNodeDescription == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setNodeDescription_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.SetNodeDescription(childComplexity, args["nodeId"].(string), args["text"].(string), args["aiModel"].(*string), args["expectedUpdatedAt"].(*time.Time)), true
 	case "Mutation.setShareUpload":
 		if e.ComplexityRoot.Mutation.SetShareUpload == nil {
 			break
@@ -6005,6 +7077,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UndoActivities(childComplexity, args["selection"].(UndoSelection)), true
+	case "Mutation.undoAutoRuleRun":
+		if e.ComplexityRoot.Mutation.UndoAutoRuleRun == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_undoAutoRuleRun_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UndoAutoRuleRun(childComplexity, args["id"].(string)), true
 	case "Mutation.updateAiConversation":
 		if e.ComplexityRoot.Mutation.UpdateAiConversation == nil {
 			break
@@ -6049,6 +7132,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.UpdateAiSchedule(childComplexity, args["id"].(string), args["input"].(AiScheduleInput)), true
+	case "Mutation.updateAutoRule":
+		if e.ComplexityRoot.Mutation.UpdateAutoRule == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateAutoRule_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.UpdateAutoRule(childComplexity, args["id"].(string), args["input"].(AutoRuleInput)), true
 	case "Mutation.updateFeed":
 		if e.ComplexityRoot.Mutation.UpdateFeed == nil {
 			break
@@ -6105,6 +7199,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Mutation.VerifySharePassword(childComplexity, args["token"].(string), args["password"].(string)), true
 
+	case "MyAccount.capabilities":
+		if e.ComplexityRoot.MyAccount.Capabilities == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MyAccount.Capabilities(childComplexity), true
+	case "MyAccount.createdAt":
+		if e.ComplexityRoot.MyAccount.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MyAccount.CreatedAt(childComplexity), true
+	case "MyAccount.isAdmin":
+		if e.ComplexityRoot.MyAccount.IsAdmin == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MyAccount.IsAdmin(childComplexity), true
+	case "MyAccount.usage":
+		if e.ComplexityRoot.MyAccount.Usage == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MyAccount.Usage(childComplexity), true
+	case "MyAccount.username":
+		if e.ComplexityRoot.MyAccount.Username == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MyAccount.Username(childComplexity), true
+
 	case "Node.createdAt":
 		if e.ComplexityRoot.Node.CreatedAt == nil {
 			break
@@ -6117,12 +7242,30 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Node.DeletedAt(childComplexity), true
+	case "Node.description":
+		if e.ComplexityRoot.Node.Description == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Node.Description(childComplexity), true
+	case "Node.descriptionHit":
+		if e.ComplexityRoot.Node.DescriptionHit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Node.DescriptionHit(childComplexity), true
 	case "Node.downloadUrl":
 		if e.ComplexityRoot.Node.DownloadURL == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Node.DownloadURL(childComplexity), true
+	case "Node.formerName":
+		if e.ComplexityRoot.Node.FormerName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Node.FormerName(childComplexity), true
 	case "Node.id":
 		if e.ComplexityRoot.Node.ID == nil {
 			break
@@ -6231,6 +7374,93 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Node.UpdatedAt(childComplexity), true
+
+	case "NodeDescription.aiModel":
+		if e.ComplexityRoot.NodeDescription.AiModel == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescription.AiModel(childComplexity), true
+	case "NodeDescription.source":
+		if e.ComplexityRoot.NodeDescription.Source == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescription.Source(childComplexity), true
+	case "NodeDescription.text":
+		if e.ComplexityRoot.NodeDescription.Text == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescription.Text(childComplexity), true
+	case "NodeDescription.updatedAt":
+		if e.ComplexityRoot.NodeDescription.UpdatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescription.UpdatedAt(childComplexity), true
+
+	case "NodeDescriptionDraft.basis":
+		if e.ComplexityRoot.NodeDescriptionDraft.Basis == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescriptionDraft.Basis(childComplexity), true
+	case "NodeDescriptionDraft.cost":
+		if e.ComplexityRoot.NodeDescriptionDraft.Cost == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescriptionDraft.Cost(childComplexity), true
+	case "NodeDescriptionDraft.inputTokens":
+		if e.ComplexityRoot.NodeDescriptionDraft.InputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescriptionDraft.InputTokens(childComplexity), true
+	case "NodeDescriptionDraft.model":
+		if e.ComplexityRoot.NodeDescriptionDraft.Model == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescriptionDraft.Model(childComplexity), true
+	case "NodeDescriptionDraft.outputTokens":
+		if e.ComplexityRoot.NodeDescriptionDraft.OutputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescriptionDraft.OutputTokens(childComplexity), true
+	case "NodeDescriptionDraft.providerId":
+		if e.ComplexityRoot.NodeDescriptionDraft.ProviderID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescriptionDraft.ProviderID(childComplexity), true
+	case "NodeDescriptionDraft.text":
+		if e.ComplexityRoot.NodeDescriptionDraft.Text == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeDescriptionDraft.Text(childComplexity), true
+
+	case "NodeNameEntry.at":
+		if e.ComplexityRoot.NodeNameEntry.At == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeNameEntry.At(childComplexity), true
+	case "NodeNameEntry.kind":
+		if e.ComplexityRoot.NodeNameEntry.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeNameEntry.Kind(childComplexity), true
+	case "NodeNameEntry.name":
+		if e.ComplexityRoot.NodeNameEntry.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NodeNameEntry.Name(childComplexity), true
 
 	case "NodePage.items":
 		if e.ComplexityRoot.NodePage.Items == nil {
@@ -6653,6 +7883,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AdminAiProviders(childComplexity), true
+	case "Query.adminAuditLog":
+		if e.ComplexityRoot.Query.AdminAuditLog == nil {
+			break
+		}
+
+		args, err := ec.field_Query_adminAuditLog_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.AdminAuditLog(childComplexity, args["filter"].(*AuditFilter), args["cursor"].(*string), args["limit"].(*int)), true
 	case "Query.adminBackup":
 		if e.ComplexityRoot.Query.AdminBackup == nil {
 			break
@@ -6671,12 +7912,51 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AdminOverview(childComplexity), true
+	case "Query.adminSiteSettings":
+		if e.ComplexityRoot.Query.AdminSiteSettings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AdminSiteSettings(childComplexity), true
 	case "Query.adminStorage":
 		if e.ComplexityRoot.Query.AdminStorage == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Query.AdminStorage(childComplexity), true
+	case "Query.adminUsage":
+		if e.ComplexityRoot.Query.AdminUsage == nil {
+			break
+		}
+
+		args, err := ec.field_Query_adminUsage_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.AdminUsage(childComplexity, args["days"].(*int)), true
+	case "Query.adminUserDetail":
+		if e.ComplexityRoot.Query.AdminUserDetail == nil {
+			break
+		}
+
+		args, err := ec.field_Query_adminUserDetail_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.AdminUserDetail(childComplexity, args["id"].(string)), true
+	case "Query.adminUserList":
+		if e.ComplexityRoot.Query.AdminUserList == nil {
+			break
+		}
+
+		args, err := ec.field_Query_adminUserList_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.AdminUserList(childComplexity, args["filter"].(*AdminUserFilter), args["cursor"].(*string), args["limit"].(*int)), true
 	case "Query.adminUsers":
 		if e.ComplexityRoot.Query.AdminUsers == nil {
 			break
@@ -6847,6 +8127,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.AssistantAccess(childComplexity), true
+	case "Query.autoRuleRuns":
+		if e.ComplexityRoot.Query.AutoRuleRuns == nil {
+			break
+		}
+
+		args, err := ec.field_Query_autoRuleRuns_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.AutoRuleRuns(childComplexity, args["ruleId"].(*string), args["cursor"].(*string), args["limit"].(*int)), true
+	case "Query.autoRules":
+		if e.ComplexityRoot.Query.AutoRules == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.AutoRules(childComplexity), true
 	case "Query.chatFolder":
 		if e.ComplexityRoot.Query.ChatFolder == nil {
 			break
@@ -7096,6 +8393,23 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Me(childComplexity), true
+	case "Query.myAccount":
+		if e.ComplexityRoot.Query.MyAccount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.MyAccount(childComplexity), true
+	case "Query.myAuditLog":
+		if e.ComplexityRoot.Query.MyAuditLog == nil {
+			break
+		}
+
+		args, err := ec.field_Query_myAuditLog_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.MyAuditLog(childComplexity, args["cursor"].(*string), args["limit"].(*int)), true
 	case "Query.myFileRequests":
 		if e.ComplexityRoot.Query.MyFileRequests == nil {
 			break
@@ -7163,6 +8477,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.NodeLink(childComplexity, args["nodeId"].(string)), true
+	case "Query.nodeNameHistory":
+		if e.ComplexityRoot.Query.NodeNameHistory == nil {
+			break
+		}
+
+		args, err := ec.field_Query_nodeNameHistory_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.NodeNameHistory(childComplexity, args["nodeId"].(string)), true
 	case "Query.nodesByIds":
 		if e.ComplexityRoot.Query.NodesByIds == nil {
 			break
@@ -7236,6 +8561,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Playlist(childComplexity, args["nodeId"].(string)), true
+	case "Query.previewAutoRule":
+		if e.ComplexityRoot.Query.PreviewAutoRule == nil {
+			break
+		}
+
+		args, err := ec.field_Query_previewAutoRule_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.PreviewAutoRule(childComplexity, args["nodeId"].(string), args["ruleId"].(*string), args["input"].(*AutoRuleInput)), true
 	case "Query.previewFeed":
 		if e.ComplexityRoot.Query.PreviewFeed == nil {
 			break
@@ -7737,6 +9073,116 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ShareVisitStats.VerifyCount(childComplexity), true
 
+	case "SiteSettings.aiDescribe":
+		if e.ComplexityRoot.SiteSettings.AiDescribe == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteSettings.AiDescribe(childComplexity), true
+	case "SiteSettings.autoRename":
+		if e.ComplexityRoot.SiteSettings.AutoRename == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteSettings.AutoRename(childComplexity), true
+
+	case "SiteUsage.adminCount":
+		if e.ComplexityRoot.SiteUsage.AdminCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.AdminCount(childComplexity), true
+	case "SiteUsage.aiByPurpose":
+		if e.ComplexityRoot.SiteUsage.AiByPurpose == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.AiByPurpose(childComplexity), true
+	case "SiteUsage.aiCost":
+		if e.ComplexityRoot.SiteUsage.AiCost == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.AiCost(childComplexity), true
+	case "SiteUsage.aiDays":
+		if e.ComplexityRoot.SiteUsage.AiDays == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.AiDays(childComplexity), true
+	case "SiteUsage.aiInputTokens":
+		if e.ComplexityRoot.SiteUsage.AiInputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.AiInputTokens(childComplexity), true
+	case "SiteUsage.aiOutputTokens":
+		if e.ComplexityRoot.SiteUsage.AiOutputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.AiOutputTokens(childComplexity), true
+	case "SiteUsage.aiRequests":
+		if e.ComplexityRoot.SiteUsage.AiRequests == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.AiRequests(childComplexity), true
+	case "SiteUsage.blobBytes":
+		if e.ComplexityRoot.SiteUsage.BlobBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.BlobBytes(childComplexity), true
+	case "SiteUsage.disabledCount":
+		if e.ComplexityRoot.SiteUsage.DisabledCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.DisabledCount(childComplexity), true
+	case "SiteUsage.fileCount":
+		if e.ComplexityRoot.SiteUsage.FileCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.FileCount(childComplexity), true
+	case "SiteUsage.folderCount":
+		if e.ComplexityRoot.SiteUsage.FolderCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.FolderCount(childComplexity), true
+	case "SiteUsage.quotaBytes":
+		if e.ComplexityRoot.SiteUsage.QuotaBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.QuotaBytes(childComplexity), true
+	case "SiteUsage.topAi":
+		if e.ComplexityRoot.SiteUsage.TopAi == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.TopAi(childComplexity), true
+	case "SiteUsage.topStorage":
+		if e.ComplexityRoot.SiteUsage.TopStorage == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.TopStorage(childComplexity), true
+	case "SiteUsage.usedBytes":
+		if e.ComplexityRoot.SiteUsage.UsedBytes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.UsedBytes(childComplexity), true
+	case "SiteUsage.userCount":
+		if e.ComplexityRoot.SiteUsage.UserCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SiteUsage.UserCount(childComplexity), true
+
 	case "SpaceCategory.bytes":
 		if e.ComplexityRoot.SpaceCategory.Bytes == nil {
 			break
@@ -8081,6 +9527,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.User.Username(childComplexity), true
 
+	case "UserAiUsage.cost":
+		if e.ComplexityRoot.UserAiUsage.Cost == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserAiUsage.Cost(childComplexity), true
+	case "UserAiUsage.inputTokens":
+		if e.ComplexityRoot.UserAiUsage.InputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserAiUsage.InputTokens(childComplexity), true
+	case "UserAiUsage.outputTokens":
+		if e.ComplexityRoot.UserAiUsage.OutputTokens == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserAiUsage.OutputTokens(childComplexity), true
+	case "UserAiUsage.requests":
+		if e.ComplexityRoot.UserAiUsage.Requests == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserAiUsage.Requests(childComplexity), true
+	case "UserAiUsage.user":
+		if e.ComplexityRoot.UserAiUsage.User == nil {
+			break
+		}
+
+		return e.ComplexityRoot.UserAiUsage.User(childComplexity), true
+
 	}
 	return 0, false
 }
@@ -8090,6 +9567,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 	ec := newExecutionContext(opCtx, e, make(chan graphql.DeferredResult))
 	inputUnmarshalMap := graphql.BuildUnmarshalerMap(
 		ec.unmarshalInputActivityFilter,
+		ec.unmarshalInputAdminUserFilter,
 		ec.unmarshalInputAiModelChange,
 		ec.unmarshalInputAiModelOverrideInput,
 		ec.unmarshalInputAiProviderInput,
@@ -8097,6 +9575,10 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputAiScheduleRuleInput,
 		ec.unmarshalInputAiVisionSettingsInput,
 		ec.unmarshalInputAssistantGroupInput,
+		ec.unmarshalInputAuditFilter,
+		ec.unmarshalInputAutoRuleAssistantInput,
+		ec.unmarshalInputAutoRuleDescribeInput,
+		ec.unmarshalInputAutoRuleInput,
 		ec.unmarshalInputClipPrefsInput,
 		ec.unmarshalInputDirectLinkInput,
 		ec.unmarshalInputFeedInput,
@@ -8107,6 +9589,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputPartEtag,
 		ec.unmarshalInputRenameItem,
 		ec.unmarshalInputSearchFilter,
+		ec.unmarshalInputSiteSettingsInput,
 		ec.unmarshalInputUndoSelection,
 	)
 	first := true
@@ -8359,6 +9842,18 @@ type FileVersionList {
   # 本站的保留策略:每个文件最多留几个(0 = 覆盖时不留旧版本),换下来后留几天
   keep: Int!
   keepDays: Int!
+}
+
+# 名称历史的一项(doc/45)。同一时刻的几项按发生先后排(新的在前)
+type NodeNameEntry {
+  name: String!
+  # 从这一刻起叫这个名字
+  at: Time!
+  # 三选一:
+  # upload  上传时的原名(撞名自动改名之前的名字),只有明确上传的文件才有
+  # initial 其他起点:新建、复制、离线下载、解压等落下来时的名字;或启用名称历史之前就有的文件、在那一刻的名字
+  # rename  改成的名字:手动、批量、WebDAV、撤回、还原时避重、上传撞名自动改名、Agent 改名
+  kind: String!
 }
 
 # ARCHIVE:压缩包(zip / 7z / rar / tar.*),用 archiveInfo / archiveEntries 浏览
@@ -8935,7 +10430,8 @@ type ChatMessage {
 
 # ---------- 动态与撤回(doc/23 二) ----------
 
-enum ActorKind { WEB, ANDROID, WEBDAV, AGENT, ASSISTANT, IMG, COLLECT, SHARE, JOB, FEED, CLIP, SYSTEM }
+# RULE:自动规则(doc/49),ref 是规则 id、label 是当时的规则名
+enum ActorKind { WEB, ANDROID, WEBDAV, AGENT, ASSISTANT, IMG, COLLECT, SHARE, JOB, FEED, CLIP, SYSTEM, RULE }
 enum ActivityAction { MKDIR, UPLOAD, OVERWRITE, RENAME, MOVE, COPY, DELETE, RESTORE, PURGE, EXTRACT }
 
 type ActivityActor {
@@ -9379,7 +10875,10 @@ type Query {
   # 按网盘路径查(/笔记/会议.md);助手的引用有时写的是路径。查不到的不返回,最多 100 个
   nodesByPaths(paths: [String!]!): [Node!]!
   children(parentId: ID, cursor: String, order: NodeOrder = NAME, desc: Boolean = false): NodePage!
-  # 按名字搜索。带 filter 时关键词可以为空(只按筛选找);分享访客的搜索忽略 filter
+  # 按名字搜索。带 filter 时关键词可以为空(只按筛选找);分享访客的搜索忽略 filter。
+  # 登录用户自己搜时也认名称历史(doc/45):上传原名和叫过的名字命中的也算,排在现在的名字命中的后面
+  # (两组各自照原来的排序,翻页不重不漏,同一个文件只出现一次),这些结果的 Node.formerName 是命中的曾用名。
+  # 分享访客的搜索只认现在的名字
   searchNodes(q: String!, cursor: String, filter: SearchFilter): NodePage!
   # 按内容搜索:关键词至少两个汉字或三个字母(QUERY_TOO_SHORT);本站关了内容索引则 CONTENT_SEARCH_DISABLED
   searchContent(q: String!, cursor: String, filter: SearchFilter): ContentHitPage!
@@ -9469,6 +10968,9 @@ type Query {
   recentFiles(limit: Int = 500): [Node!]!
   # 一个文件的历史版本,最近换下来的在前
   fileVersions(nodeId: ID!): FileVersionList!
+  # 名称历史(doc/45):这个文件或文件夹叫过的名字,新的在前,第一项就是现在的名字。
+  # 只给登录的属主(回收站里的也能查);不存在、不是自己的 NOT_FOUND,分享访客等 FORBIDDEN
+  nodeNameHistory(nodeId: ID!): [NodeNameEntry!]!
   # 在线编辑:整份读出一个文本文件。超过 2 MB TOO_LARGE,不是 UTF-8 文本 NOT_TEXT
   textFile(nodeId: ID!): TextFile!
 
@@ -9812,7 +11314,7 @@ type AiUsageRow {
   userId: ID!
   userName: String!
   model: String!
-  # 用途(doc/41):CHAT(聊天,含服务器上运行)/ TEST(试一下)/ VISION_TEXT(图片识字,doc/37)
+  # 用途(doc/41):CHAT(聊天,含服务器上运行)/ TEST(试一下)/ VISION_TEXT(图片识字,doc/37)/ DESCRIBE(AI 写文件描述,doc/51)
   purpose: String!
   requests: Int!
   # 输入含缓存命中的部分
@@ -10134,6 +11636,449 @@ extend type Mutation {
   stopAiRun(id: ID!): Boolean!
   setAiConversationRunner(id: ID!, runner: AiRunner!): Boolean!
 }
+
+# ---------- 自动规则:新上传的文件自动整理(doc/49) ----------
+# 只给登录用户自己用;分享访客、助手运行凭证、MCP 凭据一律 FORBIDDEN。id 不存在或不是自己的 NOT_FOUND。
+
+# PENDING 认领了还没做完(出错重试中);UNDONE 改名 / 移动已经撤回
+enum AutoRuleRunStatus { PENDING, DONE, FAILED, SKIPPED, UNDONE }
+
+type AutoRuleAssistant {
+  # 模型服务删了为 null(规则照常整理,交给助手那步记「没交」)
+  providerId: ID
+  model: String!
+  prompt: String!
+}
+
+type AutoRule {
+  id: ID!
+  name: String!
+  # 新建的是 false;setAutoRuleEnabled 打开
+  enabled: Boolean!
+  # 盯着的文件夹(只看直接放进来的文件);彻底删除后为 null。folderPath 在文件夹彻底删除或在回收站里时为 null
+  folderId: ID
+  folderPath: String
+  # 条件:小写、不带点;空 = 不限
+  extensions: [String!]!
+  # 通配(* ?),不分大小写,匹配整个文件名;空串 = 不限
+  namePattern: String!
+  # 改名模板,只管扩展名前面那部分:{name} {ext} {date} {time} {year} {month} {day} {type};空串 = 不改名
+  renameTemplate: String!
+  # 归档到哪;null = 不挪。archiveFolderPath 规则同 folderPath
+  archiveFolderId: ID
+  archiveFolderPath: String
+  # 再按类型分子文件夹(图片 / 视频 / 音频 / 文档 / 压缩包 / 文本 / 其他),没有就建
+  archiveByType: Boolean!
+  # null = 不交给助手
+  assistant: AutoRuleAssistant
+  # 这次打开的时刻:只处理这之后传进来的;停着时为 null。开着时改规则,从改的那一刻重新算
+  enabledAt: Time
+  # 最近一次处理文件的时刻
+  lastRunAt: Time
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+input AutoRuleAssistantInput {
+  providerId: ID!
+  model: String!
+  # 1–4000 字
+  prompt: String!
+}
+
+input AutoRuleInput {
+  # 1–60 字
+  name: String!
+  # 自己的文件夹,不能是根目录
+  folderId: ID!
+  # 最多 20 个,每个 1–16 字符,带不带点都行
+  extensions: [String!]
+  # 最多 200 字符
+  namePattern: String
+  renameTemplate: String
+  archiveFolderId: ID
+  # 要先给 archiveFolderId
+  archiveByType: Boolean
+  assistant: AutoRuleAssistantInput
+}
+
+type AutoRuleRun {
+  id: ID!
+  ruleId: ID!
+  # 规则现在的名字
+  ruleName: String!
+  nodeId: ID!
+  status: AutoRuleRunStatus!
+  # 传进来时的名字(上传撞名自动改过的,是改过之后落下来的那个)
+  originalName: String!
+  # 整理后的名字;没改 / 没做成时同 originalName
+  finalName: String!
+  # 完整路径:整理前、整理后(没挪时文件夹相同)
+  fromPath: String!
+  toPath: String!
+  # FAILED / SKIPPED 的原因;PENDING 时是上一次出错的原因
+  error: String
+  # 出错重试过几次(第 3 次还错就 FAILED)
+  attempts: Int!
+  # 这次改名 / 移动在「动态」里的批次;没改动时为 null
+  batchId: ID
+  # 交给助手的那段对话;没交为 null
+  aiConversationId: ID
+  # 那一轮的状态:queued / running / waiting / done / failed / stopped;没交为 null
+  aiStatus: String
+  # 配了助手却没交出去的原因(访客 / Agent / 图床密钥传的、模型停用、助手停用、今天的次数用完……)
+  aiError: String
+  createdAt: Time!
+  finishedAt: Time
+  # DONE、有改动、没撤回过
+  undoable: Boolean!
+}
+
+type AutoRuleRunPage {
+  items: [AutoRuleRun!]!
+  # 不满一页为 null
+  nextCursor: String
+}
+
+# 试运行的结果:什么都不改
+type AutoRulePreview {
+  # 条件满足;不满足时 reason 说是哪条
+  matched: Boolean!
+  reason: String
+  # 这个文件不在盯着的文件夹里:真传进那个文件夹才会触发(结果照样算给你看)
+  inFolder: Boolean!
+  fromPath: String!
+  # 会变成什么(撞名的序号已算上);不改不挪时同 fromPath
+  toPath: String!
+  # 会新建的类型子文件夹
+  newFolder: String
+  # 会不会交给助手;不会的原因在 assistantNote
+  assistant: Boolean!
+  assistantNote: String
+}
+
+extend type Query {
+  # 自己的规则,按建的先后
+  autoRules: [AutoRule!]!
+  # 执行记录,新的在前;ruleId 不给 = 全部规则;limit 1–200
+  autoRuleRuns(ruleId: ID, cursor: String, limit: Int = 50): AutoRuleRunPage!
+  # 试运行:拿自己的一个文件按规则算一遍,什么都不改。给 input 按 input 算(编辑中还没保存的),否则按 ruleId 存着的;都不给 INVALID_INPUT
+  previewAutoRule(nodeId: ID!, ruleId: ID, input: AutoRuleInput): AutoRulePreview!
+}
+
+extend type Mutation {
+  # 新建的一律停用;每人最多 20 条
+  createAutoRule(input: AutoRuleInput!): AutoRule!
+  # 整条替换;开着的规则改完从这一刻重新算(改之前传进来的不管)
+  updateAutoRule(id: ID!, input: AutoRuleInput!): AutoRule!
+  setAutoRuleEnabled(id: ID!, enabled: Boolean!): AutoRule!
+  # 执行记录一并删掉;已经做了的改名 / 移动不退,「动态」里还在,照样能撤
+  deleteAutoRule(id: ID!): Boolean!
+  # 撤回一次执行的改名和移动(= 按 batchId 撤回动态);全部撤回成功后这条显示 UNDONE
+  undoAutoRuleRun(id: ID!): UndoResult!
+}
+
+# ---------- 按曾用名也能搜到(doc/45 名称历史接进统一搜索) ----------
+
+extend type Node {
+  # 只在登录用户自己的 searchNodes 结果里有:现在的名字没命中关键词、上传原名或叫过的名字命中时,
+  # 最近那个命中的曾用名(界面上写「曾用名:xxx」)。现在的名字命中、关键词为空、别的查询、分享访客、
+  # MCP 一律为 null
+  formerName: String
+}
+
+# ---------- 文件描述(doc/51) ----------
+# 私有:只有属主本人用登录凭证看得到、改得了。分享访客、MCP / 助手工具、管理员接口一律不给,
+# 别的查询里 Node.description / descriptionHit 为 null。
+
+enum NodeDescriptionSource { MANUAL, AI }
+
+type NodeDescription {
+  text: String!
+  # MANUAL:手写的(含确认保存时改过或没改的 AI 草稿,见 aiModel);AI:自动整理按规则只填空白时写的
+  source: NodeDescriptionSource!
+  # 内容出自哪个模型(确认保存的 AI 草稿、自动整理写的);纯手写为 null
+  aiModel: String
+  updatedAt: Time!
+}
+
+# AI 生成的草稿:不落库,要用户看过(可改)后用 setNodeDescription 存
+type NodeDescriptionDraft {
+  text: String!
+  providerId: ID!
+  model: String!
+  # 拿什么写的:TEXT(文档正文)/ OCR(图片识字的结果)/ IMAGE(把图片给模型看)/ META(只有名字、类型、大小这些)
+  basis: String!
+  inputTokens: Int64!
+  outputTokens: Int64!
+  # 按记账时的价格;没有价格为 null
+  cost: AiMoney
+}
+
+extend type Node {
+  # 属主本人的查询里才有;没写过为 null
+  description: NodeDescription
+  # 只在属主自己的 searchNodes 结果里:现在的名字没命中、描述命中关键词时,描述里命中的那一段(最多约 80 字)
+  descriptionHit: String
+}
+
+extend type Mutation {
+  # 保存描述(手写,或确认 AI 草稿);text 去掉首尾空白后为空 = 清除;最多 2000 字。
+  # aiModel:保存的是 AI 草稿(改过也算)时带上生成它的模型,界面标「AI 起草」
+  # expectedUpdatedAt:开始编辑时看到的 description.updatedAt(当时没有描述传 null);对不上 CONFLICT,不覆盖别处刚存的
+  setNodeDescription(nodeId: ID!, text: String!, aiModel: String, expectedUpdatedAt: Time): Node!
+  clearNodeDescription(nodeId: ID!): Node!
+  # AI 写草稿:不保存、不改名、不调任何工具;取文档正文 / 图片识字结果 / 图片本身。按现有模型权限计费(用途 DESCRIBE)。
+  # 要「AI 描述」能力生效(见 myAccount.capabilities),否则 CAPABILITY_OFF
+  generateNodeDescription(nodeId: ID!, providerId: ID!, model: String!): NodeDescriptionDraft!
+}
+
+# ---------- 账号、权限、用量与管理记录(doc/52) ----------
+
+# 分账号的能力。AUTO_RENAME:自动规则按模板改名(站点总开关 + 管理员允许这个账号 + 本人打开,三样都要);
+# AI_DESCRIBE:用 AI 写文件描述(站点总开关 + 管理员允许这个账号)
+enum Capability { AUTO_RENAME, AI_DESCRIBE }
+
+type CapabilityState {
+  key: Capability!
+  label: String!
+  siteEnabled: Boolean!
+  # 管理员对这个账号:允许(默认)/ 不允许
+  accountAllowed: Boolean!
+  # 本人开关:AUTO_RENAME 有(默认关);不需要本人打开的为 null
+  selfEnabled: Boolean
+  effective: Boolean!
+  # 不生效的原因,给人看(「站点没开自动改名」「管理员没允许这个账号」「你自己没打开」「账号已停用」);生效为空串
+  reason: String!
+}
+
+type SiteSettings {
+  # 自动改名总开关,默认关
+  autoRename: Boolean!
+  # AI 描述总开关,默认开
+  aiDescribe: Boolean!
+}
+
+input SiteSettingsInput {
+  autoRename: Boolean
+  aiDescribe: Boolean
+}
+
+# 某一种用途的 AI 用量;用途:CHAT / TEST / VISION_TEXT / DESCRIBE
+type AiPurposeUsage {
+  purpose: String!
+  requests: Int!
+  inputTokens: Int64!
+  outputTokens: Int64!
+  # 记账时按当时价格算好存下的,按币种分开;旧记录没存价格的不算
+  cost: [AiMoney!]!
+}
+
+# 一个账号的用量。管理员看的 AI 部分只含站点提供的模型服务;本人看自己的含自己加的服务
+type AccountUsage {
+  quotaBytes: Int64!
+  usedBytes: Int64!
+  # 不含回收站
+  fileCount: Int!
+  folderCount: Int!
+  trashCount: Int!
+  trashBytes: Int64!
+  # 有效的分享、外链
+  shareCount: Int!
+  linkCount: Int!
+  aiDays: Int!
+  aiRequests: Int!
+  aiInputTokens: Int64!
+  aiOutputTokens: Int64!
+  aiCost: [AiMoney!]!
+  aiTokensToday: Int64!
+  aiByPurpose: [AiPurposeUsage!]!
+}
+
+extend type AdminUser {
+  # 最近一次用登录会话活动的时刻;从没登录过为 null
+  lastSeenAt: Time
+  fileCount: Int!
+  activeSessions: Int!
+}
+
+enum AdminUserRole { ADMIN, USER }
+enum AdminUserStatus { ACTIVE, DISABLED }
+enum AdminUserOrder { CREATED, USERNAME, USED, LAST_SEEN, AI_TOKENS }
+
+input AdminUserFilter {
+  # 用户名包含(不分大小写)
+  q: String
+  role: AdminUserRole
+  status: AdminUserStatus
+  # 默认 CREATED(新的在前);USERNAME 按名字;USED / LAST_SEEN / AI_TOKENS 大的、近的在前
+  order: AdminUserOrder
+}
+
+type AdminUserPage {
+  items: [AdminUser!]!
+  total: Int!
+  nextCursor: String
+}
+
+type AdminUserDetail {
+  user: AdminUser!
+  usage: AccountUsage!
+  capabilities: [CapabilityState!]!
+  # 登录设备(current 一律 false)
+  sessions: [Session!]!
+  # 以这个账号为目标的最近 20 条管理记录
+  recentAudit: [AuditEntry!]!
+  # 撤销管理员做不了的原因(防锁死:自己、最后一个管理员);能撤或本来不是管理员为 null
+  revokeAdminBlocked: String
+}
+
+type UserAiUsage {
+  user: AdminUser!
+  requests: Int!
+  inputTokens: Int64!
+  outputTokens: Int64!
+  cost: [AiMoney!]!
+}
+
+# 站点用量(管理员);AI 只含站点提供的模型服务
+type SiteUsage {
+  userCount: Int!
+  disabledCount: Int!
+  adminCount: Int!
+  quotaBytes: Int64!
+  usedBytes: Int64!
+  # 去重后实际占的
+  blobBytes: Int64!
+  fileCount: Int!
+  folderCount: Int!
+  aiDays: Int!
+  aiRequests: Int!
+  aiInputTokens: Int64!
+  aiOutputTokens: Int64!
+  aiCost: [AiMoney!]!
+  aiByPurpose: [AiPurposeUsage!]!
+  # 存储最多的 10 个账号
+  topStorage: [AdminUser!]!
+  # AI token 最多的 10 个账号(aiDays 天内)
+  topAi: [UserAiUsage!]!
+}
+
+enum AuditAction {
+  USER_CREATE, USER_DISABLE, USER_ENABLE, USER_QUOTA, USER_PASSWORD_RESET,
+  ADMIN_GRANT, ADMIN_REVOKE, CAPABILITY_SET, SESSION_REVOKE, SESSION_REVOKE_ALL,
+  SITE_SETTINGS, AI_PROVIDER, AI_SITE_SETTINGS, LINK_ADMIN, TASKS_RETRY,
+  SELF_CAPABILITY, SELF_PASSWORD_CHANGE, SELF_SESSION_REVOKE
+}
+
+type AuditEntry {
+  id: ID!
+  at: Time!
+  # 操作者;系统或账号已删为 null,actorName 是当时的名字
+  actorId: ID
+  actorName: String!
+  # 从哪来:WEB(网页、App、桌面端)/ MCP / CLI(服务器命令行)/ SYSTEM
+  via: String!
+  action: AuditAction!
+  # 目标:USER / SITE / AI_PROVIDER / LINK / TASKS
+  targetKind: String!
+  targetId: ID
+  targetName: String!
+  # 变化,JSON 对象 {"字段":{"from":…,"to":…}};密码、key、token 只写「已更改」,不留值
+  changes: String!
+  # 给人看的一句话
+  summary: String!
+  # 操作者 IP,末段打码(1.2.3.x / 2001:db8::x)
+  ip: String!
+}
+
+input AuditFilter {
+  actorId: ID
+  targetId: ID
+  actions: [AuditAction!]
+  # [after, before)
+  after: Time
+  before: Time
+  # 操作者或目标的名字包含
+  q: String
+}
+
+type AuditPage {
+  items: [AuditEntry!]!
+  nextCursor: String
+}
+
+# 本人的账号页
+type MyAccount {
+  username: String!
+  isAdmin: Boolean!
+  createdAt: Time!
+  usage: AccountUsage!
+  capabilities: [CapabilityState!]!
+}
+
+extend type AutoRule {
+  # 自动改名现在不生效的原因(规则有改名模板时才看);生效或没有模板为 null。停着的规则照样存着,不删
+  renameBlocked: String
+  # AI 描述(doc/51):整理完给文件写描述,只填空白(已有描述一概不动);null = 不写(默认)
+  describe: AutoRuleDescribe
+}
+
+type AutoRuleDescribe {
+  # 服务删了为 null
+  providerId: ID
+  model: String!
+}
+
+input AutoRuleDescribeInput {
+  providerId: ID!
+  model: String!
+}
+
+extend input AutoRuleInput {
+  describe: AutoRuleDescribeInput
+}
+
+extend type AutoRuleRun {
+  # 有改名模板却没改名的原因(「自动改名没开:……」);改了或没有模板为 null
+  renameNote: String
+  # AI 描述那一步:DONE 写了 / SKIPPED 没写(已有描述、能力没开……)/ FAILED;没配为 null
+  describeStatus: String
+  describeNote: String
+}
+
+extend type AutoRulePreview {
+  # 不会按模板改名的原因;会改或没有模板为 null
+  renameNote: String
+  # 会不会写 AI 描述;不会的原因在 describeNote
+  describe: Boolean!
+  describeNote: String
+}
+
+extend type Query {
+  myAccount: MyAccount!
+  # 和自己账号有关的记录(管理员对我做的、我自己的账号操作),新的在前
+  myAuditLog(cursor: String, limit: Int = 50): AuditPage!
+  adminSiteSettings: SiteSettings!
+  adminUserList(filter: AdminUserFilter, cursor: String, limit: Int = 50): AdminUserPage!
+  adminUserDetail(id: ID!): AdminUserDetail!
+  # days 1–90
+  adminUsage(days: Int = 30): SiteUsage!
+  adminAuditLog(filter: AuditFilter, cursor: String, limit: Int = 50): AuditPage!
+}
+
+extend type Mutation {
+  # 本人开关(目前只有 AUTO_RENAME);不需要本人打开的能力 INVALID_INPUT
+  setMyCapability(key: Capability!, enabled: Boolean!): CapabilityState!
+  adminSetSiteSettings(input: SiteSettingsInput!): SiteSettings!
+  # 授予 / 撤销管理员。不能撤自己;不能让站点没有可用的管理员;停用的账号不能授予
+  adminSetAdmin(userId: ID!, admin: Boolean!): AdminUser!
+  adminSetCapability(userId: ID!, key: Capability!, allowed: Boolean!): CapabilityState!
+  # 吊销这个账号的一个登录设备;吊销管理员自己当前这台 CANNOT_REVOKE_CURRENT
+  adminRevokeSession(userId: ID!, familyId: ID!): Boolean!
+  # 吊销全部登录设备(管理员对自己用时保留当前这台);返回吊销了几个
+  adminRevokeAllSessions(userId: ID!): Int!
+}
 `, BuiltIn: false},
 }
 var parsedSchema = gqlparser.MustLoadSchema(sources...)
@@ -10141,6 +12086,42 @@ var parsedSchema = gqlparser.MustLoadSchema(sources...)
 // childFields_* functions provide shared child field context lookups.
 // Each function is generated once per unique object type, deduplicating the
 // switch statements that were previously inlined in every fieldContext_* function.
+
+func (ec *executionContext) childFields_AccountUsage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "quotaBytes":
+		return ec.fieldContext_AccountUsage_quotaBytes(ctx, field)
+	case "usedBytes":
+		return ec.fieldContext_AccountUsage_usedBytes(ctx, field)
+	case "fileCount":
+		return ec.fieldContext_AccountUsage_fileCount(ctx, field)
+	case "folderCount":
+		return ec.fieldContext_AccountUsage_folderCount(ctx, field)
+	case "trashCount":
+		return ec.fieldContext_AccountUsage_trashCount(ctx, field)
+	case "trashBytes":
+		return ec.fieldContext_AccountUsage_trashBytes(ctx, field)
+	case "shareCount":
+		return ec.fieldContext_AccountUsage_shareCount(ctx, field)
+	case "linkCount":
+		return ec.fieldContext_AccountUsage_linkCount(ctx, field)
+	case "aiDays":
+		return ec.fieldContext_AccountUsage_aiDays(ctx, field)
+	case "aiRequests":
+		return ec.fieldContext_AccountUsage_aiRequests(ctx, field)
+	case "aiInputTokens":
+		return ec.fieldContext_AccountUsage_aiInputTokens(ctx, field)
+	case "aiOutputTokens":
+		return ec.fieldContext_AccountUsage_aiOutputTokens(ctx, field)
+	case "aiCost":
+		return ec.fieldContext_AccountUsage_aiCost(ctx, field)
+	case "aiTokensToday":
+		return ec.fieldContext_AccountUsage_aiTokensToday(ctx, field)
+	case "aiByPurpose":
+		return ec.fieldContext_AccountUsage_aiByPurpose(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AccountUsage", field.Name)
+}
 
 func (ec *executionContext) childFields_Activity(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
@@ -10378,8 +12359,44 @@ func (ec *executionContext) childFields_AdminUser(ctx context.Context, field gra
 		return ec.fieldContext_AdminUser_aiTokensToday(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_AdminUser_createdAt(ctx, field)
+	case "lastSeenAt":
+		return ec.fieldContext_AdminUser_lastSeenAt(ctx, field)
+	case "fileCount":
+		return ec.fieldContext_AdminUser_fileCount(ctx, field)
+	case "activeSessions":
+		return ec.fieldContext_AdminUser_activeSessions(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AdminUser", field.Name)
+}
+
+func (ec *executionContext) childFields_AdminUserDetail(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "user":
+		return ec.fieldContext_AdminUserDetail_user(ctx, field)
+	case "usage":
+		return ec.fieldContext_AdminUserDetail_usage(ctx, field)
+	case "capabilities":
+		return ec.fieldContext_AdminUserDetail_capabilities(ctx, field)
+	case "sessions":
+		return ec.fieldContext_AdminUserDetail_sessions(ctx, field)
+	case "recentAudit":
+		return ec.fieldContext_AdminUserDetail_recentAudit(ctx, field)
+	case "revokeAdminBlocked":
+		return ec.fieldContext_AdminUserDetail_revokeAdminBlocked(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AdminUserDetail", field.Name)
+}
+
+func (ec *executionContext) childFields_AdminUserPage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "items":
+		return ec.fieldContext_AdminUserPage_items(ctx, field)
+	case "total":
+		return ec.fieldContext_AdminUserPage_total(ctx, field)
+	case "nextCursor":
+		return ec.fieldContext_AdminUserPage_nextCursor(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AdminUserPage", field.Name)
 }
 
 func (ec *executionContext) childFields_AiBalance(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -10586,6 +12603,22 @@ func (ec *executionContext) childFields_AiProvider(ctx context.Context, field gr
 		return ec.fieldContext_AiProvider_updatedAt(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AiProvider", field.Name)
+}
+
+func (ec *executionContext) childFields_AiPurposeUsage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "purpose":
+		return ec.fieldContext_AiPurposeUsage_purpose(ctx, field)
+	case "requests":
+		return ec.fieldContext_AiPurposeUsage_requests(ctx, field)
+	case "inputTokens":
+		return ec.fieldContext_AiPurposeUsage_inputTokens(ctx, field)
+	case "outputTokens":
+		return ec.fieldContext_AiPurposeUsage_outputTokens(ctx, field)
+	case "cost":
+		return ec.fieldContext_AiPurposeUsage_cost(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AiPurposeUsage", field.Name)
 }
 
 func (ec *executionContext) childFields_AiRun(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -10856,6 +12889,46 @@ func (ec *executionContext) childFields_AssistantGroup(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type AssistantGroup", field.Name)
 }
 
+func (ec *executionContext) childFields_AuditEntry(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_AuditEntry_id(ctx, field)
+	case "at":
+		return ec.fieldContext_AuditEntry_at(ctx, field)
+	case "actorId":
+		return ec.fieldContext_AuditEntry_actorId(ctx, field)
+	case "actorName":
+		return ec.fieldContext_AuditEntry_actorName(ctx, field)
+	case "via":
+		return ec.fieldContext_AuditEntry_via(ctx, field)
+	case "action":
+		return ec.fieldContext_AuditEntry_action(ctx, field)
+	case "targetKind":
+		return ec.fieldContext_AuditEntry_targetKind(ctx, field)
+	case "targetId":
+		return ec.fieldContext_AuditEntry_targetId(ctx, field)
+	case "targetName":
+		return ec.fieldContext_AuditEntry_targetName(ctx, field)
+	case "changes":
+		return ec.fieldContext_AuditEntry_changes(ctx, field)
+	case "summary":
+		return ec.fieldContext_AuditEntry_summary(ctx, field)
+	case "ip":
+		return ec.fieldContext_AuditEntry_ip(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AuditEntry", field.Name)
+}
+
+func (ec *executionContext) childFields_AuditPage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "items":
+		return ec.fieldContext_AuditPage_items(ctx, field)
+	case "nextCursor":
+		return ec.fieldContext_AuditPage_nextCursor(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AuditPage", field.Name)
+}
+
 func (ec *executionContext) childFields_AuthPayload(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "accessToken":
@@ -10864,6 +12937,176 @@ func (ec *executionContext) childFields_AuthPayload(ctx context.Context, field g
 		return ec.fieldContext_AuthPayload_user(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type AuthPayload", field.Name)
+}
+
+func (ec *executionContext) childFields_AutoRule(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_AutoRule_id(ctx, field)
+	case "name":
+		return ec.fieldContext_AutoRule_name(ctx, field)
+	case "enabled":
+		return ec.fieldContext_AutoRule_enabled(ctx, field)
+	case "folderId":
+		return ec.fieldContext_AutoRule_folderId(ctx, field)
+	case "folderPath":
+		return ec.fieldContext_AutoRule_folderPath(ctx, field)
+	case "extensions":
+		return ec.fieldContext_AutoRule_extensions(ctx, field)
+	case "namePattern":
+		return ec.fieldContext_AutoRule_namePattern(ctx, field)
+	case "renameTemplate":
+		return ec.fieldContext_AutoRule_renameTemplate(ctx, field)
+	case "archiveFolderId":
+		return ec.fieldContext_AutoRule_archiveFolderId(ctx, field)
+	case "archiveFolderPath":
+		return ec.fieldContext_AutoRule_archiveFolderPath(ctx, field)
+	case "archiveByType":
+		return ec.fieldContext_AutoRule_archiveByType(ctx, field)
+	case "assistant":
+		return ec.fieldContext_AutoRule_assistant(ctx, field)
+	case "enabledAt":
+		return ec.fieldContext_AutoRule_enabledAt(ctx, field)
+	case "lastRunAt":
+		return ec.fieldContext_AutoRule_lastRunAt(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_AutoRule_createdAt(ctx, field)
+	case "updatedAt":
+		return ec.fieldContext_AutoRule_updatedAt(ctx, field)
+	case "renameBlocked":
+		return ec.fieldContext_AutoRule_renameBlocked(ctx, field)
+	case "describe":
+		return ec.fieldContext_AutoRule_describe(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AutoRule", field.Name)
+}
+
+func (ec *executionContext) childFields_AutoRuleAssistant(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "providerId":
+		return ec.fieldContext_AutoRuleAssistant_providerId(ctx, field)
+	case "model":
+		return ec.fieldContext_AutoRuleAssistant_model(ctx, field)
+	case "prompt":
+		return ec.fieldContext_AutoRuleAssistant_prompt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AutoRuleAssistant", field.Name)
+}
+
+func (ec *executionContext) childFields_AutoRuleDescribe(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "providerId":
+		return ec.fieldContext_AutoRuleDescribe_providerId(ctx, field)
+	case "model":
+		return ec.fieldContext_AutoRuleDescribe_model(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AutoRuleDescribe", field.Name)
+}
+
+func (ec *executionContext) childFields_AutoRulePreview(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "matched":
+		return ec.fieldContext_AutoRulePreview_matched(ctx, field)
+	case "reason":
+		return ec.fieldContext_AutoRulePreview_reason(ctx, field)
+	case "inFolder":
+		return ec.fieldContext_AutoRulePreview_inFolder(ctx, field)
+	case "fromPath":
+		return ec.fieldContext_AutoRulePreview_fromPath(ctx, field)
+	case "toPath":
+		return ec.fieldContext_AutoRulePreview_toPath(ctx, field)
+	case "newFolder":
+		return ec.fieldContext_AutoRulePreview_newFolder(ctx, field)
+	case "assistant":
+		return ec.fieldContext_AutoRulePreview_assistant(ctx, field)
+	case "assistantNote":
+		return ec.fieldContext_AutoRulePreview_assistantNote(ctx, field)
+	case "renameNote":
+		return ec.fieldContext_AutoRulePreview_renameNote(ctx, field)
+	case "describe":
+		return ec.fieldContext_AutoRulePreview_describe(ctx, field)
+	case "describeNote":
+		return ec.fieldContext_AutoRulePreview_describeNote(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AutoRulePreview", field.Name)
+}
+
+func (ec *executionContext) childFields_AutoRuleRun(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_AutoRuleRun_id(ctx, field)
+	case "ruleId":
+		return ec.fieldContext_AutoRuleRun_ruleId(ctx, field)
+	case "ruleName":
+		return ec.fieldContext_AutoRuleRun_ruleName(ctx, field)
+	case "nodeId":
+		return ec.fieldContext_AutoRuleRun_nodeId(ctx, field)
+	case "status":
+		return ec.fieldContext_AutoRuleRun_status(ctx, field)
+	case "originalName":
+		return ec.fieldContext_AutoRuleRun_originalName(ctx, field)
+	case "finalName":
+		return ec.fieldContext_AutoRuleRun_finalName(ctx, field)
+	case "fromPath":
+		return ec.fieldContext_AutoRuleRun_fromPath(ctx, field)
+	case "toPath":
+		return ec.fieldContext_AutoRuleRun_toPath(ctx, field)
+	case "error":
+		return ec.fieldContext_AutoRuleRun_error(ctx, field)
+	case "attempts":
+		return ec.fieldContext_AutoRuleRun_attempts(ctx, field)
+	case "batchId":
+		return ec.fieldContext_AutoRuleRun_batchId(ctx, field)
+	case "aiConversationId":
+		return ec.fieldContext_AutoRuleRun_aiConversationId(ctx, field)
+	case "aiStatus":
+		return ec.fieldContext_AutoRuleRun_aiStatus(ctx, field)
+	case "aiError":
+		return ec.fieldContext_AutoRuleRun_aiError(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_AutoRuleRun_createdAt(ctx, field)
+	case "finishedAt":
+		return ec.fieldContext_AutoRuleRun_finishedAt(ctx, field)
+	case "undoable":
+		return ec.fieldContext_AutoRuleRun_undoable(ctx, field)
+	case "renameNote":
+		return ec.fieldContext_AutoRuleRun_renameNote(ctx, field)
+	case "describeStatus":
+		return ec.fieldContext_AutoRuleRun_describeStatus(ctx, field)
+	case "describeNote":
+		return ec.fieldContext_AutoRuleRun_describeNote(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AutoRuleRun", field.Name)
+}
+
+func (ec *executionContext) childFields_AutoRuleRunPage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "items":
+		return ec.fieldContext_AutoRuleRunPage_items(ctx, field)
+	case "nextCursor":
+		return ec.fieldContext_AutoRuleRunPage_nextCursor(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AutoRuleRunPage", field.Name)
+}
+
+func (ec *executionContext) childFields_CapabilityState(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "key":
+		return ec.fieldContext_CapabilityState_key(ctx, field)
+	case "label":
+		return ec.fieldContext_CapabilityState_label(ctx, field)
+	case "siteEnabled":
+		return ec.fieldContext_CapabilityState_siteEnabled(ctx, field)
+	case "accountAllowed":
+		return ec.fieldContext_CapabilityState_accountAllowed(ctx, field)
+	case "selfEnabled":
+		return ec.fieldContext_CapabilityState_selfEnabled(ctx, field)
+	case "effective":
+		return ec.fieldContext_CapabilityState_effective(ctx, field)
+	case "reason":
+		return ec.fieldContext_CapabilityState_reason(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CapabilityState", field.Name)
 }
 
 func (ec *executionContext) childFields_ChatMessage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -11644,6 +13887,22 @@ func (ec *executionContext) childFields_MCPAuditEvent(ctx context.Context, field
 	return nil, fmt.Errorf("no field named %q was found under type MCPAuditEvent", field.Name)
 }
 
+func (ec *executionContext) childFields_MyAccount(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "username":
+		return ec.fieldContext_MyAccount_username(ctx, field)
+	case "isAdmin":
+		return ec.fieldContext_MyAccount_isAdmin(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_MyAccount_createdAt(ctx, field)
+	case "usage":
+		return ec.fieldContext_MyAccount_usage(ctx, field)
+	case "capabilities":
+		return ec.fieldContext_MyAccount_capabilities(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MyAccount", field.Name)
+}
+
 func (ec *executionContext) childFields_Node(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -11688,8 +13947,60 @@ func (ec *executionContext) childFields_Node(ctx context.Context, field graphql.
 		return ec.fieldContext_Node_starred(ctx, field)
 	case "openedAt":
 		return ec.fieldContext_Node_openedAt(ctx, field)
+	case "formerName":
+		return ec.fieldContext_Node_formerName(ctx, field)
+	case "description":
+		return ec.fieldContext_Node_description(ctx, field)
+	case "descriptionHit":
+		return ec.fieldContext_Node_descriptionHit(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Node", field.Name)
+}
+
+func (ec *executionContext) childFields_NodeDescription(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "text":
+		return ec.fieldContext_NodeDescription_text(ctx, field)
+	case "source":
+		return ec.fieldContext_NodeDescription_source(ctx, field)
+	case "aiModel":
+		return ec.fieldContext_NodeDescription_aiModel(ctx, field)
+	case "updatedAt":
+		return ec.fieldContext_NodeDescription_updatedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type NodeDescription", field.Name)
+}
+
+func (ec *executionContext) childFields_NodeDescriptionDraft(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "text":
+		return ec.fieldContext_NodeDescriptionDraft_text(ctx, field)
+	case "providerId":
+		return ec.fieldContext_NodeDescriptionDraft_providerId(ctx, field)
+	case "model":
+		return ec.fieldContext_NodeDescriptionDraft_model(ctx, field)
+	case "basis":
+		return ec.fieldContext_NodeDescriptionDraft_basis(ctx, field)
+	case "inputTokens":
+		return ec.fieldContext_NodeDescriptionDraft_inputTokens(ctx, field)
+	case "outputTokens":
+		return ec.fieldContext_NodeDescriptionDraft_outputTokens(ctx, field)
+	case "cost":
+		return ec.fieldContext_NodeDescriptionDraft_cost(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type NodeDescriptionDraft", field.Name)
+}
+
+func (ec *executionContext) childFields_NodeNameEntry(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "name":
+		return ec.fieldContext_NodeNameEntry_name(ctx, field)
+	case "at":
+		return ec.fieldContext_NodeNameEntry_at(ctx, field)
+	case "kind":
+		return ec.fieldContext_NodeNameEntry_kind(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type NodeNameEntry", field.Name)
 }
 
 func (ec *executionContext) childFields_NodePage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -12040,6 +14351,54 @@ func (ec *executionContext) childFields_ShareVisitStats(ctx context.Context, fie
 	return nil, fmt.Errorf("no field named %q was found under type ShareVisitStats", field.Name)
 }
 
+func (ec *executionContext) childFields_SiteSettings(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "autoRename":
+		return ec.fieldContext_SiteSettings_autoRename(ctx, field)
+	case "aiDescribe":
+		return ec.fieldContext_SiteSettings_aiDescribe(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SiteSettings", field.Name)
+}
+
+func (ec *executionContext) childFields_SiteUsage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "userCount":
+		return ec.fieldContext_SiteUsage_userCount(ctx, field)
+	case "disabledCount":
+		return ec.fieldContext_SiteUsage_disabledCount(ctx, field)
+	case "adminCount":
+		return ec.fieldContext_SiteUsage_adminCount(ctx, field)
+	case "quotaBytes":
+		return ec.fieldContext_SiteUsage_quotaBytes(ctx, field)
+	case "usedBytes":
+		return ec.fieldContext_SiteUsage_usedBytes(ctx, field)
+	case "blobBytes":
+		return ec.fieldContext_SiteUsage_blobBytes(ctx, field)
+	case "fileCount":
+		return ec.fieldContext_SiteUsage_fileCount(ctx, field)
+	case "folderCount":
+		return ec.fieldContext_SiteUsage_folderCount(ctx, field)
+	case "aiDays":
+		return ec.fieldContext_SiteUsage_aiDays(ctx, field)
+	case "aiRequests":
+		return ec.fieldContext_SiteUsage_aiRequests(ctx, field)
+	case "aiInputTokens":
+		return ec.fieldContext_SiteUsage_aiInputTokens(ctx, field)
+	case "aiOutputTokens":
+		return ec.fieldContext_SiteUsage_aiOutputTokens(ctx, field)
+	case "aiCost":
+		return ec.fieldContext_SiteUsage_aiCost(ctx, field)
+	case "aiByPurpose":
+		return ec.fieldContext_SiteUsage_aiByPurpose(ctx, field)
+	case "topStorage":
+		return ec.fieldContext_SiteUsage_topStorage(ctx, field)
+	case "topAi":
+		return ec.fieldContext_SiteUsage_topAi(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type SiteUsage", field.Name)
+}
+
 func (ec *executionContext) childFields_SpaceCategory(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "category":
@@ -12232,6 +14591,22 @@ func (ec *executionContext) childFields_User(ctx context.Context, field graphql.
 		return ec.fieldContext_User_unreadNotifications(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type User", field.Name)
+}
+
+func (ec *executionContext) childFields_UserAiUsage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "user":
+		return ec.fieldContext_UserAiUsage_user(ctx, field)
+	case "requests":
+		return ec.fieldContext_UserAiUsage_requests(ctx, field)
+	case "inputTokens":
+		return ec.fieldContext_UserAiUsage_inputTokens(ctx, field)
+	case "outputTokens":
+		return ec.fieldContext_UserAiUsage_outputTokens(ctx, field)
+	case "cost":
+		return ec.fieldContext_UserAiUsage_cost(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type UserAiUsage", field.Name)
 }
 
 func (ec *executionContext) childFields___Directive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -12480,6 +14855,20 @@ func (ec *executionContext) field_Mutation_adminResetPassword_args(ctx context.C
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_adminRevokeAllSessions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_adminRevokeLink_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -12491,6 +14880,80 @@ func (ec *executionContext) field_Mutation_adminRevokeLink_args(ctx context.Cont
 		return nil, err
 	}
 	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_adminRevokeSession_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "familyId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["familyId"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_adminSetAdmin_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "admin",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["admin"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_adminSetCapability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "userId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["userId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "key",
+		func(ctx context.Context, v any) (Capability, error) {
+			return ec.unmarshalNCapability2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapability(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["key"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "allowed",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["allowed"] = arg2
 	return args, nil
 }
 
@@ -12535,6 +14998,20 @@ func (ec *executionContext) field_Mutation_adminSetQuota_args(ctx context.Contex
 		return nil, err
 	}
 	args["quotaBytes"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_adminSetSiteSettings_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (SiteSettingsInput, error) {
+			return ec.unmarshalNSiteSettingsInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteSettingsInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
 	return args, nil
 }
 
@@ -12645,6 +15122,20 @@ func (ec *executionContext) field_Mutation_checkAiProvider_args(ctx context.Cont
 		return nil, err
 	}
 	args["draft"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_clearNodeDescription_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "nodeId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["nodeId"] = arg0
 	return args, nil
 }
 
@@ -12877,6 +15368,20 @@ func (ec *executionContext) field_Mutation_createAppPassword_args(ctx context.Co
 		return nil, err
 	}
 	args["name"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_createAutoRule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (AutoRuleInput, error) {
+			return ec.unmarshalNAutoRuleInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
 	return args, nil
 }
 
@@ -13128,6 +15633,20 @@ func (ec *executionContext) field_Mutation_deleteAiSchedule_args(ctx context.Con
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_deleteAutoRule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_deleteChatMessage_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -13277,6 +15796,36 @@ func (ec *executionContext) field_Mutation_fetchUrls_args(ctx context.Context, r
 		return nil, err
 	}
 	args["parentId"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_generateNodeDescription_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "nodeId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["nodeId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "providerId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["providerId"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "model",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["model"] = arg2
 	return args, nil
 }
 
@@ -14116,6 +16665,28 @@ func (ec *executionContext) field_Mutation_setAssistantAccess_args(ctx context.C
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_setAutoRuleEnabled_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "enabled",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["enabled"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_setClipPrefs_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -14171,6 +16742,66 @@ func (ec *executionContext) field_Mutation_setMCPAccessRoot_args(ctx context.Con
 		return nil, err
 	}
 	args["rootPath"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setMyCapability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "key",
+		func(ctx context.Context, v any) (Capability, error) {
+			return ec.unmarshalNCapability2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapability(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["key"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "enabled",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["enabled"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_setNodeDescription_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "nodeId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["nodeId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "text",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["text"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "aiModel",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["aiModel"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "expectedUpdatedAt",
+		func(ctx context.Context, v any) (*time.Time, error) {
+			return ec.unmarshalOTime2ᚖtimeᚐTime(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["expectedUpdatedAt"] = arg3
 	return args, nil
 }
 
@@ -14454,6 +17085,20 @@ func (ec *executionContext) field_Mutation_undoActivities_args(ctx context.Conte
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_undoAutoRuleRun_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_updateAiConversation_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -14550,6 +17195,28 @@ func (ec *executionContext) field_Mutation_updateAiSchedule_args(ctx context.Con
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (AiScheduleInput, error) {
 			return ec.unmarshalNAiScheduleInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiScheduleInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_updateAutoRule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (AutoRuleInput, error) {
+			return ec.unmarshalNAutoRuleInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -14688,6 +17355,94 @@ func (ec *executionContext) field_Query_activities_args(ctx context.Context, raw
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
 		func(ctx context.Context, v any) (*ActivityFilter, error) {
 			return ec.unmarshalOActivityFilter2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐActivityFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "cursor",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["cursor"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_adminAuditLog_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*AuditFilter, error) {
+			return ec.unmarshalOAuditFilter2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "cursor",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["cursor"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_adminUsage_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "days",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["days"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_adminUserDetail_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_adminUserList_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*AdminUserFilter, error) {
+			return ec.unmarshalOAdminUserFilter2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserFilter(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -14889,6 +17644,36 @@ func (ec *executionContext) field_Query_archiveInfo_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["nodeId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_autoRuleRuns_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ruleId",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ruleId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "cursor",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["cursor"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
 	return args, nil
 }
 
@@ -15228,6 +18013,28 @@ func (ec *executionContext) field_Query_mcpAudit_args(ctx context.Context, rawAr
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_myAuditLog_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "cursor",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["cursor"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "limit",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_myJobs_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -15279,6 +18086,20 @@ func (ec *executionContext) field_Query_nodeClip_args(ctx context.Context, rawAr
 }
 
 func (ec *executionContext) field_Query_nodeLink_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "nodeId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["nodeId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_nodeNameHistory_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "nodeId",
@@ -15381,6 +18202,36 @@ func (ec *executionContext) field_Query_playlist_args(ctx context.Context, rawAr
 		return nil, err
 	}
 	args["nodeId"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_previewAutoRule_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "nodeId",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["nodeId"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "ruleId",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ruleId"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (*AutoRuleInput, error) {
+			return ec.unmarshalOAutoRuleInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg2
 	return args, nil
 }
 
@@ -15783,6 +18634,369 @@ func (ec *executionContext) field___Type_fields_args(ctx context.Context, rawArg
 // endregion ***************************** args.gotpl *****************************
 
 // region    **************************** field.gotpl *****************************
+
+func (ec *executionContext) _AccountUsage_quotaBytes(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_quotaBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.QuotaBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_quotaBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_usedBytes(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_usedBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UsedBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_usedBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_fileCount(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_fileCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FileCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_fileCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_folderCount(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_folderCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FolderCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_folderCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_trashCount(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_trashCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TrashCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_trashCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_trashBytes(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_trashBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TrashBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_trashBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_shareCount(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_shareCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ShareCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_shareCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_linkCount(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_linkCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LinkCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_linkCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_aiDays(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_aiDays(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiDays, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_aiDays(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_aiRequests(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_aiRequests(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiRequests, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_aiRequests(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_aiInputTokens(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_aiInputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiInputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_aiInputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_aiOutputTokens(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_aiOutputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiOutputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_aiOutputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_aiCost(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_aiCost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiCost, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiMoney) graphql.Marshaler {
+			return ec.marshalNAiMoney2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoneyᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_aiCost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccountUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccountUsage_aiTokensToday(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_aiTokensToday(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiTokensToday, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_aiTokensToday(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AccountUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AccountUsage_aiByPurpose(ctx context.Context, field graphql.CollectedField, obj *AccountUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AccountUsage_aiByPurpose(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiByPurpose, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiPurposeUsage) graphql.Marshaler {
+			return ec.marshalNAiPurposeUsage2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiPurposeUsageᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AccountUsage_aiByPurpose(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccountUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiPurposeUsage(ctx, field)
+		},
+	}
+	return fc, nil
+}
 
 func (ec *executionContext) _Activity_id(ctx context.Context, field graphql.CollectedField, obj *Activity) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
@@ -17797,6 +21011,336 @@ func (ec *executionContext) fieldContext_AdminUser_createdAt(_ context.Context, 
 	return graphql.NewScalarFieldContext("AdminUser", field, false, false, errors.New("field of type Time does not have child fields"))
 }
 
+func (ec *executionContext) _AdminUser_lastSeenAt(ctx context.Context, field graphql.CollectedField, obj *AdminUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUser_lastSeenAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastSeenAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUser_lastSeenAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminUser", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AdminUser_fileCount(ctx context.Context, field graphql.CollectedField, obj *AdminUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUser_fileCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FileCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUser_fileCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminUser", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AdminUser_activeSessions(ctx context.Context, field graphql.CollectedField, obj *AdminUser) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUser_activeSessions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ActiveSessions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUser_activeSessions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminUser", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AdminUserDetail_user(ctx context.Context, field graphql.CollectedField, obj *AdminUserDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserDetail_user(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.User, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminUser) graphql.Marshaler {
+			return ec.marshalNAdminUser2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUser(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserDetail_user(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminUserDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminUser(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminUserDetail_usage(ctx context.Context, field graphql.CollectedField, obj *AdminUserDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserDetail_usage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Usage, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AccountUsage) graphql.Marshaler {
+			return ec.marshalNAccountUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAccountUsage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserDetail_usage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminUserDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AccountUsage(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminUserDetail_capabilities(ctx context.Context, field graphql.CollectedField, obj *AdminUserDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserDetail_capabilities(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Capabilities, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*CapabilityState) graphql.Marshaler {
+			return ec.marshalNCapabilityState2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityStateᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserDetail_capabilities(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminUserDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CapabilityState(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminUserDetail_sessions(ctx context.Context, field graphql.CollectedField, obj *AdminUserDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserDetail_sessions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Sessions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*Session) graphql.Marshaler {
+			return ec.marshalNSession2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSessionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserDetail_sessions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminUserDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Session(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminUserDetail_recentAudit(ctx context.Context, field graphql.CollectedField, obj *AdminUserDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserDetail_recentAudit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RecentAudit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AuditEntry) graphql.Marshaler {
+			return ec.marshalNAuditEntry2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditEntryᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserDetail_recentAudit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminUserDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AuditEntry(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminUserDetail_revokeAdminBlocked(ctx context.Context, field graphql.CollectedField, obj *AdminUserDetail) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserDetail_revokeAdminBlocked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RevokeAdminBlocked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserDetail_revokeAdminBlocked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminUserDetail", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AdminUserPage_items(ctx context.Context, field graphql.CollectedField, obj *AdminUserPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserPage_items(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Items, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AdminUser) graphql.Marshaler {
+			return ec.marshalNAdminUser2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserPage_items(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AdminUserPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminUser(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AdminUserPage_total(ctx context.Context, field graphql.CollectedField, obj *AdminUserPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserPage_total(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserPage_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminUserPage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AdminUserPage_nextCursor(ctx context.Context, field graphql.CollectedField, obj *AdminUserPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AdminUserPage_nextCursor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NextCursor, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AdminUserPage_nextCursor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AdminUserPage", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _AiBalance_amount(ctx context.Context, field graphql.CollectedField, obj *AiBalance) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -19609,6 +23153,130 @@ func (ec *executionContext) _AiProvider_updatedAt(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_AiProvider_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("AiProvider", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AiPurposeUsage_purpose(ctx context.Context, field graphql.CollectedField, obj *AiPurposeUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiPurposeUsage_purpose(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Purpose, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiPurposeUsage_purpose(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiPurposeUsage", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AiPurposeUsage_requests(ctx context.Context, field graphql.CollectedField, obj *AiPurposeUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiPurposeUsage_requests(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Requests, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiPurposeUsage_requests(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiPurposeUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AiPurposeUsage_inputTokens(ctx context.Context, field graphql.CollectedField, obj *AiPurposeUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiPurposeUsage_inputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiPurposeUsage_inputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiPurposeUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AiPurposeUsage_outputTokens(ctx context.Context, field graphql.CollectedField, obj *AiPurposeUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiPurposeUsage_outputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OutputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiPurposeUsage_outputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AiPurposeUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _AiPurposeUsage_cost(ctx context.Context, field graphql.CollectedField, obj *AiPurposeUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AiPurposeUsage_cost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cost, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiMoney) graphql.Marshaler {
+			return ec.marshalNAiMoney2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoneyᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AiPurposeUsage_cost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AiPurposeUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _AiRun_id(ctx context.Context, field graphql.CollectedField, obj *AiRun) (ret graphql.Marshaler) {
@@ -21808,6 +25476,337 @@ func (ec *executionContext) fieldContext_AssistantGroup_outbound(_ context.Conte
 	return graphql.NewScalarFieldContext("AssistantGroup", field, false, false, errors.New("field of type Boolean does not have child fields"))
 }
 
+func (ec *executionContext) _AuditEntry_id(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_at(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_at(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.At, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_actorId(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_actorId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ActorID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_actorId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_actorName(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_actorName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ActorName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_actorName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_via(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_via(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Via, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_via(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_action(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_action(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Action, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v AuditAction) graphql.Marshaler {
+			return ec.marshalNAuditAction2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditAction(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_action(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type AuditAction does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_targetKind(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_targetKind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TargetKind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_targetKind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_targetId(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_targetId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TargetID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_targetId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_targetName(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_targetName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TargetName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_targetName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_changes(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_changes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Changes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_changes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_summary(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_summary(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Summary, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_summary(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuditEntry_ip(ctx context.Context, field graphql.CollectedField, obj *AuditEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditEntry_ip(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IP, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditEntry_ip(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AuditPage_items(ctx context.Context, field graphql.CollectedField, obj *AuditPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditPage_items(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Items, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AuditEntry) graphql.Marshaler {
+			return ec.marshalNAuditEntry2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditEntryᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AuditPage_items(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AuditPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AuditEntry(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AuditPage_nextCursor(ctx context.Context, field graphql.CollectedField, obj *AuditPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AuditPage_nextCursor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NextCursor, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AuditPage_nextCursor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AuditPage", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _AuthPayload_accessToken(ctx context.Context, field graphql.CollectedField, obj *AuthPayload) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21861,6 +25860,1505 @@ func (ec *executionContext) fieldContext_AuthPayload_user(_ context.Context, fie
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _AutoRule_id(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_name(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_enabled(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_enabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Enabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_folderId(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_folderId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FolderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_folderId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_folderPath(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_folderPath(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FolderPath, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_folderPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_extensions(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_extensions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Extensions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_extensions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_namePattern(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_namePattern(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NamePattern, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_namePattern(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_renameTemplate(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_renameTemplate(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RenameTemplate, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_renameTemplate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_archiveFolderId(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_archiveFolderId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ArchiveFolderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_archiveFolderId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_archiveFolderPath(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_archiveFolderPath(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ArchiveFolderPath, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_archiveFolderPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_archiveByType(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_archiveByType(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ArchiveByType, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_archiveByType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_assistant(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_assistant(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Assistant, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AutoRuleAssistant) graphql.Marshaler {
+			return ec.marshalOAutoRuleAssistant2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleAssistant(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_assistant(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AutoRule",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRuleAssistant(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AutoRule_enabledAt(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_enabledAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EnabledAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_enabledAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_lastRunAt(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_lastRunAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LastRunAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_lastRunAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_createdAt(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_updatedAt(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_updatedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UpdatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_renameBlocked(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_renameBlocked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RenameBlocked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_renameBlocked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRule", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRule_describe(ctx context.Context, field graphql.CollectedField, obj *AutoRule) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRule_describe(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Describe, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AutoRuleDescribe) graphql.Marshaler {
+			return ec.marshalOAutoRuleDescribe2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleDescribe(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRule_describe(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AutoRule",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRuleDescribe(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AutoRuleAssistant_providerId(ctx context.Context, field graphql.CollectedField, obj *AutoRuleAssistant) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleAssistant_providerId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleAssistant_providerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleAssistant", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleAssistant_model(ctx context.Context, field graphql.CollectedField, obj *AutoRuleAssistant) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleAssistant_model(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Model, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleAssistant_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleAssistant", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleAssistant_prompt(ctx context.Context, field graphql.CollectedField, obj *AutoRuleAssistant) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleAssistant_prompt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Prompt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleAssistant_prompt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleAssistant", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleDescribe_providerId(ctx context.Context, field graphql.CollectedField, obj *AutoRuleDescribe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleDescribe_providerId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleDescribe_providerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleDescribe", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleDescribe_model(ctx context.Context, field graphql.CollectedField, obj *AutoRuleDescribe) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleDescribe_model(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Model, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleDescribe_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleDescribe", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_matched(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_matched(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Matched, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_matched(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_reason(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_reason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_inFolder(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_inFolder(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InFolder, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_inFolder(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_fromPath(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_fromPath(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FromPath, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_fromPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_toPath(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_toPath(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ToPath, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_toPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_newFolder(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_newFolder(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NewFolder, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_newFolder(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_assistant(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_assistant(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Assistant, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_assistant(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_assistantNote(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_assistantNote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AssistantNote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_assistantNote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_renameNote(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_renameNote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RenameNote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_renameNote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_describe(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_describe(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Describe, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_describe(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRulePreview_describeNote(ctx context.Context, field graphql.CollectedField, obj *AutoRulePreview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRulePreview_describeNote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DescribeNote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRulePreview_describeNote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRulePreview", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_id(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_ruleId(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_ruleId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RuleID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_ruleId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_ruleName(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_ruleName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RuleName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_ruleName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_nodeId(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_nodeId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NodeID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_nodeId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_status(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_status(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v AutoRuleRunStatus) graphql.Marshaler {
+			return ec.marshalNAutoRuleRunStatus2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunStatus(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type AutoRuleRunStatus does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_originalName(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_originalName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OriginalName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_originalName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_finalName(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_finalName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FinalName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_finalName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_fromPath(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_fromPath(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FromPath, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_fromPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_toPath(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_toPath(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ToPath, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_toPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_error(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_error(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Error, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_error(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_attempts(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_attempts(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Attempts, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_attempts(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_batchId(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_batchId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BatchID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_batchId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_aiConversationId(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_aiConversationId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiConversationID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_aiConversationId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_aiStatus(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_aiStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiStatus, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_aiStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_aiError(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_aiError(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiError, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_aiError(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_createdAt(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_finishedAt(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_finishedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FinishedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_finishedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_undoable(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_undoable(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Undoable, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_undoable(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_renameNote(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_renameNote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RenameNote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_renameNote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_describeStatus(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_describeStatus(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DescribeStatus, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_describeStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRun_describeNote(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRun) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRun_describeNote(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DescribeNote, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRun_describeNote(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRun", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _AutoRuleRunPage_items(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRunPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRunPage_items(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Items, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AutoRuleRun) graphql.Marshaler {
+			return ec.marshalNAutoRuleRun2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRunPage_items(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AutoRuleRunPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRuleRun(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AutoRuleRunPage_nextCursor(ctx context.Context, field graphql.CollectedField, obj *AutoRuleRunPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AutoRuleRunPage_nextCursor(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.NextCursor, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AutoRuleRunPage_nextCursor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AutoRuleRunPage", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CapabilityState_key(ctx context.Context, field graphql.CollectedField, obj *CapabilityState) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CapabilityState_key(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Key, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v Capability) graphql.Marshaler {
+			return ec.marshalNCapability2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapability(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CapabilityState_key(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CapabilityState", field, false, false, errors.New("field of type Capability does not have child fields"))
+}
+
+func (ec *executionContext) _CapabilityState_label(ctx context.Context, field graphql.CollectedField, obj *CapabilityState) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CapabilityState_label(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Label, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CapabilityState_label(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CapabilityState", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CapabilityState_siteEnabled(ctx context.Context, field graphql.CollectedField, obj *CapabilityState) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CapabilityState_siteEnabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SiteEnabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CapabilityState_siteEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CapabilityState", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _CapabilityState_accountAllowed(ctx context.Context, field graphql.CollectedField, obj *CapabilityState) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CapabilityState_accountAllowed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AccountAllowed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CapabilityState_accountAllowed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CapabilityState", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _CapabilityState_selfEnabled(ctx context.Context, field graphql.CollectedField, obj *CapabilityState) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CapabilityState_selfEnabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SelfEnabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CapabilityState_selfEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CapabilityState", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _CapabilityState_effective(ctx context.Context, field graphql.CollectedField, obj *CapabilityState) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CapabilityState_effective(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Effective, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CapabilityState_effective(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CapabilityState", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _CapabilityState_reason(ctx context.Context, field graphql.CollectedField, obj *CapabilityState) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CapabilityState_reason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CapabilityState_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CapabilityState", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _ChatMessage_id(ctx context.Context, field graphql.CollectedField, obj *ChatMessage) (ret graphql.Marshaler) {
@@ -33461,6 +38959,755 @@ func (ec *executionContext) fieldContext_Mutation_setAiConversationRunner(ctx co
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_createAutoRule(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_createAutoRule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().CreateAutoRule(ctx, fc.Args["input"].(AutoRuleInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AutoRule) graphql.Marshaler {
+			return ec.marshalNAutoRule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_createAutoRule(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_createAutoRule_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_updateAutoRule(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_updateAutoRule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UpdateAutoRule(ctx, fc.Args["id"].(string), fc.Args["input"].(AutoRuleInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AutoRule) graphql.Marshaler {
+			return ec.marshalNAutoRule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_updateAutoRule(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateAutoRule_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setAutoRuleEnabled(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setAutoRuleEnabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetAutoRuleEnabled(ctx, fc.Args["id"].(string), fc.Args["enabled"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AutoRule) graphql.Marshaler {
+			return ec.marshalNAutoRule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRule(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setAutoRuleEnabled(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRule(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setAutoRuleEnabled_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_deleteAutoRule(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_deleteAutoRule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().DeleteAutoRule(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_deleteAutoRule(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteAutoRule_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_undoAutoRuleRun(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_undoAutoRuleRun(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().UndoAutoRuleRun(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *UndoResult) graphql.Marshaler {
+			return ec.marshalNUndoResult2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐUndoResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_undoAutoRuleRun(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_UndoResult(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_undoAutoRuleRun_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setNodeDescription(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setNodeDescription(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetNodeDescription(ctx, fc.Args["nodeId"].(string), fc.Args["text"].(string), fc.Args["aiModel"].(*string), fc.Args["expectedUpdatedAt"].(*time.Time))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Node) graphql.Marshaler {
+			return ec.marshalNNode2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNode(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setNodeDescription(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Node(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setNodeDescription_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_clearNodeDescription(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_clearNodeDescription(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ClearNodeDescription(ctx, fc.Args["nodeId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Node) graphql.Marshaler {
+			return ec.marshalNNode2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNode(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_clearNodeDescription(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Node(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_clearNodeDescription_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_generateNodeDescription(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_generateNodeDescription(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().GenerateNodeDescription(ctx, fc.Args["nodeId"].(string), fc.Args["providerId"].(string), fc.Args["model"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *NodeDescriptionDraft) graphql.Marshaler {
+			return ec.marshalNNodeDescriptionDraft2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescriptionDraft(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_generateNodeDescription(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_NodeDescriptionDraft(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_generateNodeDescription_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_setMyCapability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_setMyCapability(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().SetMyCapability(ctx, fc.Args["key"].(Capability), fc.Args["enabled"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *CapabilityState) graphql.Marshaler {
+			return ec.marshalNCapabilityState2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_setMyCapability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CapabilityState(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_setMyCapability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adminSetSiteSettings(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adminSetSiteSettings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdminSetSiteSettings(ctx, fc.Args["input"].(SiteSettingsInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *SiteSettings) graphql.Marshaler {
+			return ec.marshalNSiteSettings2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adminSetSiteSettings(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SiteSettings(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adminSetSiteSettings_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adminSetAdmin(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adminSetAdmin(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdminSetAdmin(ctx, fc.Args["userId"].(string), fc.Args["admin"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminUser) graphql.Marshaler {
+			return ec.marshalNAdminUser2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUser(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adminSetAdmin(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminUser(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adminSetAdmin_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adminSetCapability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adminSetCapability(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdminSetCapability(ctx, fc.Args["userId"].(string), fc.Args["key"].(Capability), fc.Args["allowed"].(bool))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *CapabilityState) graphql.Marshaler {
+			return ec.marshalNCapabilityState2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adminSetCapability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CapabilityState(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adminSetCapability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adminRevokeSession(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adminRevokeSession(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdminRevokeSession(ctx, fc.Args["userId"].(string), fc.Args["familyId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adminRevokeSession(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adminRevokeSession_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_adminRevokeAllSessions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_adminRevokeAllSessions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().AdminRevokeAllSessions(ctx, fc.Args["userId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_adminRevokeAllSessions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_adminRevokeAllSessions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MyAccount_username(ctx context.Context, field graphql.CollectedField, obj *MyAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MyAccount_username(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Username, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MyAccount_username(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MyAccount", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _MyAccount_isAdmin(ctx context.Context, field graphql.CollectedField, obj *MyAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MyAccount_isAdmin(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IsAdmin, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MyAccount_isAdmin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MyAccount", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _MyAccount_createdAt(ctx context.Context, field graphql.CollectedField, obj *MyAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MyAccount_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MyAccount_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MyAccount", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _MyAccount_usage(ctx context.Context, field graphql.CollectedField, obj *MyAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MyAccount_usage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Usage, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AccountUsage) graphql.Marshaler {
+			return ec.marshalNAccountUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAccountUsage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MyAccount_usage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MyAccount",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AccountUsage(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MyAccount_capabilities(ctx context.Context, field graphql.CollectedField, obj *MyAccount) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MyAccount_capabilities(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Capabilities, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*CapabilityState) graphql.Marshaler {
+			return ec.marshalNCapabilityState2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityStateᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MyAccount_capabilities(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MyAccount",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CapabilityState(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Node_id(ctx context.Context, field graphql.CollectedField, obj *Node) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -33960,6 +40207,415 @@ func (ec *executionContext) _Node_openedAt(ctx context.Context, field graphql.Co
 }
 func (ec *executionContext) fieldContext_Node_openedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Node", field, true, true, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _Node_formerName(ctx context.Context, field graphql.CollectedField, obj *Node) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Node_formerName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FormerName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Node_formerName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Node", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _Node_description(ctx context.Context, field graphql.CollectedField, obj *Node) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Node_description(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Node().Description(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *NodeDescription) graphql.Marshaler {
+			return ec.marshalONodeDescription2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescription(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Node_description(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Node",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_NodeDescription(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Node_descriptionHit(ctx context.Context, field graphql.CollectedField, obj *Node) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Node_descriptionHit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DescriptionHit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Node_descriptionHit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Node", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescription_text(ctx context.Context, field graphql.CollectedField, obj *NodeDescription) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescription_text(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Text, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescription_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescription", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescription_source(ctx context.Context, field graphql.CollectedField, obj *NodeDescription) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescription_source(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Source, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v NodeDescriptionSource) graphql.Marshaler {
+			return ec.marshalNNodeDescriptionSource2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescriptionSource(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescription_source(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescription", field, false, false, errors.New("field of type NodeDescriptionSource does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescription_aiModel(ctx context.Context, field graphql.CollectedField, obj *NodeDescription) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescription_aiModel(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiModel, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescription_aiModel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescription", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescription_updatedAt(ctx context.Context, field graphql.CollectedField, obj *NodeDescription) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescription_updatedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UpdatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescription_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescription", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescriptionDraft_text(ctx context.Context, field graphql.CollectedField, obj *NodeDescriptionDraft) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescriptionDraft_text(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Text, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescriptionDraft_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescriptionDraft", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescriptionDraft_providerId(ctx context.Context, field graphql.CollectedField, obj *NodeDescriptionDraft) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescriptionDraft_providerId(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ProviderID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescriptionDraft_providerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescriptionDraft", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescriptionDraft_model(ctx context.Context, field graphql.CollectedField, obj *NodeDescriptionDraft) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescriptionDraft_model(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Model, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescriptionDraft_model(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescriptionDraft", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescriptionDraft_basis(ctx context.Context, field graphql.CollectedField, obj *NodeDescriptionDraft) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescriptionDraft_basis(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Basis, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescriptionDraft_basis(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescriptionDraft", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescriptionDraft_inputTokens(ctx context.Context, field graphql.CollectedField, obj *NodeDescriptionDraft) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescriptionDraft_inputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescriptionDraft_inputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescriptionDraft", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescriptionDraft_outputTokens(ctx context.Context, field graphql.CollectedField, obj *NodeDescriptionDraft) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescriptionDraft_outputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OutputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescriptionDraft_outputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeDescriptionDraft", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _NodeDescriptionDraft_cost(ctx context.Context, field graphql.CollectedField, obj *NodeDescriptionDraft) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeDescriptionDraft_cost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cost, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AiMoney) graphql.Marshaler {
+			return ec.marshalOAiMoney2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoney(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_NodeDescriptionDraft_cost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "NodeDescriptionDraft",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _NodeNameEntry_name(ctx context.Context, field graphql.CollectedField, obj *NodeNameEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeNameEntry_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeNameEntry_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeNameEntry", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _NodeNameEntry_at(ctx context.Context, field graphql.CollectedField, obj *NodeNameEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeNameEntry_at(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.At, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeNameEntry_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeNameEntry", field, false, false, errors.New("field of type Time does not have child fields"))
+}
+
+func (ec *executionContext) _NodeNameEntry_kind(ctx context.Context, field graphql.CollectedField, obj *NodeNameEntry) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NodeNameEntry_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NodeNameEntry_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NodeNameEntry", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _NodePage_items(ctx context.Context, field graphql.CollectedField, obj *NodePage) (ret graphql.Marshaler) {
@@ -37682,6 +44338,50 @@ func (ec *executionContext) fieldContext_Query_fileVersions(ctx context.Context,
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_nodeNameHistory(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_nodeNameHistory(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().NodeNameHistory(ctx, fc.Args["nodeId"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*NodeNameEntry) graphql.Marshaler {
+			return ec.marshalNNodeNameEntry2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeNameEntryᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_nodeNameHistory(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_NodeNameEntry(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_nodeNameHistory_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_textFile(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -39079,6 +45779,410 @@ func (ec *executionContext) fieldContext_Query_aiEntries(ctx context.Context, fi
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_autoRules(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_autoRules(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AutoRules(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AutoRule) graphql.Marshaler {
+			return ec.marshalNAutoRule2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_autoRules(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRule(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_autoRuleRuns(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_autoRuleRuns(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().AutoRuleRuns(ctx, fc.Args["ruleId"].(*string), fc.Args["cursor"].(*string), fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AutoRuleRunPage) graphql.Marshaler {
+			return ec.marshalNAutoRuleRunPage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunPage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_autoRuleRuns(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRuleRunPage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_autoRuleRuns_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_previewAutoRule(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_previewAutoRule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().PreviewAutoRule(ctx, fc.Args["nodeId"].(string), fc.Args["ruleId"].(*string), fc.Args["input"].(*AutoRuleInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AutoRulePreview) graphql.Marshaler {
+			return ec.marshalNAutoRulePreview2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRulePreview(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_previewAutoRule(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AutoRulePreview(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_previewAutoRule_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_myAccount(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_myAccount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().MyAccount(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *MyAccount) graphql.Marshaler {
+			return ec.marshalNMyAccount2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐMyAccount(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_myAccount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MyAccount(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_myAuditLog(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_myAuditLog(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().MyAuditLog(ctx, fc.Args["cursor"].(*string), fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AuditPage) graphql.Marshaler {
+			return ec.marshalNAuditPage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditPage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_myAuditLog(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AuditPage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_myAuditLog_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_adminSiteSettings(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_adminSiteSettings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().AdminSiteSettings(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *SiteSettings) graphql.Marshaler {
+			return ec.marshalNSiteSettings2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteSettings(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_adminSiteSettings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SiteSettings(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_adminUserList(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_adminUserList(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().AdminUserList(ctx, fc.Args["filter"].(*AdminUserFilter), fc.Args["cursor"].(*string), fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminUserPage) graphql.Marshaler {
+			return ec.marshalNAdminUserPage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserPage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_adminUserList(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminUserPage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_adminUserList_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_adminUserDetail(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_adminUserDetail(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().AdminUserDetail(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminUserDetail) graphql.Marshaler {
+			return ec.marshalNAdminUserDetail2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserDetail(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_adminUserDetail(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminUserDetail(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_adminUserDetail_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_adminUsage(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_adminUsage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().AdminUsage(ctx, fc.Args["days"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *SiteUsage) graphql.Marshaler {
+			return ec.marshalNSiteUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteUsage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_adminUsage(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_SiteUsage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_adminUsage_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_adminAuditLog(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_adminAuditLog(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().AdminAuditLog(ctx, fc.Args["filter"].(*AuditFilter), fc.Args["cursor"].(*string), fc.Args["limit"].(*int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AuditPage) graphql.Marshaler {
+			return ec.marshalNAuditPage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditPage(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_adminAuditLog(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AuditPage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_adminAuditLog_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -40210,6 +47314,456 @@ func (ec *executionContext) _ShareVisitStats_lastVisitKind(ctx context.Context, 
 }
 func (ec *executionContext) fieldContext_ShareVisitStats_lastVisitKind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ShareVisitStats", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _SiteSettings_autoRename(ctx context.Context, field graphql.CollectedField, obj *SiteSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteSettings_autoRename(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AutoRename, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteSettings_autoRename(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteSettings", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _SiteSettings_aiDescribe(ctx context.Context, field graphql.CollectedField, obj *SiteSettings) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteSettings_aiDescribe(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiDescribe, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteSettings_aiDescribe(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteSettings", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_userCount(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_userCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UserCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_userCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_disabledCount(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_disabledCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DisabledCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_disabledCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_adminCount(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_adminCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AdminCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_adminCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_quotaBytes(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_quotaBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.QuotaBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_quotaBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_usedBytes(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_usedBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UsedBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_usedBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_blobBytes(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_blobBytes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BlobBytes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_blobBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_fileCount(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_fileCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FileCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_fileCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_folderCount(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_folderCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FolderCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_folderCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_aiDays(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_aiDays(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiDays, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_aiDays(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_aiRequests(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_aiRequests(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiRequests, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_aiRequests(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_aiInputTokens(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_aiInputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiInputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_aiInputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_aiOutputTokens(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_aiOutputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiOutputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_aiOutputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SiteUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _SiteUsage_aiCost(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_aiCost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiCost, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiMoney) graphql.Marshaler {
+			return ec.marshalNAiMoney2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoneyᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_aiCost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SiteUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SiteUsage_aiByPurpose(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_aiByPurpose(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AiByPurpose, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiPurposeUsage) graphql.Marshaler {
+			return ec.marshalNAiPurposeUsage2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiPurposeUsageᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_aiByPurpose(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SiteUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiPurposeUsage(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SiteUsage_topStorage(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_topStorage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TopStorage, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AdminUser) graphql.Marshaler {
+			return ec.marshalNAdminUser2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_topStorage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SiteUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminUser(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SiteUsage_topAi(ctx context.Context, field graphql.CollectedField, obj *SiteUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SiteUsage_topAi(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TopAi, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*UserAiUsage) graphql.Marshaler {
+			return ec.marshalNUserAiUsage2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐUserAiUsageᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SiteUsage_topAi(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SiteUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_UserAiUsage(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _SpaceCategory_category(ctx context.Context, field graphql.CollectedField, obj *SpaceCategory) (ret graphql.Marshaler) {
@@ -41576,6 +49130,139 @@ func (ec *executionContext) fieldContext_User_unreadNotifications(_ context.Cont
 	return graphql.NewScalarFieldContext("User", field, true, true, errors.New("field of type Int does not have child fields"))
 }
 
+func (ec *executionContext) _UserAiUsage_user(ctx context.Context, field graphql.CollectedField, obj *UserAiUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserAiUsage_user(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.User, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *AdminUser) graphql.Marshaler {
+			return ec.marshalNAdminUser2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUser(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserAiUsage_user(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "UserAiUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AdminUser(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _UserAiUsage_requests(ctx context.Context, field graphql.CollectedField, obj *UserAiUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserAiUsage_requests(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Requests, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserAiUsage_requests(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserAiUsage", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _UserAiUsage_inputTokens(ctx context.Context, field graphql.CollectedField, obj *UserAiUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserAiUsage_inputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserAiUsage_inputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserAiUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _UserAiUsage_outputTokens(ctx context.Context, field graphql.CollectedField, obj *UserAiUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserAiUsage_outputTokens(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OutputTokens, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNInt642int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserAiUsage_outputTokens(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("UserAiUsage", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
+func (ec *executionContext) _UserAiUsage_cost(ctx context.Context, field graphql.CollectedField, obj *UserAiUsage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_UserAiUsage_cost(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cost, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*AiMoney) graphql.Marshaler {
+			return ec.marshalNAiMoney2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiMoneyᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_UserAiUsage_cost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "UserAiUsage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AiMoney(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) ___Directive_name(ctx context.Context, field graphql.CollectedField, obj *introspection.Directive) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -42707,6 +50394,57 @@ func (ec *executionContext) unmarshalInputActivityFilter(ctx context.Context, ob
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputAdminUserFilter(ctx context.Context, obj any) (AdminUserFilter, error) {
+	var it AdminUserFilter
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"q", "role", "status", "order"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "q":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("q"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Q = data
+		case "role":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("role"))
+			data, err := ec.unmarshalOAdminUserRole2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserRole(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Role = data
+		case "status":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("status"))
+			data, err := ec.unmarshalOAdminUserStatus2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserStatus(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Status = data
+		case "order":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("order"))
+			data, err := ec.unmarshalOAdminUserOrder2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserOrder(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Order = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputAiModelChange(ctx context.Context, obj any) (AiModelChange, error) {
 	var it AiModelChange
 	if obj == nil {
@@ -43144,6 +50882,238 @@ func (ec *executionContext) unmarshalInputAssistantGroupInput(ctx context.Contex
 				return it, err
 			}
 			it.Permission = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputAuditFilter(ctx context.Context, obj any) (AuditFilter, error) {
+	var it AuditFilter
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"actorId", "targetId", "actions", "after", "before", "q"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "actorId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("actorId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ActorID = data
+		case "targetId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("targetId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.TargetID = data
+		case "actions":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("actions"))
+			data, err := ec.unmarshalOAuditAction2ᚕgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditActionᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Actions = data
+		case "after":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("after"))
+			data, err := ec.unmarshalOTime2ᚖtimeᚐTime(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.After = data
+		case "before":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("before"))
+			data, err := ec.unmarshalOTime2ᚖtimeᚐTime(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Before = data
+		case "q":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("q"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Q = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputAutoRuleAssistantInput(ctx context.Context, obj any) (AutoRuleAssistantInput, error) {
+	var it AutoRuleAssistantInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"providerId", "model", "prompt"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "providerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ProviderID = data
+		case "model":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("model"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Model = data
+		case "prompt":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("prompt"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Prompt = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputAutoRuleDescribeInput(ctx context.Context, obj any) (AutoRuleDescribeInput, error) {
+	var it AutoRuleDescribeInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"providerId", "model"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "providerId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ProviderID = data
+		case "model":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("model"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Model = data
+		}
+	}
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputAutoRuleInput(ctx context.Context, obj any) (AutoRuleInput, error) {
+	var it AutoRuleInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"name", "folderId", "extensions", "namePattern", "renameTemplate", "archiveFolderId", "archiveByType", "assistant", "describe"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "name":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Name = data
+		case "folderId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("folderId"))
+			data, err := ec.unmarshalNID2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.FolderID = data
+		case "extensions":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("extensions"))
+			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Extensions = data
+		case "namePattern":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("namePattern"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.NamePattern = data
+		case "renameTemplate":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("renameTemplate"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.RenameTemplate = data
+		case "archiveFolderId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("archiveFolderId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ArchiveFolderID = data
+		case "archiveByType":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("archiveByType"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ArchiveByType = data
+		case "assistant":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assistant"))
+			data, err := ec.unmarshalOAutoRuleAssistantInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleAssistantInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Assistant = data
+		case "describe":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("describe"))
+			data, err := ec.unmarshalOAutoRuleDescribeInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleDescribeInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Describe = data
 		}
 	}
 	return it, nil
@@ -43771,6 +51741,43 @@ func (ec *executionContext) unmarshalInputSearchFilter(ctx context.Context, obj 
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputSiteSettingsInput(ctx context.Context, obj any) (SiteSettingsInput, error) {
+	var it SiteSettingsInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"autoRename", "aiDescribe"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "autoRename":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("autoRename"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.AutoRename = data
+		case "aiDescribe":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("aiDescribe"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.AiDescribe = data
+		}
+	}
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputUndoSelection(ctx context.Context, obj any) (UndoSelection, error) {
 	var it UndoSelection
 	if obj == nil {
@@ -43822,6 +51829,114 @@ func (ec *executionContext) unmarshalInputUndoSelection(ctx context.Context, obj
 // endregion ************************** interface.gotpl ***************************
 
 // region    **************************** object.gotpl ****************************
+
+var accountUsageImplementors = []string{"AccountUsage"}
+
+func (ec *executionContext) _AccountUsage(ctx context.Context, sel ast.SelectionSet, obj *AccountUsage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, accountUsageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AccountUsage")
+		case "quotaBytes":
+			out.Values[i] = ec._AccountUsage_quotaBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "usedBytes":
+			out.Values[i] = ec._AccountUsage_usedBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fileCount":
+			out.Values[i] = ec._AccountUsage_fileCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "folderCount":
+			out.Values[i] = ec._AccountUsage_folderCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "trashCount":
+			out.Values[i] = ec._AccountUsage_trashCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "trashBytes":
+			out.Values[i] = ec._AccountUsage_trashBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "shareCount":
+			out.Values[i] = ec._AccountUsage_shareCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "linkCount":
+			out.Values[i] = ec._AccountUsage_linkCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiDays":
+			out.Values[i] = ec._AccountUsage_aiDays(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiRequests":
+			out.Values[i] = ec._AccountUsage_aiRequests(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiInputTokens":
+			out.Values[i] = ec._AccountUsage_aiInputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiOutputTokens":
+			out.Values[i] = ec._AccountUsage_aiOutputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiCost":
+			out.Values[i] = ec._AccountUsage_aiCost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiTokensToday":
+			out.Values[i] = ec._AccountUsage_aiTokensToday(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiByPurpose":
+			out.Values[i] = ec._AccountUsage_aiByPurpose(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
 
 var activityImplementors = []string{"Activity"}
 
@@ -44651,6 +52766,132 @@ func (ec *executionContext) _AdminUser(ctx context.Context, sel ast.SelectionSet
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "lastSeenAt":
+			out.Values[i] = ec._AdminUser_lastSeenAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "fileCount":
+			out.Values[i] = ec._AdminUser_fileCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "activeSessions":
+			out.Values[i] = ec._AdminUser_activeSessions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var adminUserDetailImplementors = []string{"AdminUserDetail"}
+
+func (ec *executionContext) _AdminUserDetail(ctx context.Context, sel ast.SelectionSet, obj *AdminUserDetail) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, adminUserDetailImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AdminUserDetail")
+		case "user":
+			out.Values[i] = ec._AdminUserDetail_user(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "usage":
+			out.Values[i] = ec._AdminUserDetail_usage(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "capabilities":
+			out.Values[i] = ec._AdminUserDetail_capabilities(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sessions":
+			out.Values[i] = ec._AdminUserDetail_sessions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "recentAudit":
+			out.Values[i] = ec._AdminUserDetail_recentAudit(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revokeAdminBlocked":
+			out.Values[i] = ec._AdminUserDetail_revokeAdminBlocked(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var adminUserPageImplementors = []string{"AdminUserPage"}
+
+func (ec *executionContext) _AdminUserPage(ctx context.Context, sel ast.SelectionSet, obj *AdminUserPage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, adminUserPageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AdminUserPage")
+		case "items":
+			out.Values[i] = ec._AdminUserPage_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "total":
+			out.Values[i] = ec._AdminUserPage_total(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nextCursor":
+			out.Values[i] = ec._AdminUserPage_nextCursor(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -45360,6 +53601,64 @@ func (ec *executionContext) _AiProvider(ctx context.Context, sel ast.SelectionSe
 			out.Values[i] = ec._AiProvider_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var aiPurposeUsageImplementors = []string{"AiPurposeUsage"}
+
+func (ec *executionContext) _AiPurposeUsage(ctx context.Context, sel ast.SelectionSet, obj *AiPurposeUsage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, aiPurposeUsageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AiPurposeUsage")
+		case "purpose":
+			out.Values[i] = ec._AiPurposeUsage_purpose(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requests":
+			out.Values[i] = ec._AiPurposeUsage_requests(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "inputTokens":
+			out.Values[i] = ec._AiPurposeUsage_inputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "outputTokens":
+			out.Values[i] = ec._AiPurposeUsage_outputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cost":
+			out.Values[i] = ec._AiPurposeUsage_cost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -46304,6 +54603,142 @@ func (ec *executionContext) _AssistantGroup(ctx context.Context, sel ast.Selecti
 	return out
 }
 
+var auditEntryImplementors = []string{"AuditEntry"}
+
+func (ec *executionContext) _AuditEntry(ctx context.Context, sel ast.SelectionSet, obj *AuditEntry) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, auditEntryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AuditEntry")
+		case "id":
+			out.Values[i] = ec._AuditEntry_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "at":
+			out.Values[i] = ec._AuditEntry_at(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "actorId":
+			out.Values[i] = ec._AuditEntry_actorId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "actorName":
+			out.Values[i] = ec._AuditEntry_actorName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "via":
+			out.Values[i] = ec._AuditEntry_via(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "action":
+			out.Values[i] = ec._AuditEntry_action(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "targetKind":
+			out.Values[i] = ec._AuditEntry_targetKind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "targetId":
+			out.Values[i] = ec._AuditEntry_targetId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "targetName":
+			out.Values[i] = ec._AuditEntry_targetName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "changes":
+			out.Values[i] = ec._AuditEntry_changes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "summary":
+			out.Values[i] = ec._AuditEntry_summary(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ip":
+			out.Values[i] = ec._AuditEntry_ip(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var auditPageImplementors = []string{"AuditPage"}
+
+func (ec *executionContext) _AuditPage(ctx context.Context, sel ast.SelectionSet, obj *AuditPage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, auditPageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AuditPage")
+		case "items":
+			out.Values[i] = ec._AuditPage_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nextCursor":
+			out.Values[i] = ec._AuditPage_nextCursor(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var authPayloadImplementors = []string{"AuthPayload"}
 
 func (ec *executionContext) _AuthPayload(ctx context.Context, sel ast.SelectionSet, obj *AuthPayload) graphql.Marshaler {
@@ -46323,6 +54758,557 @@ func (ec *executionContext) _AuthPayload(ctx context.Context, sel ast.SelectionS
 			}
 		case "user":
 			out.Values[i] = ec._AuthPayload_user(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var autoRuleImplementors = []string{"AutoRule"}
+
+func (ec *executionContext) _AutoRule(ctx context.Context, sel ast.SelectionSet, obj *AutoRule) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, autoRuleImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AutoRule")
+		case "id":
+			out.Values[i] = ec._AutoRule_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._AutoRule_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "enabled":
+			out.Values[i] = ec._AutoRule_enabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "folderId":
+			out.Values[i] = ec._AutoRule_folderId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "folderPath":
+			out.Values[i] = ec._AutoRule_folderPath(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "extensions":
+			out.Values[i] = ec._AutoRule_extensions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "namePattern":
+			out.Values[i] = ec._AutoRule_namePattern(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "renameTemplate":
+			out.Values[i] = ec._AutoRule_renameTemplate(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "archiveFolderId":
+			out.Values[i] = ec._AutoRule_archiveFolderId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "archiveFolderPath":
+			out.Values[i] = ec._AutoRule_archiveFolderPath(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "archiveByType":
+			out.Values[i] = ec._AutoRule_archiveByType(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "assistant":
+			out.Values[i] = ec._AutoRule_assistant(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "enabledAt":
+			out.Values[i] = ec._AutoRule_enabledAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "lastRunAt":
+			out.Values[i] = ec._AutoRule_lastRunAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._AutoRule_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updatedAt":
+			out.Values[i] = ec._AutoRule_updatedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "renameBlocked":
+			out.Values[i] = ec._AutoRule_renameBlocked(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "describe":
+			out.Values[i] = ec._AutoRule_describe(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var autoRuleAssistantImplementors = []string{"AutoRuleAssistant"}
+
+func (ec *executionContext) _AutoRuleAssistant(ctx context.Context, sel ast.SelectionSet, obj *AutoRuleAssistant) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, autoRuleAssistantImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AutoRuleAssistant")
+		case "providerId":
+			out.Values[i] = ec._AutoRuleAssistant_providerId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "model":
+			out.Values[i] = ec._AutoRuleAssistant_model(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "prompt":
+			out.Values[i] = ec._AutoRuleAssistant_prompt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var autoRuleDescribeImplementors = []string{"AutoRuleDescribe"}
+
+func (ec *executionContext) _AutoRuleDescribe(ctx context.Context, sel ast.SelectionSet, obj *AutoRuleDescribe) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, autoRuleDescribeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AutoRuleDescribe")
+		case "providerId":
+			out.Values[i] = ec._AutoRuleDescribe_providerId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "model":
+			out.Values[i] = ec._AutoRuleDescribe_model(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var autoRulePreviewImplementors = []string{"AutoRulePreview"}
+
+func (ec *executionContext) _AutoRulePreview(ctx context.Context, sel ast.SelectionSet, obj *AutoRulePreview) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, autoRulePreviewImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AutoRulePreview")
+		case "matched":
+			out.Values[i] = ec._AutoRulePreview_matched(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reason":
+			out.Values[i] = ec._AutoRulePreview_reason(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "inFolder":
+			out.Values[i] = ec._AutoRulePreview_inFolder(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fromPath":
+			out.Values[i] = ec._AutoRulePreview_fromPath(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "toPath":
+			out.Values[i] = ec._AutoRulePreview_toPath(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "newFolder":
+			out.Values[i] = ec._AutoRulePreview_newFolder(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "assistant":
+			out.Values[i] = ec._AutoRulePreview_assistant(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "assistantNote":
+			out.Values[i] = ec._AutoRulePreview_assistantNote(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "renameNote":
+			out.Values[i] = ec._AutoRulePreview_renameNote(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "describe":
+			out.Values[i] = ec._AutoRulePreview_describe(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "describeNote":
+			out.Values[i] = ec._AutoRulePreview_describeNote(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var autoRuleRunImplementors = []string{"AutoRuleRun"}
+
+func (ec *executionContext) _AutoRuleRun(ctx context.Context, sel ast.SelectionSet, obj *AutoRuleRun) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, autoRuleRunImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AutoRuleRun")
+		case "id":
+			out.Values[i] = ec._AutoRuleRun_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ruleId":
+			out.Values[i] = ec._AutoRuleRun_ruleId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ruleName":
+			out.Values[i] = ec._AutoRuleRun_ruleName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nodeId":
+			out.Values[i] = ec._AutoRuleRun_nodeId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._AutoRuleRun_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "originalName":
+			out.Values[i] = ec._AutoRuleRun_originalName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "finalName":
+			out.Values[i] = ec._AutoRuleRun_finalName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fromPath":
+			out.Values[i] = ec._AutoRuleRun_fromPath(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "toPath":
+			out.Values[i] = ec._AutoRuleRun_toPath(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "error":
+			out.Values[i] = ec._AutoRuleRun_error(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "attempts":
+			out.Values[i] = ec._AutoRuleRun_attempts(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "batchId":
+			out.Values[i] = ec._AutoRuleRun_batchId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "aiConversationId":
+			out.Values[i] = ec._AutoRuleRun_aiConversationId(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "aiStatus":
+			out.Values[i] = ec._AutoRuleRun_aiStatus(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "aiError":
+			out.Values[i] = ec._AutoRuleRun_aiError(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._AutoRuleRun_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "finishedAt":
+			out.Values[i] = ec._AutoRuleRun_finishedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "undoable":
+			out.Values[i] = ec._AutoRuleRun_undoable(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "renameNote":
+			out.Values[i] = ec._AutoRuleRun_renameNote(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "describeStatus":
+			out.Values[i] = ec._AutoRuleRun_describeStatus(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "describeNote":
+			out.Values[i] = ec._AutoRuleRun_describeNote(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var autoRuleRunPageImplementors = []string{"AutoRuleRunPage"}
+
+func (ec *executionContext) _AutoRuleRunPage(ctx context.Context, sel ast.SelectionSet, obj *AutoRuleRunPage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, autoRuleRunPageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AutoRuleRunPage")
+		case "items":
+			out.Values[i] = ec._AutoRuleRunPage_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nextCursor":
+			out.Values[i] = ec._AutoRuleRunPage_nextCursor(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var capabilityStateImplementors = []string{"CapabilityState"}
+
+func (ec *executionContext) _CapabilityState(ctx context.Context, sel ast.SelectionSet, obj *CapabilityState) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, capabilityStateImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CapabilityState")
+		case "key":
+			out.Values[i] = ec._CapabilityState_key(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "label":
+			out.Values[i] = ec._CapabilityState_label(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "siteEnabled":
+			out.Values[i] = ec._CapabilityState_siteEnabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "accountAllowed":
+			out.Values[i] = ec._CapabilityState_accountAllowed(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "selfEnabled":
+			out.Values[i] = ec._CapabilityState_selfEnabled(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "effective":
+			out.Values[i] = ec._CapabilityState_effective(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reason":
+			out.Values[i] = ec._CapabilityState_reason(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -50167,6 +59153,162 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "createAutoRule":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_createAutoRule(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updateAutoRule":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateAutoRule(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setAutoRuleEnabled":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setAutoRuleEnabled(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteAutoRule":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteAutoRule(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "undoAutoRuleRun":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_undoAutoRuleRun(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setNodeDescription":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setNodeDescription(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "clearNodeDescription":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_clearNodeDescription(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "generateNodeDescription":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_generateNodeDescription(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "setMyCapability":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_setMyCapability(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adminSetSiteSettings":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adminSetSiteSettings(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adminSetAdmin":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adminSetAdmin(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adminSetCapability":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adminSetCapability(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adminRevokeSession":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adminRevokeSession(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adminRevokeAllSessions":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_adminRevokeAllSessions(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var myAccountImplementors = []string{"MyAccount"}
+
+func (ec *executionContext) _MyAccount(ctx context.Context, sel ast.SelectionSet, obj *MyAccount) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, myAccountImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MyAccount")
+		case "username":
+			out.Values[i] = ec._MyAccount_username(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "isAdmin":
+			out.Values[i] = ec._MyAccount_isAdmin(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._MyAccount_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "usage":
+			out.Values[i] = ec._MyAccount_usage(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "capabilities":
+			out.Values[i] = ec._MyAccount_capabilities(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -50536,6 +59678,223 @@ func (ec *executionContext) _Node(ctx context.Context, sel ast.SelectionSet, obj
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "formerName":
+			out.Values[i] = ec._Node_formerName(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "description":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Node_description(ctx, field, obj)
+				if res == graphql.RequiredNull {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "descriptionHit":
+			out.Values[i] = ec._Node_descriptionHit(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var nodeDescriptionImplementors = []string{"NodeDescription"}
+
+func (ec *executionContext) _NodeDescription(ctx context.Context, sel ast.SelectionSet, obj *NodeDescription) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, nodeDescriptionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NodeDescription")
+		case "text":
+			out.Values[i] = ec._NodeDescription_text(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "source":
+			out.Values[i] = ec._NodeDescription_source(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiModel":
+			out.Values[i] = ec._NodeDescription_aiModel(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "updatedAt":
+			out.Values[i] = ec._NodeDescription_updatedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var nodeDescriptionDraftImplementors = []string{"NodeDescriptionDraft"}
+
+func (ec *executionContext) _NodeDescriptionDraft(ctx context.Context, sel ast.SelectionSet, obj *NodeDescriptionDraft) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, nodeDescriptionDraftImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NodeDescriptionDraft")
+		case "text":
+			out.Values[i] = ec._NodeDescriptionDraft_text(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "providerId":
+			out.Values[i] = ec._NodeDescriptionDraft_providerId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "model":
+			out.Values[i] = ec._NodeDescriptionDraft_model(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "basis":
+			out.Values[i] = ec._NodeDescriptionDraft_basis(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "inputTokens":
+			out.Values[i] = ec._NodeDescriptionDraft_inputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "outputTokens":
+			out.Values[i] = ec._NodeDescriptionDraft_outputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cost":
+			out.Values[i] = ec._NodeDescriptionDraft_cost(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var nodeNameEntryImplementors = []string{"NodeNameEntry"}
+
+func (ec *executionContext) _NodeNameEntry(ctx context.Context, sel ast.SelectionSet, obj *NodeNameEntry) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, nodeNameEntryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NodeNameEntry")
+		case "name":
+			out.Values[i] = ec._NodeNameEntry_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "at":
+			out.Values[i] = ec._NodeNameEntry_at(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kind":
+			out.Values[i] = ec._NodeNameEntry_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -52591,6 +61950,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "nodeNameHistory":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_nodeNameHistory(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "textFile":
 			field := field
 
@@ -53405,6 +62786,226 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "autoRules":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_autoRules(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "autoRuleRuns":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_autoRuleRuns(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "previewAutoRule":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_previewAutoRule(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "myAccount":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_myAccount(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "myAuditLog":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_myAuditLog(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "adminSiteSettings":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_adminSiteSettings(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "adminUserList":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_adminUserList(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "adminUserDetail":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_adminUserDetail(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "adminUsage":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_adminUsage(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "adminAuditLog":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_adminAuditLog(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -53901,6 +63502,162 @@ func (ec *executionContext) _ShareVisitStats(ctx context.Context, sel ast.Select
 		case "lastVisitKind":
 			out.Values[i] = ec._ShareVisitStats_lastVisitKind(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var siteSettingsImplementors = []string{"SiteSettings"}
+
+func (ec *executionContext) _SiteSettings(ctx context.Context, sel ast.SelectionSet, obj *SiteSettings) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, siteSettingsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SiteSettings")
+		case "autoRename":
+			out.Values[i] = ec._SiteSettings_autoRename(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiDescribe":
+			out.Values[i] = ec._SiteSettings_aiDescribe(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var siteUsageImplementors = []string{"SiteUsage"}
+
+func (ec *executionContext) _SiteUsage(ctx context.Context, sel ast.SelectionSet, obj *SiteUsage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, siteUsageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SiteUsage")
+		case "userCount":
+			out.Values[i] = ec._SiteUsage_userCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "disabledCount":
+			out.Values[i] = ec._SiteUsage_disabledCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "adminCount":
+			out.Values[i] = ec._SiteUsage_adminCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "quotaBytes":
+			out.Values[i] = ec._SiteUsage_quotaBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "usedBytes":
+			out.Values[i] = ec._SiteUsage_usedBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "blobBytes":
+			out.Values[i] = ec._SiteUsage_blobBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fileCount":
+			out.Values[i] = ec._SiteUsage_fileCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "folderCount":
+			out.Values[i] = ec._SiteUsage_folderCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiDays":
+			out.Values[i] = ec._SiteUsage_aiDays(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiRequests":
+			out.Values[i] = ec._SiteUsage_aiRequests(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiInputTokens":
+			out.Values[i] = ec._SiteUsage_aiInputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiOutputTokens":
+			out.Values[i] = ec._SiteUsage_aiOutputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiCost":
+			out.Values[i] = ec._SiteUsage_aiCost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiByPurpose":
+			out.Values[i] = ec._SiteUsage_aiByPurpose(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "topStorage":
+			out.Values[i] = ec._SiteUsage_topStorage(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "topAi":
+			out.Values[i] = ec._SiteUsage_topAi(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		default:
@@ -54694,6 +64451,64 @@ func (ec *executionContext) _User(ctx context.Context, sel ast.SelectionSet, obj
 	return out
 }
 
+var userAiUsageImplementors = []string{"UserAiUsage"}
+
+func (ec *executionContext) _UserAiUsage(ctx context.Context, sel ast.SelectionSet, obj *UserAiUsage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, userAiUsageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("UserAiUsage")
+		case "user":
+			out.Values[i] = ec._UserAiUsage_user(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requests":
+			out.Values[i] = ec._UserAiUsage_requests(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "inputTokens":
+			out.Values[i] = ec._UserAiUsage_inputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "outputTokens":
+			out.Values[i] = ec._UserAiUsage_outputTokens(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cost":
+			out.Values[i] = ec._UserAiUsage_cost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var __DirectiveImplementors = []string{"__Directive"}
 
 func (ec *executionContext) ___Directive(ctx context.Context, sel ast.SelectionSet, obj *introspection.Directive) graphql.Marshaler {
@@ -55086,6 +64901,16 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) marshalNAccountUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAccountUsage(ctx context.Context, sel ast.SelectionSet, v *AccountUsage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AccountUsage(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNActivity2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐActivityᚄ(ctx context.Context, sel ast.SelectionSet, v []*Activity) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -55294,6 +65119,34 @@ func (ec *executionContext) marshalNAdminUser2ᚖgithubᚗcomᚋyophonᚋgopan�
 	return ec._AdminUser(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNAdminUserDetail2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserDetail(ctx context.Context, sel ast.SelectionSet, v AdminUserDetail) graphql.Marshaler {
+	return ec._AdminUserDetail(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAdminUserDetail2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserDetail(ctx context.Context, sel ast.SelectionSet, v *AdminUserDetail) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AdminUserDetail(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAdminUserPage2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserPage(ctx context.Context, sel ast.SelectionSet, v AdminUserPage) graphql.Marshaler {
+	return ec._AdminUserPage(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAdminUserPage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserPage(ctx context.Context, sel ast.SelectionSet, v *AdminUserPage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AdminUserPage(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNAiCheckResult2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiCheckResult(ctx context.Context, sel ast.SelectionSet, v AiCheckResult) graphql.Marshaler {
 	return ec._AiCheckResult(ctx, sel, &v)
 }
@@ -55486,6 +65339,32 @@ func (ec *executionContext) unmarshalNAiProviderState2githubᚗcomᚋyophonᚋgo
 
 func (ec *executionContext) marshalNAiProviderState2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiProviderState(ctx context.Context, sel ast.SelectionSet, v AiProviderState) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNAiPurposeUsage2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiPurposeUsageᚄ(ctx context.Context, sel ast.SelectionSet, v []*AiPurposeUsage) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAiPurposeUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiPurposeUsage(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAiPurposeUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiPurposeUsage(ctx context.Context, sel ast.SelectionSet, v *AiPurposeUsage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AiPurposeUsage(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNAiRun2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiRun(ctx context.Context, sel ast.SelectionSet, v AiRun) graphql.Marshaler {
@@ -55836,6 +65715,56 @@ func (ec *executionContext) marshalNAssistantPermission2githubᚗcomᚋyophonᚋ
 	return v
 }
 
+func (ec *executionContext) unmarshalNAuditAction2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditAction(ctx context.Context, v any) (AuditAction, error) {
+	var res AuditAction
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAuditAction2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditAction(ctx context.Context, sel ast.SelectionSet, v AuditAction) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNAuditEntry2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditEntryᚄ(ctx context.Context, sel ast.SelectionSet, v []*AuditEntry) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAuditEntry2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditEntry(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAuditEntry2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditEntry(ctx context.Context, sel ast.SelectionSet, v *AuditEntry) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AuditEntry(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAuditPage2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditPage(ctx context.Context, sel ast.SelectionSet, v AuditPage) graphql.Marshaler {
+	return ec._AuditPage(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAuditPage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditPage(ctx context.Context, sel ast.SelectionSet, v *AuditPage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AuditPage(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNAuthPayload2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuthPayload(ctx context.Context, sel ast.SelectionSet, v AuthPayload) graphql.Marshaler {
 	return ec._AuthPayload(ctx, sel, &v)
 }
@@ -55848,6 +65777,105 @@ func (ec *executionContext) marshalNAuthPayload2ᚖgithubᚗcomᚋyophonᚋgopan
 		return graphql.Null
 	}
 	return ec._AuthPayload(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAutoRule2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRule(ctx context.Context, sel ast.SelectionSet, v AutoRule) graphql.Marshaler {
+	return ec._AutoRule(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAutoRule2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleᚄ(ctx context.Context, sel ast.SelectionSet, v []*AutoRule) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAutoRule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRule(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAutoRule2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRule(ctx context.Context, sel ast.SelectionSet, v *AutoRule) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AutoRule(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNAutoRuleInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleInput(ctx context.Context, v any) (AutoRuleInput, error) {
+	res, err := ec.unmarshalInputAutoRuleInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAutoRulePreview2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRulePreview(ctx context.Context, sel ast.SelectionSet, v AutoRulePreview) graphql.Marshaler {
+	return ec._AutoRulePreview(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAutoRulePreview2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRulePreview(ctx context.Context, sel ast.SelectionSet, v *AutoRulePreview) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AutoRulePreview(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAutoRuleRun2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunᚄ(ctx context.Context, sel ast.SelectionSet, v []*AutoRuleRun) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAutoRuleRun2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRun(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAutoRuleRun2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRun(ctx context.Context, sel ast.SelectionSet, v *AutoRuleRun) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AutoRuleRun(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAutoRuleRunPage2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunPage(ctx context.Context, sel ast.SelectionSet, v AutoRuleRunPage) graphql.Marshaler {
+	return ec._AutoRuleRunPage(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAutoRuleRunPage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunPage(ctx context.Context, sel ast.SelectionSet, v *AutoRuleRunPage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AutoRuleRunPage(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNAutoRuleRunStatus2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunStatus(ctx context.Context, v any) (AutoRuleRunStatus, error) {
+	var res AutoRuleRunStatus
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAutoRuleRunStatus2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleRunStatus(ctx context.Context, sel ast.SelectionSet, v AutoRuleRunStatus) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v any) (bool, error) {
@@ -55864,6 +65892,46 @@ func (ec *executionContext) marshalNBoolean2bool(ctx context.Context, sel ast.Se
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) unmarshalNCapability2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapability(ctx context.Context, v any) (Capability, error) {
+	var res Capability
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNCapability2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapability(ctx context.Context, sel ast.SelectionSet, v Capability) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNCapabilityState2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityState(ctx context.Context, sel ast.SelectionSet, v CapabilityState) graphql.Marshaler {
+	return ec._CapabilityState(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNCapabilityState2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityStateᚄ(ctx context.Context, sel ast.SelectionSet, v []*CapabilityState) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNCapabilityState2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityState(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCapabilityState2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐCapabilityState(ctx context.Context, sel ast.SelectionSet, v *CapabilityState) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CapabilityState(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNChatMessage2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐChatMessage(ctx context.Context, sel ast.SelectionSet, v ChatMessage) graphql.Marshaler {
@@ -56983,6 +67051,20 @@ func (ec *executionContext) marshalNMCPAuditEvent2ᚖgithubᚗcomᚋyophonᚋgop
 	return ec._MCPAuditEvent(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNMyAccount2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐMyAccount(ctx context.Context, sel ast.SelectionSet, v MyAccount) graphql.Marshaler {
+	return ec._MyAccount(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNMyAccount2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐMyAccount(ctx context.Context, sel ast.SelectionSet, v *MyAccount) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._MyAccount(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNNode2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNode(ctx context.Context, sel ast.SelectionSet, v Node) graphql.Marshaler {
 	return ec._Node(ctx, sel, &v)
 }
@@ -57013,6 +67095,30 @@ func (ec *executionContext) marshalNNode2ᚖgithubᚗcomᚋyophonᚋgopanᚋserv
 	return ec._Node(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNNodeDescriptionDraft2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescriptionDraft(ctx context.Context, sel ast.SelectionSet, v NodeDescriptionDraft) graphql.Marshaler {
+	return ec._NodeDescriptionDraft(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNNodeDescriptionDraft2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescriptionDraft(ctx context.Context, sel ast.SelectionSet, v *NodeDescriptionDraft) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._NodeDescriptionDraft(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNNodeDescriptionSource2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescriptionSource(ctx context.Context, v any) (NodeDescriptionSource, error) {
+	var res NodeDescriptionSource
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNNodeDescriptionSource2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescriptionSource(ctx context.Context, sel ast.SelectionSet, v NodeDescriptionSource) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) unmarshalNNodeKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeKind(ctx context.Context, v any) (NodeKind, error) {
 	var res NodeKind
 	err := res.UnmarshalGQL(v)
@@ -57021,6 +67127,32 @@ func (ec *executionContext) unmarshalNNodeKind2githubᚗcomᚋyophonᚋgopanᚋs
 
 func (ec *executionContext) marshalNNodeKind2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeKind(ctx context.Context, sel ast.SelectionSet, v NodeKind) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNNodeNameEntry2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeNameEntryᚄ(ctx context.Context, sel ast.SelectionSet, v []*NodeNameEntry) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNNodeNameEntry2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeNameEntry(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNNodeNameEntry2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeNameEntry(ctx context.Context, sel ast.SelectionSet, v *NodeNameEntry) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._NodeNameEntry(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNNodePage2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodePage(ctx context.Context, sel ast.SelectionSet, v NodePage) graphql.Marshaler {
@@ -57545,6 +67677,39 @@ func (ec *executionContext) marshalNShareVisitStats2ᚖgithubᚗcomᚋyophonᚋg
 	return ec._ShareVisitStats(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNSiteSettings2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteSettings(ctx context.Context, sel ast.SelectionSet, v SiteSettings) graphql.Marshaler {
+	return ec._SiteSettings(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNSiteSettings2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteSettings(ctx context.Context, sel ast.SelectionSet, v *SiteSettings) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SiteSettings(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNSiteSettingsInput2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteSettingsInput(ctx context.Context, v any) (SiteSettingsInput, error) {
+	res, err := ec.unmarshalInputSiteSettingsInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNSiteUsage2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteUsage(ctx context.Context, sel ast.SelectionSet, v SiteUsage) graphql.Marshaler {
+	return ec._SiteUsage(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNSiteUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSiteUsage(ctx context.Context, sel ast.SelectionSet, v *SiteUsage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SiteUsage(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNSpaceCategory2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐSpaceCategoryᚄ(ctx context.Context, sel ast.SelectionSet, v []*SpaceCategory) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -57879,6 +68044,32 @@ func (ec *executionContext) marshalNUser2ᚖgithubᚗcomᚋyophonᚋgopanᚋserv
 	return ec._User(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNUserAiUsage2ᚕᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐUserAiUsageᚄ(ctx context.Context, sel ast.SelectionSet, v []*UserAiUsage) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNUserAiUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐUserAiUsage(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNUserAiUsage2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐUserAiUsage(ctx context.Context, sel ast.SelectionSet, v *UserAiUsage) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._UserAiUsage(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalN__Directive2githubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐDirective(ctx context.Context, sel ast.SelectionSet, v introspection.Directive) graphql.Marshaler {
 	return ec.___Directive(ctx, sel, &v)
 }
@@ -58093,6 +68284,62 @@ func (ec *executionContext) marshalOAdminBackupRun2ᚖgithubᚗcomᚋyophonᚋgo
 	return ec._AdminBackupRun(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalOAdminUserFilter2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserFilter(ctx context.Context, v any) (*AdminUserFilter, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputAdminUserFilter(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalOAdminUserOrder2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserOrder(ctx context.Context, v any) (*AdminUserOrder, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(AdminUserOrder)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAdminUserOrder2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserOrder(ctx context.Context, sel ast.SelectionSet, v *AdminUserOrder) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
+func (ec *executionContext) unmarshalOAdminUserRole2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserRole(ctx context.Context, v any) (*AdminUserRole, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(AdminUserRole)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAdminUserRole2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserRole(ctx context.Context, sel ast.SelectionSet, v *AdminUserRole) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
+func (ec *executionContext) unmarshalOAdminUserStatus2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserStatus(ctx context.Context, v any) (*AdminUserStatus, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(AdminUserStatus)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAdminUserStatus2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAdminUserStatus(ctx context.Context, sel ast.SelectionSet, v *AdminUserStatus) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
 func (ec *executionContext) marshalOAiBalance2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAiBalance(ctx context.Context, sel ast.SelectionSet, v *AiBalance) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -58165,6 +68412,88 @@ func (ec *executionContext) marshalOAiRunStatus2ᚖgithubᚗcomᚋyophonᚋgopan
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) unmarshalOAuditAction2ᚕgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditActionᚄ(ctx context.Context, v any) ([]AuditAction, error) {
+	if v == nil {
+		return nil, nil
+	}
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]AuditAction, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNAuditAction2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditAction(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalOAuditAction2ᚕgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditActionᚄ(ctx context.Context, sel ast.SelectionSet, v []AuditAction) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAuditAction2githubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditAction(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) unmarshalOAuditFilter2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAuditFilter(ctx context.Context, v any) (*AuditFilter, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputAuditFilter(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAutoRuleAssistant2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleAssistant(ctx context.Context, sel ast.SelectionSet, v *AutoRuleAssistant) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AutoRuleAssistant(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOAutoRuleAssistantInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleAssistantInput(ctx context.Context, v any) (*AutoRuleAssistantInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputAutoRuleAssistantInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAutoRuleDescribe2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleDescribe(ctx context.Context, sel ast.SelectionSet, v *AutoRuleDescribe) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AutoRuleDescribe(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOAutoRuleDescribeInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleDescribeInput(ctx context.Context, v any) (*AutoRuleDescribeInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputAutoRuleDescribeInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalOAutoRuleInput2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐAutoRuleInput(ctx context.Context, v any) (*AutoRuleInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputAutoRuleInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) unmarshalOBoolean2bool(ctx context.Context, v any) (bool, error) {
@@ -58396,6 +68725,13 @@ func (ec *executionContext) marshalONode2ᚖgithubᚗcomᚋyophonᚋgopanᚋserv
 		return graphql.Null
 	}
 	return ec._Node(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalONodeDescription2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeDescription(ctx context.Context, sel ast.SelectionSet, v *NodeDescription) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._NodeDescription(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalONodeKind2ᚖgithubᚗcomᚋyophonᚋgopanᚋserverᚋinternalᚋgraphᚐNodeKind(ctx context.Context, v any) (*NodeKind, error) {

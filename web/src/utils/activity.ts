@@ -15,6 +15,7 @@ export type ActorKindValue =
   | 'FEED'
   | 'CLIP'
   | 'SYSTEM'
+  | 'RULE'
 
 export type ActivityActionValue =
   | 'MKDIR'
@@ -67,9 +68,10 @@ export const ACTOR_KINDS: ActorKindValue[] = [
   'FEED',
   'CLIP',
   'SYSTEM',
+  'RULE',
 ]
 
-/** 来源类型的小标签 */
+/** 来源类型的小标签。RULE 是自动规则(doc/49),ref 是规则 id、label 是当时的规则名 */
 export const actorKindLabel: Record<ActorKindValue, string> = {
   WEB: '网页',
   ANDROID: '安卓 App',
@@ -83,6 +85,7 @@ export const actorKindLabel: Record<ActorKindValue, string> = {
   FEED: '订阅',
   CLIP: '剪藏',
   SYSTEM: '系统',
+  RULE: '自动规则',
 }
 
 export const ACTIVITY_ACTIONS: ActivityActionValue[] = [

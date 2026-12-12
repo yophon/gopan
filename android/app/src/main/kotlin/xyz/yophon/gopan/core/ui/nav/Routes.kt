@@ -123,6 +123,14 @@ object Routes {
     @Serializable
     data object Admin
 
+    /** 管理端里一个账号的详情(doc/52) */
+    @Serializable
+    data class AdminUser(val id: String)
+
+    /** 「我的 → 账号与权限」(doc/52):用量、能力、和账号有关的记录 */
+    @Serializable
+    data object MyAccount
+
     /** 站内通知列表(doc/22 三);系统通知点按、底栏角标都进这里 */
     @Serializable
     data object Notifications
@@ -158,6 +166,18 @@ object Routes {
 
     @Serializable
     data object Clips
+
+    // ---- 自动规则(doc/49):「我的」里进 ----
+    @Serializable
+    data object AutoRules
+
+    /** 新建([ruleId] 为 null)或修改一条规则 */
+    @Serializable
+    data class AutoRuleEdit(val ruleId: String? = null)
+
+    /** 执行记录;[ruleId] 为 null = 全部规则,[ruleName] 只是数据回来前的副标题 */
+    @Serializable
+    data class AutoRuleRuns(val ruleId: String? = null, val ruleName: String = "")
 
     /** DeskNote 便签总览(doc/39 八):「我的」进来;长按图标的「快速添加便签」带 [quickAdd],光标直接进快速添加 */
     @Serializable

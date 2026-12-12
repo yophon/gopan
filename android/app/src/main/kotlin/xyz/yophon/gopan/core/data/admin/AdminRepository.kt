@@ -24,6 +24,12 @@ data class AdminUser(
     val quotaBytes: Long,
     val usedBytes: Long,
     val createdAt: String,
+    /** 以下是账号管理(doc/52)的列表、详情才给的;旧接口拿不到时是默认值 */
+    val aiTokensToday: Long = 0,
+    /** 最近一次用登录会话活动的时刻;从没登录过为 null */
+    val lastSeenAt: String? = null,
+    val fileCount: Int = 0,
+    val activeSessions: Int = 0,
 )
 
 @Immutable

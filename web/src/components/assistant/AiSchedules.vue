@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { MoreFilled, Plus } from '@element-plus/icons-vue'
+import { ArrowDown, MoreFilled, Plus } from '@element-plus/icons-vue'
 
 import { getErrorMessage, request } from '@/api/client'
 import { errorText } from '@/api/errors'
@@ -14,6 +14,7 @@ import {
   SetAiScheduleEnabledDocument,
   type AiScheduleFieldsFragment,
 } from '@/api/gen/graphql'
+import { DIGEST_KINDS, digestLabel, type DigestKind } from '@/assistant/digest'
 import { conversationCost } from '@/assistant/models'
 import { isActive, nextRunText, ruleText, statusLabel, statusTone } from '@/assistant/schedules'
 import { formatRelative } from '@/utils/format'
@@ -22,6 +23,7 @@ import AiScheduleForm from './AiScheduleForm.vue'
 /**
  * 助手设置里的「定时任务」(doc/37 二):写一句要做的事和什么时候,到点由服务器跑。
  * 每条:什么时候、下次运行、上次结果和花费;能开关、改、现在跑一次、删、打开上次的对话。
+ * 「从模板建」(doc/50):个人日报、订阅与剪藏摘要,模板建的带个小标签。
  */
 const props = defineProps<{ active: boolean }>()
 const emit = defineEmits<{ (e: 'open-conversation', id: string): void }>()
@@ -43,8 +45,10 @@ const refresh = () => void queryClient.invalidateQueries({ queryKey: ['aiSchedul
 
 const formOpen = ref(false)
 const editing = ref<AiScheduleFieldsFragment | null>(null)
-function add() {
+const template = ref<DigestKind | null>(null)
+function add(kind: DigestKind | null = null) {
   editing.value = null
+  template.value = kind
   formOpen.value = true
 }
 
@@ -63,6 +67,7 @@ async function setOn(s: AiScheduleFieldsFragment, on: boolean) {
 
 async function onCommand(s: AiScheduleFieldsFragment, cmd: string) {
   if (cmd === 'edit') {
+    template.value = null
     editing.value = s
     formOpen.value = true
   } else if (cmd === 'run') {
@@ -104,7 +109,10 @@ const lastText = (s: AiScheduleFieldsFragment) => {
     <p v-if="!available" class="warn">服务器上没装运行环境,定时任务跑不了(要服务器上能「在服务器上运行」)。</p>
     <div v-for="s in list" :key="s.id" class="row" :class="{ off: !s.enabled }">
       <div class="main">
-        <div class="name" :title="s.prompt">{{ s.title }}</div>
+        <div class="name" :title="s.prompt">
+          {{ s.title }}
+          <el-tag v-if="digestLabel(s.prompt)" size="small" type="info" disable-transitions class="tpl">{{ digestLabel(s.prompt) }}</el-tag>
+        </div>
         <div class="meta">
           {{ ruleText(s.rule) }} · 下次 {{ s.enabled ? nextRunText(s.nextRunAt) : '停着' }}
         </div>
@@ -131,11 +139,28 @@ const lastText = (s: AiScheduleFieldsFragment) => {
         </template>
       </el-dropdown>
     </div>
-    <el-button :icon="Plus" :disabled="!available" @click="add">新建</el-button>
+    <div class="adds">
+      <el-button :icon="Plus" :disabled="!available" @click="add()">新建</el-button>
+      <el-dropdown trigger="click" :disabled="!available" @command="(k: DigestKind) => add(k)">
+        <el-button :disabled="!available">
+          从模板建<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="k in DIGEST_KINDS" :key="k.kind" :command="k.kind">
+              <div class="tpl-item">
+                <span>{{ k.title }}</span>
+                <span class="tpl-hint">{{ k.summary }}</span>
+              </div>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+    </div>
     <p class="note">
       到点由服务器跑,每次一段新对话,做完通知你(带这次花了多少);在对话记录里也能把一段对话「设成定时任务」。
     </p>
-    <AiScheduleForm v-model="formOpen" :schedule="editing" @saved="refresh" />
+    <AiScheduleForm v-model="formOpen" :schedule="editing" :template="template" @saved="refresh" />
   </div>
 </template>
 
@@ -180,10 +205,29 @@ const lastText = (s: AiScheduleFieldsFragment) => {
 .el-switch {
   margin: 0 6px;
 }
-.row + .el-button,
-.warn + .el-button,
-.schedules > .el-button:first-child {
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 8px;
+}
+.adds .el-button + .el-dropdown,
+.adds > .el-button {
+  margin-left: 0;
+}
+.tpl {
+  margin-left: 4px;
+  font-weight: normal;
+  vertical-align: 1px;
+}
+.tpl-item {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+}
+.tpl-hint {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 .warn {
   margin: 0 0 6px;

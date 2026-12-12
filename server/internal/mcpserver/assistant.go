@@ -89,9 +89,9 @@ var assistantInternal = map[string]bool{
 	"read_text_file": true, "read_document_text": true, "view_image": true, "write_text_file": true,
 }
 
-// assistantListed tools/list 里列给模型的:能调用,且不是运行时内部用的。
-func assistantListed(p *service.MCPPrincipal, name string) bool {
-	return !assistantInternal[name] && assistantVisible(p, name)
+// assistantListed tools/list 里列给模型的:能调用(模板对话见 digest.go 的 assistantCan),且不是运行时内部用的。
+func assistantListed(ctx context.Context, p *service.MCPPrincipal, name string) bool {
+	return !assistantInternal[name] && assistantCan(ctx, p, name)
 }
 
 // assistantVisible 助手能调用这个工具:不在隐藏表里,且至少有一个 scope 拿得到。
@@ -120,13 +120,15 @@ func assistantToolFilter(next mcp.MethodHandler) mcp.MethodHandler {
 		}
 		p, _ := ctx.Value(principalKey{}).(*service.MCPPrincipal)
 		list, ok := res.(*mcp.ListToolsResult)
-		if p == nil || p.CredentialType != service.CredentialAssistant || !ok {
+		if p == nil || !ok {
 			return res, err
 		}
+		assistant := p.CredentialType == service.CredentialAssistant
 		out := *list
 		out.Tools = make([]*mcp.Tool, 0, len(list.Tools))
 		for _, t := range list.Tools {
-			if assistantListed(p, t.Name) {
+			// 日报 / 摘要模板的工具只给助手(doc/50)
+			if assistant && assistantListed(ctx, p, t.Name) || !assistant && !isDigestTool(t.Name) {
 				out.Tools = append(out.Tools, t)
 			}
 		}

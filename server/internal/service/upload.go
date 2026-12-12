@@ -84,7 +84,8 @@ func (s *Uploads) InitWith(ctx context.Context, owner uuid.UUID, parentID *uuid.
 	if err := s.nodes.ensureFolder(ctx, owner, parentID); err != nil {
 		return nil, err
 	}
-	var target *store.Node // 「替换」要覆盖的同名文件
+	orig := strings.TrimSpace(name) // 上传原名,自动改名之前(名称历史,doc/45)
+	var target *store.Node          // 「替换」要覆盖的同名文件
 	if replace {
 		name = strings.TrimSpace(name)
 		if err := validateName(name); err != nil {
@@ -130,7 +131,7 @@ func (s *Uploads) InitWith(ctx context.Context, owner uuid.UUID, parentID *uuid.
 		if target != nil {
 			n, err = s.replaceBlob(ctx, owner, parentID, name, blob)
 		} else {
-			n, err = s.linkBlob(ctx, owner, parentID, name, blob)
+			n, err = s.linkBlob(ctx, owner, parentID, name, orig, blob, false)
 		}
 		if err != nil {
 			return nil, err
@@ -160,7 +161,7 @@ func (s *Uploads) InitWith(ctx context.Context, owner uuid.UUID, parentID *uuid.
 		Sha256: &sha, Size: size,
 		TargetParent: parentID, TargetName: name,
 		MinioUploadID: uploadID, PartSize: int32(s.partSize),
-		ExpiresAt: tstz(time.Now().Add(s.ttl)),
+		ExpiresAt: tstz(time.Now().Add(s.ttl)), UploadName: &orig,
 	})
 	if err != nil {
 		_ = s.obj.AbortMultipart(context.WithoutCancel(ctx), key, uploadID)
@@ -265,7 +266,7 @@ func (s *Uploads) replaceBlob(ctx context.Context, owner uuid.UUID, parentID *uu
 	existing, err := qtx.GetActiveChildByName(ctx, store.GetActiveChildByNameParams{OwnerID: owner, ParentID: parentID, Name: name})
 	if errors.Is(err, pgx.ErrNoRows) {
 		_ = tx.Rollback(ctx)
-		return s.linkBlob(ctx, owner, parentID, name, blob)
+		return s.linkBlob(ctx, owner, parentID, name, name, blob, true) // 「替换」不自动改名,名字就是原名
 	}
 	if err != nil {
 		return store.Node{}, err
@@ -288,8 +289,24 @@ func (s *Uploads) replaceBlob(ctx context.Context, owner uuid.UUID, parentID *uu
 	return res.Node, nil
 }
 
-// linkBlob 秒传:只建引用。
-func (s *Uploads) linkBlob(ctx context.Context, owner uuid.UUID, parentID *uuid.UUID, name string, blob store.Blob) (store.Node, error) {
+// repickName 名字是在锁住用户行之前挑的(开会话、准备秒传时):定稿时再看一眼,还空着就用它;
+// 被占了(同一个文件夹同时上传同名文件)就从上传原名重新挑,原名不合法时从挑好的名字接着挑。
+// 同一个人的上传定稿都先锁用户行,排着队走,所以这里挑到的名字不会被另一次定稿抢走。
+func repickName(ctx context.Context, q *store.Queries, owner uuid.UUID, parent *uuid.UUID, chosen, orig string) (string, error) {
+	taken, err := q.SiblingNameExists(ctx, store.SiblingNameExistsParams{OwnerID: owner, ParentID: parent, Name: chosen})
+	if err != nil || !taken {
+		return chosen, err
+	}
+	base := strings.TrimSpace(orig)
+	if validateName(base) != nil {
+		base = chosen
+	}
+	return freeName(ctx, q, owner, parent, base)
+}
+
+// linkBlob 秒传:只建引用。orig 是上传原名(自动改名之前,记进名称历史;空 = 不知道)。
+// keepName:「替换」上传,名字不自动改(被占了照旧报 NAME_CONFLICT)。
+func (s *Uploads) linkBlob(ctx context.Context, owner uuid.UUID, parentID *uuid.UUID, name, orig string, blob store.Blob, keepName bool) (store.Node, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return store.Node{}, err
@@ -303,6 +320,12 @@ func (s *Uploads) linkBlob(ctx context.Context, owner uuid.UUID, parentID *uuid.
 	if locked.UsedBytes+blob.Size > locked.QuotaBytes {
 		return store.Node{}, errf("QUOTA_EXCEEDED", "存储配额不足")
 	}
+	// 名字是加锁前挑的:同一个人同时秒传同名文件时,锁住用户行之后再挑一次
+	if !keepName {
+		if name, err = repickName(ctx, qtx, owner, parentID, name, orig); err != nil {
+			return store.Node{}, err
+		}
+	}
 	node, err := qtx.CreateNode(ctx, store.CreateNodeParams{
 		ID: uuid.Must(uuid.NewV7()), OwnerID: owner, ParentID: parentID,
 		Name: name, Kind: "file", BlobID: &blob.ID,
@@ -311,6 +334,9 @@ func (s *Uploads) linkBlob(ctx context.Context, owner uuid.UUID, parentID *uuid.
 		return store.Node{}, errf("NAME_CONFLICT", "同名文件已存在")
 	}
 	if err != nil {
+		return store.Node{}, err
+	}
+	if err := noteUploadName(ctx, qtx, node.ID, orig); err != nil {
 		return store.Node{}, err
 	}
 	if err := qtx.IncrementBlobRef(ctx, blob.ID); err != nil {
@@ -340,7 +366,8 @@ func (s *Uploads) linkBlob(ctx context.Context, owner uuid.UUID, parentID *uuid.
 // 每个文件有个数上限、到期清理,rclone sync 高频覆盖也不会无限堆积);同名文件夹 → 冲突报错。
 // WebDAV/Agent 的新 blob 仍标 pending 并入队 verify_hash,通过后触发派生物。
 // 浏览器则在独立 staging 上先校验,定稿见 browser_upload.go。
-func (s *Uploads) CommitStreamed(ctx context.Context, owner uuid.UUID, parentID *uuid.UUID, name, sha string, size int64, tmpKey string) (*store.Node, error) {
+// orig 是上传原名(新建文件时记进名称历史,doc/45;空 = 不知道原名)。
+func (s *Uploads) CommitStreamed(ctx context.Context, owner uuid.UUID, parentID *uuid.UUID, name, orig, sha string, size int64, tmpKey string) (*store.Node, error) {
 	defer func() { _ = s.obj.Remove(context.WithoutCancel(ctx), tmpKey) }() // 成功失败都清临时对象
 
 	if err := s.nodes.ensureFolder(ctx, owner, parentID); err != nil {
@@ -434,6 +461,9 @@ func (s *Uploads) CommitStreamed(ctx context.Context, owner uuid.UUID, parentID 
 			return nil, errf("NAME_CONFLICT", "目标位置已有同名文件")
 		}
 		if err != nil {
+			return nil, err
+		}
+		if err := noteUploadName(ctx, qtx, node.ID, orig); err != nil {
 			return nil, err
 		}
 		if err := qtx.IncrementBlobRef(ctx, blob.ID); err != nil {

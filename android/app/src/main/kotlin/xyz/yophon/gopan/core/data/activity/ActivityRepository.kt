@@ -26,7 +26,10 @@ import xyz.yophon.gopan.graphql.type.UndoSelection as GqlSelection
 
 /** 改动的来源(与 GraphQL ActorKind 同名;服务端 actor_kind 是它的小写) */
 enum class ActorKind {
-    WEB, ANDROID, WEBDAV, AGENT, IMG, COLLECT, SHARE, JOB, FEED, CLIP, SYSTEM;
+    WEB, ANDROID, WEBDAV, AGENT, IMG, COLLECT, SHARE, JOB, FEED, CLIP, SYSTEM,
+
+    /** 自动规则(doc/49):ref 是规则 id,label 是当时的规则名 */
+    RULE;
 
     companion object {
         /** 大小写都认(GraphQL 是大写,通知目标 id 里是小写);认不出返回 null */

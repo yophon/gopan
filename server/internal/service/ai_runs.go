@@ -600,6 +600,10 @@ func (h *runHost) Approve(ctx context.Context, view json.RawMessage) (string, er
 	r := h.runs
 	h.flushLive()
 	dbctx := context.WithoutCancel(ctx)
+	// 日报 / 摘要模板的对话(doc/50):模板以外的工具 /mcp 本来就拒,不停下等人
+	if DigestSkipApproval(dbctx, r.pool, h.l.user, h.l.conv) {
+		return "deny", nil
+	}
 	if v, err := scanAIRun(r.pool.QueryRow(dbctx, `UPDATE ai_runs SET status = 'waiting', approval = $2 WHERE id = $1 RETURNING `+aiRunCols, h.l.id, []byte(view))); err == nil {
 		r.publishRun(h.l.user, v)
 	}

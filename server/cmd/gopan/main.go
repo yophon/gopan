@@ -102,6 +102,16 @@ func adminCmd(args []string) error {
 	if n == 0 {
 		return fmt.Errorf("用户 %q 不存在(请先注册该账号)", args[1])
 	}
+	// 管理记录(doc/52):从命令行授予,没有操作者账号
+	var id uuid.UUID
+	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE username = $1`, args[1]).Scan(&id); err == nil {
+		if err := service.NewAudit(pool).Record(service.WithAuditVia(ctx, "cli"), service.AuditEvent{
+			Action: service.AuditAdminGrant, TargetID: &id, Summary: "从服务器命令行授予「" + args[1] + "」管理员",
+			Changes: map[string]service.AuditChange{"isAdmin": {To: true}},
+		}); err != nil {
+			fmt.Fprintln(os.Stderr, "管理记录没写进去:", err)
+		}
+	}
 	fmt.Printf("已将 %s 提升为管理员\n", args[1])
 	return nil
 }
@@ -258,6 +268,9 @@ func run() error {
 	uploads.SetPDFRenderer(lookPathOrEmpty(cfg.PdftoppmPath))
 	activities.SetVersions(versions)
 	wk.SetVersions(versions)
+	// 自动规则(doc/49):新上传的文件按规则整理,挂在 worker 的周期任务上;交给助手那步等 aiRuns 建好再接
+	autoRules := service.NewAutoRules(pool, nodes, activities, cfg.Location)
+	wk.SetAutoRules(autoRules)
 	// 助手(doc/33):模型服务与 key、对话记录、助手的权限
 	ai := service.NewAI(pool, admin, cfg.JWTSecret)
 	// 拉模型列表、检查连接、余额这些出站请求:自己的服务挡内网(和转发同一套规则);key 失效、欠费自动停用时发通知(doc/40)
@@ -286,6 +299,15 @@ func run() error {
 	// 定时任务(doc/37 二):到点由 aiRuns 的循环起一轮
 	schedules := service.NewAISchedules(pool, aiRuns, aiChats, notifier)
 	aiRuns.SetSchedules(schedules)
+	autoRules.SetAssistant(aiRuns, aiChats, assistant)
+	// 分账号能力与站点总开关、管理记录(doc/52);文件描述(doc/51)
+	policy := service.NewPolicy(pool)
+	audit := service.NewAudit(pool)
+	admin.SetPool(pool)
+	descriptions := service.NewNodeDescriptions(pool, ai, policy)
+	descriptions.SetImageSource(uploads.BlobImages) // 能看图的模型写描述时给它看图(doc/51)
+	autoRules.SetPolicy(policy)
+	autoRules.SetDescriber(descriptions)
 	go aiRuns.Run(ctx)
 	linksDone := make(chan struct{})
 	go func() { links.Run(ctx); close(linksDone) }()
@@ -295,7 +317,8 @@ func run() error {
 		Media: media, Notify: notifier, Links: links,
 		Activities: activities, Space: space, Feeds: feeds, Clips: clips,
 		Versions: versions, AI: ai, AIChats: aiChats, Assistant: assistant, AIRuns: aiRuns,
-		AIVision: vision, AISchedules: schedules,
+		AIVision: vision, AISchedules: schedules, AutoRules: autoRules,
+		Policy: policy, Audit: audit, Descriptions: descriptions,
 	}})
 
 	mux := http.NewServeMux()
@@ -327,7 +350,8 @@ func run() error {
 	mux.HandleFunc("GET /oauth/authorize", oauthHTTP.Authorize)
 	mux.HandleFunc("POST /oauth/token", oauthHTTP.Token)
 	mux.HandleFunc("POST /oauth/register", oauthHTTP.Register)
-	mux.Handle("/mcp", mcpserver.NewHandler(nodes, uploads, mcpTokens, oauth, packer, packTickets, chats, content, jobs, archives, links, activities, clips, mcpserver.WithAssistant(auth, assistant)))
+	mux.Handle("/mcp", mcpserver.NewHandler(nodes, uploads, mcpTokens, oauth, packer, packTickets, chats, content, jobs, archives, links, activities, clips, mcpserver.WithAssistant(auth, assistant),
+		mcpserver.WithDigest(service.NewAIDigest(pool, uploads))))
 	mux.Handle("/mcp/admin", mcpserver.NewAdminHandler(nodes, mcpTokens, oauth, cfg.DefaultQuota))
 	mux.Handle("GET /mcp-download/{ticket}", httpx.MCPPackHandler(packTickets, packer))
 	mux.Handle("GET /pack", httpx.PackHandler(auth, packer, shares, cfg.TrustedProxies))

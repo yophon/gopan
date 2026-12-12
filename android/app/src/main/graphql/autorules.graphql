@@ -1,0 +1,124 @@
+# 自动规则(doc/49):新上传的文件按规则改名、归档、交给助手。只有登录用户自己用。
+
+fragment AutoRuleFields on AutoRule {
+  id
+  name
+  enabled
+  folderId
+  folderPath
+  extensions
+  namePattern
+  renameTemplate
+  archiveFolderId
+  archiveFolderPath
+  archiveByType
+  assistant {
+    providerId
+    model
+    prompt
+  }
+  enabledAt
+  lastRunAt
+  createdAt
+  updatedAt
+  # 自动改名现在不生效的原因(doc/52);生效或没有模板为 null
+  renameBlocked
+  # AI 描述(doc/51,只填空白);null = 不写
+  describe {
+    providerId
+    model
+  }
+}
+
+fragment AutoRuleRunFields on AutoRuleRun {
+  id
+  ruleId
+  ruleName
+  nodeId
+  status
+  originalName
+  finalName
+  fromPath
+  toPath
+  error
+  attempts
+  batchId
+  aiConversationId
+  aiStatus
+  aiError
+  createdAt
+  finishedAt
+  undoable
+  renameNote
+  describeStatus
+  describeNote
+}
+
+# 按建的先后
+query AutoRules {
+  autoRules {
+    ...AutoRuleFields
+  }
+}
+
+# 新的在前;ruleId 不给 = 全部规则;nextCursor 为 null 表示到底
+query AutoRuleRuns($ruleId: ID, $cursor: String, $limit: Int) {
+  autoRuleRuns(ruleId: $ruleId, cursor: $cursor, limit: $limit) {
+    items {
+      ...AutoRuleRunFields
+    }
+    nextCursor
+  }
+}
+
+# 试运行,什么都不改:给 input 按还没保存的表单算,否则按 ruleId 存着的
+query PreviewAutoRule($nodeId: ID!, $ruleId: ID, $input: AutoRuleInput) {
+  previewAutoRule(nodeId: $nodeId, ruleId: $ruleId, input: $input) {
+    matched
+    reason
+    inFolder
+    fromPath
+    toPath
+    newFolder
+    assistant
+    assistantNote
+    renameNote
+    describe
+    describeNote
+  }
+}
+
+# 新建的一律停用
+mutation CreateAutoRule($input: AutoRuleInput!) {
+  createAutoRule(input: $input) {
+    ...AutoRuleFields
+  }
+}
+
+# 整条替换
+mutation UpdateAutoRule($id: ID!, $input: AutoRuleInput!) {
+  updateAutoRule(id: $id, input: $input) {
+    ...AutoRuleFields
+  }
+}
+
+mutation SetAutoRuleEnabled($id: ID!, $enabled: Boolean!) {
+  setAutoRuleEnabled(id: $id, enabled: $enabled) {
+    ...AutoRuleFields
+  }
+}
+
+mutation DeleteAutoRule($id: ID!) {
+  deleteAutoRule(id: $id)
+}
+
+mutation UndoAutoRuleRun($id: ID!) {
+  undoAutoRuleRun(id: $id) {
+    done
+    failed
+    items {
+      ok
+      reason
+    }
+  }
+}

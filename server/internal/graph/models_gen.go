@@ -12,6 +12,24 @@ import (
 	"github.com/yophon/gopan/server/internal/store"
 )
 
+type AccountUsage struct {
+	QuotaBytes     int64             `json:"quotaBytes"`
+	UsedBytes      int64             `json:"usedBytes"`
+	FileCount      int               `json:"fileCount"`
+	FolderCount    int               `json:"folderCount"`
+	TrashCount     int               `json:"trashCount"`
+	TrashBytes     int64             `json:"trashBytes"`
+	ShareCount     int               `json:"shareCount"`
+	LinkCount      int               `json:"linkCount"`
+	AiDays         int               `json:"aiDays"`
+	AiRequests     int               `json:"aiRequests"`
+	AiInputTokens  int64             `json:"aiInputTokens"`
+	AiOutputTokens int64             `json:"aiOutputTokens"`
+	AiCost         []*AiMoney        `json:"aiCost"`
+	AiTokensToday  int64             `json:"aiTokensToday"`
+	AiByPurpose    []*AiPurposeUsage `json:"aiByPurpose"`
+}
+
 type Activity struct {
 	ID         string         `json:"id"`
 	At         time.Time      `json:"at"`
@@ -134,14 +152,39 @@ type AdminStorage struct {
 }
 
 type AdminUser struct {
-	ID            string    `json:"id"`
-	Username      string    `json:"username"`
-	IsAdmin       bool      `json:"isAdmin"`
-	Disabled      bool      `json:"disabled"`
-	QuotaBytes    int64     `json:"quotaBytes"`
-	UsedBytes     int64     `json:"usedBytes"`
-	AiTokensToday int64     `json:"aiTokensToday"`
-	CreatedAt     time.Time `json:"createdAt"`
+	ID             string     `json:"id"`
+	Username       string     `json:"username"`
+	IsAdmin        bool       `json:"isAdmin"`
+	Disabled       bool       `json:"disabled"`
+	QuotaBytes     int64      `json:"quotaBytes"`
+	UsedBytes      int64      `json:"usedBytes"`
+	AiTokensToday  int64      `json:"aiTokensToday"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	LastSeenAt     *time.Time `json:"lastSeenAt,omitempty"`
+	FileCount      int        `json:"fileCount"`
+	ActiveSessions int        `json:"activeSessions"`
+}
+
+type AdminUserDetail struct {
+	User               *AdminUser         `json:"user"`
+	Usage              *AccountUsage      `json:"usage"`
+	Capabilities       []*CapabilityState `json:"capabilities"`
+	Sessions           []*Session         `json:"sessions"`
+	RecentAudit        []*AuditEntry      `json:"recentAudit"`
+	RevokeAdminBlocked *string            `json:"revokeAdminBlocked,omitempty"`
+}
+
+type AdminUserFilter struct {
+	Q      *string          `json:"q,omitempty"`
+	Role   *AdminUserRole   `json:"role,omitempty"`
+	Status *AdminUserStatus `json:"status,omitempty"`
+	Order  *AdminUserOrder  `json:"order,omitempty"`
+}
+
+type AdminUserPage struct {
+	Items      []*AdminUser `json:"items"`
+	Total      int          `json:"total"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
 }
 
 type AiBalance struct {
@@ -278,6 +321,14 @@ type AiProviderInput struct {
 	Key          *string        `json:"key,omitempty"`
 	DailyTokens  *int64         `json:"dailyTokens,omitempty"`
 	BalanceAlert *float64       `json:"balanceAlert,omitempty"`
+}
+
+type AiPurposeUsage struct {
+	Purpose      string     `json:"purpose"`
+	Requests     int        `json:"requests"`
+	InputTokens  int64      `json:"inputTokens"`
+	OutputTokens int64      `json:"outputTokens"`
+	Cost         []*AiMoney `json:"cost"`
 }
 
 type AiRun struct {
@@ -443,9 +494,146 @@ type AssistantGroupInput struct {
 	Permission AssistantPermission `json:"permission"`
 }
 
+type AuditEntry struct {
+	ID         string      `json:"id"`
+	At         time.Time   `json:"at"`
+	ActorID    *string     `json:"actorId,omitempty"`
+	ActorName  string      `json:"actorName"`
+	Via        string      `json:"via"`
+	Action     AuditAction `json:"action"`
+	TargetKind string      `json:"targetKind"`
+	TargetID   *string     `json:"targetId,omitempty"`
+	TargetName string      `json:"targetName"`
+	Changes    string      `json:"changes"`
+	Summary    string      `json:"summary"`
+	IP         string      `json:"ip"`
+}
+
+type AuditFilter struct {
+	ActorID  *string       `json:"actorId,omitempty"`
+	TargetID *string       `json:"targetId,omitempty"`
+	Actions  []AuditAction `json:"actions,omitempty"`
+	After    *time.Time    `json:"after,omitempty"`
+	Before   *time.Time    `json:"before,omitempty"`
+	Q        *string       `json:"q,omitempty"`
+}
+
+type AuditPage struct {
+	Items      []*AuditEntry `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
 type AuthPayload struct {
 	AccessToken string `json:"accessToken"`
 	User        *User  `json:"user"`
+}
+
+type AutoRule struct {
+	ID                string             `json:"id"`
+	Name              string             `json:"name"`
+	Enabled           bool               `json:"enabled"`
+	FolderID          *string            `json:"folderId,omitempty"`
+	FolderPath        *string            `json:"folderPath,omitempty"`
+	Extensions        []string           `json:"extensions"`
+	NamePattern       string             `json:"namePattern"`
+	RenameTemplate    string             `json:"renameTemplate"`
+	ArchiveFolderID   *string            `json:"archiveFolderId,omitempty"`
+	ArchiveFolderPath *string            `json:"archiveFolderPath,omitempty"`
+	ArchiveByType     bool               `json:"archiveByType"`
+	Assistant         *AutoRuleAssistant `json:"assistant,omitempty"`
+	EnabledAt         *time.Time         `json:"enabledAt,omitempty"`
+	LastRunAt         *time.Time         `json:"lastRunAt,omitempty"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	UpdatedAt         time.Time          `json:"updatedAt"`
+	RenameBlocked     *string            `json:"renameBlocked,omitempty"`
+	Describe          *AutoRuleDescribe  `json:"describe,omitempty"`
+}
+
+type AutoRuleAssistant struct {
+	ProviderID *string `json:"providerId,omitempty"`
+	Model      string  `json:"model"`
+	Prompt     string  `json:"prompt"`
+}
+
+type AutoRuleAssistantInput struct {
+	ProviderID string `json:"providerId"`
+	Model      string `json:"model"`
+	Prompt     string `json:"prompt"`
+}
+
+type AutoRuleDescribe struct {
+	ProviderID *string `json:"providerId,omitempty"`
+	Model      string  `json:"model"`
+}
+
+type AutoRuleDescribeInput struct {
+	ProviderID string `json:"providerId"`
+	Model      string `json:"model"`
+}
+
+type AutoRuleInput struct {
+	Name            string                  `json:"name"`
+	FolderID        string                  `json:"folderId"`
+	Extensions      []string                `json:"extensions,omitempty"`
+	NamePattern     *string                 `json:"namePattern,omitempty"`
+	RenameTemplate  *string                 `json:"renameTemplate,omitempty"`
+	ArchiveFolderID *string                 `json:"archiveFolderId,omitempty"`
+	ArchiveByType   *bool                   `json:"archiveByType,omitempty"`
+	Assistant       *AutoRuleAssistantInput `json:"assistant,omitempty"`
+	Describe        *AutoRuleDescribeInput  `json:"describe,omitempty"`
+}
+
+type AutoRulePreview struct {
+	Matched       bool    `json:"matched"`
+	Reason        *string `json:"reason,omitempty"`
+	InFolder      bool    `json:"inFolder"`
+	FromPath      string  `json:"fromPath"`
+	ToPath        string  `json:"toPath"`
+	NewFolder     *string `json:"newFolder,omitempty"`
+	Assistant     bool    `json:"assistant"`
+	AssistantNote *string `json:"assistantNote,omitempty"`
+	RenameNote    *string `json:"renameNote,omitempty"`
+	Describe      bool    `json:"describe"`
+	DescribeNote  *string `json:"describeNote,omitempty"`
+}
+
+type AutoRuleRun struct {
+	ID               string            `json:"id"`
+	RuleID           string            `json:"ruleId"`
+	RuleName         string            `json:"ruleName"`
+	NodeID           string            `json:"nodeId"`
+	Status           AutoRuleRunStatus `json:"status"`
+	OriginalName     string            `json:"originalName"`
+	FinalName        string            `json:"finalName"`
+	FromPath         string            `json:"fromPath"`
+	ToPath           string            `json:"toPath"`
+	Error            *string           `json:"error,omitempty"`
+	Attempts         int               `json:"attempts"`
+	BatchID          *string           `json:"batchId,omitempty"`
+	AiConversationID *string           `json:"aiConversationId,omitempty"`
+	AiStatus         *string           `json:"aiStatus,omitempty"`
+	AiError          *string           `json:"aiError,omitempty"`
+	CreatedAt        time.Time         `json:"createdAt"`
+	FinishedAt       *time.Time        `json:"finishedAt,omitempty"`
+	Undoable         bool              `json:"undoable"`
+	RenameNote       *string           `json:"renameNote,omitempty"`
+	DescribeStatus   *string           `json:"describeStatus,omitempty"`
+	DescribeNote     *string           `json:"describeNote,omitempty"`
+}
+
+type AutoRuleRunPage struct {
+	Items      []*AutoRuleRun `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+type CapabilityState struct {
+	Key            Capability `json:"key"`
+	Label          string     `json:"label"`
+	SiteEnabled    bool       `json:"siteEnabled"`
+	AccountAllowed bool       `json:"accountAllowed"`
+	SelfEnabled    *bool      `json:"selfEnabled,omitempty"`
+	Effective      bool       `json:"effective"`
+	Reason         string     `json:"reason"`
 }
 
 type ChatMessage struct {
@@ -906,28 +1094,39 @@ type MCPAuditEvent struct {
 type Mutation struct {
 }
 
+type MyAccount struct {
+	Username     string             `json:"username"`
+	IsAdmin      bool               `json:"isAdmin"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	Usage        *AccountUsage      `json:"usage"`
+	Capabilities []*CapabilityState `json:"capabilities"`
+}
+
 type Node struct {
-	ID           string        `json:"id"`
-	ParentID     *string       `json:"parentId,omitempty"`
-	Name         string        `json:"name"`
-	Kind         NodeKind      `json:"kind"`
-	Size         *int64        `json:"size,omitempty"`
-	Mime         *string       `json:"mime,omitempty"`
-	Sha256       *string       `json:"sha256,omitempty"`
-	CreatedAt    time.Time     `json:"createdAt"`
-	UpdatedAt    time.Time     `json:"updatedAt"`
-	DeletedAt    *time.Time    `json:"deletedAt,omitempty"`
-	PurgeAt      *time.Time    `json:"purgeAt,omitempty"`
-	Preview      *PreviewInfo  `json:"preview"`
-	DownloadURL  *string       `json:"downloadUrl,omitempty"`
-	StreamURL    *string       `json:"streamUrl,omitempty"`
-	SubtreeBytes *int64        `json:"subtreeBytes,omitempty"`
-	SubtreeCount *int64        `json:"subtreeCount,omitempty"`
-	StatsStale   *bool         `json:"statsStale,omitempty"`
-	PlayProgress *PlayProgress `json:"playProgress,omitempty"`
-	Path         *string       `json:"path,omitempty"`
-	Starred      bool          `json:"starred"`
-	OpenedAt     *time.Time    `json:"openedAt,omitempty"`
+	ID             string           `json:"id"`
+	ParentID       *string          `json:"parentId,omitempty"`
+	Name           string           `json:"name"`
+	Kind           NodeKind         `json:"kind"`
+	Size           *int64           `json:"size,omitempty"`
+	Mime           *string          `json:"mime,omitempty"`
+	Sha256         *string          `json:"sha256,omitempty"`
+	CreatedAt      time.Time        `json:"createdAt"`
+	UpdatedAt      time.Time        `json:"updatedAt"`
+	DeletedAt      *time.Time       `json:"deletedAt,omitempty"`
+	PurgeAt        *time.Time       `json:"purgeAt,omitempty"`
+	Preview        *PreviewInfo     `json:"preview"`
+	DownloadURL    *string          `json:"downloadUrl,omitempty"`
+	StreamURL      *string          `json:"streamUrl,omitempty"`
+	SubtreeBytes   *int64           `json:"subtreeBytes,omitempty"`
+	SubtreeCount   *int64           `json:"subtreeCount,omitempty"`
+	StatsStale     *bool            `json:"statsStale,omitempty"`
+	PlayProgress   *PlayProgress    `json:"playProgress,omitempty"`
+	Path           *string          `json:"path,omitempty"`
+	Starred        bool             `json:"starred"`
+	OpenedAt       *time.Time       `json:"openedAt,omitempty"`
+	FormerName     *string          `json:"formerName,omitempty"`
+	Description    *NodeDescription `json:"description,omitempty"`
+	DescriptionHit *string          `json:"descriptionHit,omitempty"`
 	// 由列表转换器置位:preview 走零查询乐观路径
 	InList bool `json:"-"`
 	// 「最近」列表顺带查出的进度:列表路径也能给 playProgress
@@ -936,6 +1135,29 @@ type Node struct {
 	OpenedAtRaw *time.Time `json:"-"`
 	// 由转换器置位;starred / openedAt 字段 resolver 按身份决定给不给
 	StarredAt *time.Time `json:"-"`
+}
+
+type NodeDescription struct {
+	Text      string                `json:"text"`
+	Source    NodeDescriptionSource `json:"source"`
+	AiModel   *string               `json:"aiModel,omitempty"`
+	UpdatedAt time.Time             `json:"updatedAt"`
+}
+
+type NodeDescriptionDraft struct {
+	Text         string   `json:"text"`
+	ProviderID   string   `json:"providerId"`
+	Model        string   `json:"model"`
+	Basis        string   `json:"basis"`
+	InputTokens  int64    `json:"inputTokens"`
+	OutputTokens int64    `json:"outputTokens"`
+	Cost         *AiMoney `json:"cost,omitempty"`
+}
+
+type NodeNameEntry struct {
+	Name string    `json:"name"`
+	At   time.Time `json:"at"`
+	Kind string    `json:"kind"`
 }
 
 type NodePage struct {
@@ -1155,6 +1377,35 @@ type ShareVisitStats struct {
 	LastVisitKind *string    `json:"lastVisitKind,omitempty"`
 }
 
+type SiteSettings struct {
+	AutoRename bool `json:"autoRename"`
+	AiDescribe bool `json:"aiDescribe"`
+}
+
+type SiteSettingsInput struct {
+	AutoRename *bool `json:"autoRename,omitempty"`
+	AiDescribe *bool `json:"aiDescribe,omitempty"`
+}
+
+type SiteUsage struct {
+	UserCount      int               `json:"userCount"`
+	DisabledCount  int               `json:"disabledCount"`
+	AdminCount     int               `json:"adminCount"`
+	QuotaBytes     int64             `json:"quotaBytes"`
+	UsedBytes      int64             `json:"usedBytes"`
+	BlobBytes      int64             `json:"blobBytes"`
+	FileCount      int               `json:"fileCount"`
+	FolderCount    int               `json:"folderCount"`
+	AiDays         int               `json:"aiDays"`
+	AiRequests     int               `json:"aiRequests"`
+	AiInputTokens  int64             `json:"aiInputTokens"`
+	AiOutputTokens int64             `json:"aiOutputTokens"`
+	AiCost         []*AiMoney        `json:"aiCost"`
+	AiByPurpose    []*AiPurposeUsage `json:"aiByPurpose"`
+	TopStorage     []*AdminUser      `json:"topStorage"`
+	TopAi          []*UserAiUsage    `json:"topAi"`
+}
+
 type SpaceCategory struct {
 	Category FileCategory `json:"category"`
 	Files    int64        `json:"files"`
@@ -1258,6 +1509,14 @@ type User struct {
 	UnreadNotifications int    `json:"unreadNotifications"`
 }
 
+type UserAiUsage struct {
+	User         *AdminUser `json:"user"`
+	Requests     int        `json:"requests"`
+	InputTokens  int64      `json:"inputTokens"`
+	OutputTokens int64      `json:"outputTokens"`
+	Cost         []*AiMoney `json:"cost"`
+}
+
 type ActivityAction string
 
 const (
@@ -1344,6 +1603,7 @@ const (
 	ActorKindFeed      ActorKind = "FEED"
 	ActorKindClip      ActorKind = "CLIP"
 	ActorKindSystem    ActorKind = "SYSTEM"
+	ActorKindRule      ActorKind = "RULE"
 )
 
 var AllActorKind = []ActorKind{
@@ -1359,11 +1619,12 @@ var AllActorKind = []ActorKind{
 	ActorKindFeed,
 	ActorKindClip,
 	ActorKindSystem,
+	ActorKindRule,
 }
 
 func (e ActorKind) IsValid() bool {
 	switch e {
-	case ActorKindWeb, ActorKindAndroid, ActorKindWebdav, ActorKindAgent, ActorKindAssistant, ActorKindImg, ActorKindCollect, ActorKindShare, ActorKindJob, ActorKindFeed, ActorKindClip, ActorKindSystem:
+	case ActorKindWeb, ActorKindAndroid, ActorKindWebdav, ActorKindAgent, ActorKindAssistant, ActorKindImg, ActorKindCollect, ActorKindShare, ActorKindJob, ActorKindFeed, ActorKindClip, ActorKindSystem, ActorKindRule:
 		return true
 	}
 	return false
@@ -1399,6 +1660,177 @@ func (e *ActorKind) UnmarshalJSON(b []byte) error {
 }
 
 func (e ActorKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type AdminUserOrder string
+
+const (
+	AdminUserOrderCreated  AdminUserOrder = "CREATED"
+	AdminUserOrderUsername AdminUserOrder = "USERNAME"
+	AdminUserOrderUsed     AdminUserOrder = "USED"
+	AdminUserOrderLastSeen AdminUserOrder = "LAST_SEEN"
+	AdminUserOrderAiTokens AdminUserOrder = "AI_TOKENS"
+)
+
+var AllAdminUserOrder = []AdminUserOrder{
+	AdminUserOrderCreated,
+	AdminUserOrderUsername,
+	AdminUserOrderUsed,
+	AdminUserOrderLastSeen,
+	AdminUserOrderAiTokens,
+}
+
+func (e AdminUserOrder) IsValid() bool {
+	switch e {
+	case AdminUserOrderCreated, AdminUserOrderUsername, AdminUserOrderUsed, AdminUserOrderLastSeen, AdminUserOrderAiTokens:
+		return true
+	}
+	return false
+}
+
+func (e AdminUserOrder) String() string {
+	return string(e)
+}
+
+func (e *AdminUserOrder) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AdminUserOrder(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AdminUserOrder", str)
+	}
+	return nil
+}
+
+func (e AdminUserOrder) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AdminUserOrder) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AdminUserOrder) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type AdminUserRole string
+
+const (
+	AdminUserRoleAdmin AdminUserRole = "ADMIN"
+	AdminUserRoleUser  AdminUserRole = "USER"
+)
+
+var AllAdminUserRole = []AdminUserRole{
+	AdminUserRoleAdmin,
+	AdminUserRoleUser,
+}
+
+func (e AdminUserRole) IsValid() bool {
+	switch e {
+	case AdminUserRoleAdmin, AdminUserRoleUser:
+		return true
+	}
+	return false
+}
+
+func (e AdminUserRole) String() string {
+	return string(e)
+}
+
+func (e *AdminUserRole) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AdminUserRole(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AdminUserRole", str)
+	}
+	return nil
+}
+
+func (e AdminUserRole) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AdminUserRole) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AdminUserRole) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type AdminUserStatus string
+
+const (
+	AdminUserStatusActive   AdminUserStatus = "ACTIVE"
+	AdminUserStatusDisabled AdminUserStatus = "DISABLED"
+)
+
+var AllAdminUserStatus = []AdminUserStatus{
+	AdminUserStatusActive,
+	AdminUserStatusDisabled,
+}
+
+func (e AdminUserStatus) IsValid() bool {
+	switch e {
+	case AdminUserStatusActive, AdminUserStatusDisabled:
+		return true
+	}
+	return false
+}
+
+func (e AdminUserStatus) String() string {
+	return string(e)
+}
+
+func (e *AdminUserStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AdminUserStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AdminUserStatus", str)
+	}
+	return nil
+}
+
+func (e AdminUserStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AdminUserStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AdminUserStatus) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil
@@ -1868,6 +2300,209 @@ func (e AssistantPermission) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+type AuditAction string
+
+const (
+	AuditActionUserCreate         AuditAction = "USER_CREATE"
+	AuditActionUserDisable        AuditAction = "USER_DISABLE"
+	AuditActionUserEnable         AuditAction = "USER_ENABLE"
+	AuditActionUserQuota          AuditAction = "USER_QUOTA"
+	AuditActionUserPasswordReset  AuditAction = "USER_PASSWORD_RESET"
+	AuditActionAdminGrant         AuditAction = "ADMIN_GRANT"
+	AuditActionAdminRevoke        AuditAction = "ADMIN_REVOKE"
+	AuditActionCapabilitySet      AuditAction = "CAPABILITY_SET"
+	AuditActionSessionRevoke      AuditAction = "SESSION_REVOKE"
+	AuditActionSessionRevokeAll   AuditAction = "SESSION_REVOKE_ALL"
+	AuditActionSiteSettings       AuditAction = "SITE_SETTINGS"
+	AuditActionAiProvider         AuditAction = "AI_PROVIDER"
+	AuditActionAiSiteSettings     AuditAction = "AI_SITE_SETTINGS"
+	AuditActionLinkAdmin          AuditAction = "LINK_ADMIN"
+	AuditActionTasksRetry         AuditAction = "TASKS_RETRY"
+	AuditActionSelfCapability     AuditAction = "SELF_CAPABILITY"
+	AuditActionSelfPasswordChange AuditAction = "SELF_PASSWORD_CHANGE"
+	AuditActionSelfSessionRevoke  AuditAction = "SELF_SESSION_REVOKE"
+)
+
+var AllAuditAction = []AuditAction{
+	AuditActionUserCreate,
+	AuditActionUserDisable,
+	AuditActionUserEnable,
+	AuditActionUserQuota,
+	AuditActionUserPasswordReset,
+	AuditActionAdminGrant,
+	AuditActionAdminRevoke,
+	AuditActionCapabilitySet,
+	AuditActionSessionRevoke,
+	AuditActionSessionRevokeAll,
+	AuditActionSiteSettings,
+	AuditActionAiProvider,
+	AuditActionAiSiteSettings,
+	AuditActionLinkAdmin,
+	AuditActionTasksRetry,
+	AuditActionSelfCapability,
+	AuditActionSelfPasswordChange,
+	AuditActionSelfSessionRevoke,
+}
+
+func (e AuditAction) IsValid() bool {
+	switch e {
+	case AuditActionUserCreate, AuditActionUserDisable, AuditActionUserEnable, AuditActionUserQuota, AuditActionUserPasswordReset, AuditActionAdminGrant, AuditActionAdminRevoke, AuditActionCapabilitySet, AuditActionSessionRevoke, AuditActionSessionRevokeAll, AuditActionSiteSettings, AuditActionAiProvider, AuditActionAiSiteSettings, AuditActionLinkAdmin, AuditActionTasksRetry, AuditActionSelfCapability, AuditActionSelfPasswordChange, AuditActionSelfSessionRevoke:
+		return true
+	}
+	return false
+}
+
+func (e AuditAction) String() string {
+	return string(e)
+}
+
+func (e *AuditAction) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AuditAction(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AuditAction", str)
+	}
+	return nil
+}
+
+func (e AuditAction) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AuditAction) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AuditAction) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type AutoRuleRunStatus string
+
+const (
+	AutoRuleRunStatusPending AutoRuleRunStatus = "PENDING"
+	AutoRuleRunStatusDone    AutoRuleRunStatus = "DONE"
+	AutoRuleRunStatusFailed  AutoRuleRunStatus = "FAILED"
+	AutoRuleRunStatusSkipped AutoRuleRunStatus = "SKIPPED"
+	AutoRuleRunStatusUndone  AutoRuleRunStatus = "UNDONE"
+)
+
+var AllAutoRuleRunStatus = []AutoRuleRunStatus{
+	AutoRuleRunStatusPending,
+	AutoRuleRunStatusDone,
+	AutoRuleRunStatusFailed,
+	AutoRuleRunStatusSkipped,
+	AutoRuleRunStatusUndone,
+}
+
+func (e AutoRuleRunStatus) IsValid() bool {
+	switch e {
+	case AutoRuleRunStatusPending, AutoRuleRunStatusDone, AutoRuleRunStatusFailed, AutoRuleRunStatusSkipped, AutoRuleRunStatusUndone:
+		return true
+	}
+	return false
+}
+
+func (e AutoRuleRunStatus) String() string {
+	return string(e)
+}
+
+func (e *AutoRuleRunStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AutoRuleRunStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AutoRuleRunStatus", str)
+	}
+	return nil
+}
+
+func (e AutoRuleRunStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AutoRuleRunStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AutoRuleRunStatus) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type Capability string
+
+const (
+	CapabilityAutoRename Capability = "AUTO_RENAME"
+	CapabilityAiDescribe Capability = "AI_DESCRIBE"
+)
+
+var AllCapability = []Capability{
+	CapabilityAutoRename,
+	CapabilityAiDescribe,
+}
+
+func (e Capability) IsValid() bool {
+	switch e {
+	case CapabilityAutoRename, CapabilityAiDescribe:
+		return true
+	}
+	return false
+}
+
+func (e Capability) String() string {
+	return string(e)
+}
+
+func (e *Capability) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = Capability(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid Capability", str)
+	}
+	return nil
+}
+
+func (e Capability) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *Capability) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e Capability) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 type FeedItemState string
 
 const (
@@ -2278,6 +2913,61 @@ func (e *LinkStatus) UnmarshalJSON(b []byte) error {
 }
 
 func (e LinkStatus) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type NodeDescriptionSource string
+
+const (
+	NodeDescriptionSourceManual NodeDescriptionSource = "MANUAL"
+	NodeDescriptionSourceAi     NodeDescriptionSource = "AI"
+)
+
+var AllNodeDescriptionSource = []NodeDescriptionSource{
+	NodeDescriptionSourceManual,
+	NodeDescriptionSourceAi,
+}
+
+func (e NodeDescriptionSource) IsValid() bool {
+	switch e {
+	case NodeDescriptionSourceManual, NodeDescriptionSourceAi:
+		return true
+	}
+	return false
+}
+
+func (e NodeDescriptionSource) String() string {
+	return string(e)
+}
+
+func (e *NodeDescriptionSource) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = NodeDescriptionSource(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid NodeDescriptionSource", str)
+	}
+	return nil
+}
+
+func (e NodeDescriptionSource) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *NodeDescriptionSource) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e NodeDescriptionSource) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

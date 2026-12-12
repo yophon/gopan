@@ -57,7 +57,7 @@ const createShareUploadSession = `-- name: CreateShareUploadSession :one
 INSERT INTO upload_sessions (id, owner_id, size, target_parent, target_name, minio_upload_id, part_size,
     expires_at, object_key, share_id, actor)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id
+RETURNING id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name
 `
 
 type CreateShareUploadSessionParams struct {
@@ -110,6 +110,7 @@ func (q *Queries) CreateShareUploadSession(ctx context.Context, arg CreateShareU
 		&i.Actor,
 		&i.ReplaceExisting,
 		&i.ShareID,
+		&i.UploadName,
 	)
 	return i, err
 }
@@ -230,7 +231,7 @@ func (q *Queries) GetShareByToken(ctx context.Context, token string) (GetShareBy
 }
 
 const getShareUploadSession = `-- name: GetShareUploadSession :one
-SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id FROM upload_sessions WHERE id = $1 AND share_id = $2
+SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name FROM upload_sessions WHERE id = $1 AND share_id = $2
 `
 
 type GetShareUploadSessionParams struct {
@@ -263,6 +264,7 @@ func (q *Queries) GetShareUploadSession(ctx context.Context, arg GetShareUploadS
 		&i.Actor,
 		&i.ReplaceExisting,
 		&i.ShareID,
+		&i.UploadName,
 	)
 	return i, err
 }

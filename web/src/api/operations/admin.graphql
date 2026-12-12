@@ -96,3 +96,149 @@ query AdminBackup {
     }
   }
 }
+
+# ---------- 账号、权限、用量与管理记录(doc/52) ----------
+
+fragment AdminUserRow on AdminUser {
+  id
+  username
+  isAdmin
+  disabled
+  quotaBytes
+  usedBytes
+  aiTokensToday
+  createdAt
+  lastSeenAt
+  fileCount
+  activeSessions
+}
+
+query AdminSiteSettings {
+  adminSiteSettings {
+    autoRename
+    aiDescribe
+  }
+}
+
+mutation AdminSetSiteSettings($input: SiteSettingsInput!) {
+  adminSetSiteSettings(input: $input) {
+    autoRename
+    aiDescribe
+  }
+}
+
+query AdminUserList($filter: AdminUserFilter, $cursor: String, $limit: Int) {
+  adminUserList(filter: $filter, cursor: $cursor, limit: $limit) {
+    items {
+      ...AdminUserRow
+    }
+    total
+    nextCursor
+  }
+}
+
+query AdminUserDetail($id: ID!) {
+  adminUserDetail(id: $id) {
+    user {
+      ...AdminUserRow
+    }
+    usage {
+      ...AccountUsageFields
+    }
+    capabilities {
+      ...CapabilityFields
+    }
+    sessions {
+      familyId
+      userAgent
+      ip
+      createdAt
+      lastSeenAt
+      revokedAt
+      active
+      current
+    }
+    recentAudit {
+      ...AuditEntryFields
+    }
+    revokeAdminBlocked
+  }
+}
+
+query AdminUsage($days: Int) {
+  adminUsage(days: $days) {
+    userCount
+    disabledCount
+    adminCount
+    quotaBytes
+    usedBytes
+    blobBytes
+    fileCount
+    folderCount
+    aiDays
+    aiRequests
+    aiInputTokens
+    aiOutputTokens
+    aiCost {
+      amount
+      currency
+    }
+    aiByPurpose {
+      purpose
+      requests
+      inputTokens
+      outputTokens
+      cost {
+        amount
+        currency
+      }
+    }
+    topStorage {
+      ...AdminUserRow
+    }
+    topAi {
+      user {
+        id
+        username
+        isAdmin
+        disabled
+      }
+      requests
+      inputTokens
+      outputTokens
+      cost {
+        amount
+        currency
+      }
+    }
+  }
+}
+
+query AdminAuditLog($filter: AuditFilter, $cursor: String, $limit: Int) {
+  adminAuditLog(filter: $filter, cursor: $cursor, limit: $limit) {
+    items {
+      ...AuditEntryFields
+    }
+    nextCursor
+  }
+}
+
+mutation AdminSetAdmin($userId: ID!, $admin: Boolean!) {
+  adminSetAdmin(userId: $userId, admin: $admin) {
+    ...AdminUserRow
+  }
+}
+
+mutation AdminSetCapability($userId: ID!, $key: Capability!, $allowed: Boolean!) {
+  adminSetCapability(userId: $userId, key: $key, allowed: $allowed) {
+    ...CapabilityFields
+  }
+}
+
+mutation AdminRevokeSession($userId: ID!, $familyId: ID!) {
+  adminRevokeSession(userId: $userId, familyId: $familyId)
+}
+
+mutation AdminRevokeAllSessions($userId: ID!) {
+  adminRevokeAllSessions(userId: $userId)
+}

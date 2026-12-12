@@ -128,7 +128,7 @@ func TestCommitStreamed(t *testing.T) {
 
 	// 新建
 	sha, tmp := put("streamed content")
-	n, err := uploads.CommitStreamed(ctx, owner, nil, "s.txt", sha, 16, tmp)
+	n, err := uploads.CommitStreamed(ctx, owner, nil, "s.txt", "s.txt", sha, 16, tmp)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestCommitStreamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	sha2, tmp2 := put("x")
-	if _, err := uploads.CommitStreamed(ctx, owner, nil, "conflict", sha2, 1, tmp2); err == nil {
+	if _, err := uploads.CommitStreamed(ctx, owner, nil, "conflict", "conflict", sha2, 1, tmp2); err == nil {
 		t.Fatal("同名文件夹应拒")
 	}
 
@@ -155,7 +155,7 @@ func TestCommitStreamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	sha3, tmp3 := put("this is way too large for quota")
-	if _, err := uploads.CommitStreamed(ctx, owner, nil, "big.txt", sha3, 31, tmp3); err == nil {
+	if _, err := uploads.CommitStreamed(ctx, owner, nil, "big.txt", "big.txt", sha3, 31, tmp3); err == nil {
 		t.Fatal("超额应拒")
 	}
 	if rc, err := obj.Open(ctx, tmp3); err == nil {
@@ -168,7 +168,7 @@ func TestCommitStreamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	sha4, tmp4 := put("v2!")
-	if _, err := uploads.CommitStreamed(ctx, owner, nil, "s.txt", sha4, 3, tmp4); err != nil {
+	if _, err := uploads.CommitStreamed(ctx, owner, nil, "s.txt", "s.txt", sha4, 3, tmp4); err != nil {
 		t.Fatalf("覆盖失败:%v", err)
 	}
 	var used int64
@@ -189,7 +189,7 @@ func TestCommitStreamed(t *testing.T) {
 	if sha5 != sha4 {
 		t.Fatal("同内容 sha 应一致")
 	}
-	if _, err := uploads.CommitStreamed(ctx, owner, nil, "s.txt", sha5, 3, tmp5); err != nil {
+	if _, err := uploads.CommitStreamed(ctx, owner, nil, "s.txt", "s.txt", sha5, 3, tmp5); err != nil {
 		t.Fatalf("幂等覆盖失败:%v", err)
 	}
 	nb, _ := q.GetBlobBySha256(ctx, sha4)

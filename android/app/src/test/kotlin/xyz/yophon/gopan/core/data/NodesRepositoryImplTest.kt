@@ -205,6 +205,29 @@ class NodesRepositoryImplTest {
         val item = trash.items.single()
         assertThat(item.deletedAt).isEqualTo("2026-10-01T00:00:00Z")
         assertThat(item.purgeAt).isEqualTo("2026-10-31T00:00:00Z")
+        assertThat(trash.formerNames).isEmpty()
+    }
+
+    @Test
+    fun `search maps formerName per node id and keeps it out of Node`() = runBlocking {
+        handlers["SearchNodes"] = {
+            page(
+                nodeJson("now", "发票-2026.pdf").withFormerName(null),
+                nodeJson("old", "合同-终版.pdf").withFormerName("发票扫描.pdf"),
+                nodeJson("blank", "b.txt").withFormerName(""),
+                nodeJson("plain", "c.txt"),
+                total = 4,
+            )
+        }
+
+        val search = repo.search("发票", null)
+
+        assertThat(requests.last().first).isEqualTo("SearchNodes")
+        assertThat(search.items.map { it.id }).containsExactly("now", "old", "blank", "plain").inOrder()
+        assertThat(search.total).isEqualTo(4)
+        assertThat(search.formerNames).containsExactly("old", "发票扫描.pdf")
+        // Node 本身不带曾用名:名字还是现在的名字
+        assertThat(search.items[1].name).isEqualTo("合同-终版.pdf")
     }
 
     @Test
@@ -357,4 +380,7 @@ class NodesRepositoryImplTest {
         """"preview":{"__typename":"PreviewInfo","kind":"$previewKind","thumbUrl":${thumbUrl.q()}}}"""
 
     private fun String?.q(): String = if (this == null) "null" else "\"$this\""
+
+    /** searchNodes 的结果项多一个 formerName 字段 */
+    private fun String.withFormerName(name: String?): String = dropLast(1) + ""","formerName":${name.q()}}"""
 }

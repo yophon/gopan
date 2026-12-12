@@ -26,6 +26,7 @@ const (
 	ActorFeed      = "feed"
 	ActorClip      = "clip"
 	ActorSystem    = "system"
+	ActorRule      = "rule" // 自动规则(doc/49),Ref 是规则 id,Label 是当时的规则名
 )
 
 // 操作(与 GraphQL ActivityAction 小写同名)。

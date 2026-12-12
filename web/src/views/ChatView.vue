@@ -1,20 +1,27 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { refDebounced, useDocumentVisibility, useEventListener } from '@vueuse/core'
 import {
+  AlarmClock,
   ArrowDown,
   Close,
   DataBoard,
   Delete,
   Document,
+  DocumentAdd,
   DocumentCopy,
   Download,
+  Finished,
   Folder,
   Grid,
   Headset,
+  Link,
+  MagicStick,
   Memo,
+  MoreFilled,
+  Notebook,
   Paperclip,
   Picture,
   Position,
@@ -55,6 +62,7 @@ import {
   MAX_TEXT_BYTES,
   PENDING_PREFIX,
   collapseText,
+  extractLinks,
   groupByDay,
   groupMedia,
   isCollapsible,
@@ -73,11 +81,15 @@ import {
   type ChatMsg,
   type PendingMsg,
 } from '@/utils/chat'
+import { ORGANIZE_MAX_MESSAGES, selectEscape, type OrganizeAction } from '@/utils/chatOrganize'
 import { formatBytes } from '@/utils/format'
 import { randomId } from '@/utils/id'
 import { downloadToComputer } from '@/composables/nodeDownload'
 import { desktopPercent, desktopStatusText, desktopTaskAction, desktopTasks, nativeDownloads } from '@/desktop/transfers'
 import { collectDropped, nativeUploads, uploadViaDesktop, type Handoff } from '@/desktop/handoff'
+
+// 整理(doc/46):用到时才加载(智能整理要连模型)
+const ChatOrganizeDialog = defineAsyncComponent(() => import('@/components/chat/ChatOrganizeDialog.vue'))
 
 // ---------- 会话指针(模块级,upload 完成回调与组件共享) ----------
 
@@ -744,6 +756,8 @@ function isGoneFile(m: ChatMsg): boolean {
 
 function openActions(m: ChatMsg) {
   if (isPendingId(m.id)) return
+  // 多选时长按 / 右键也只是选上或取消
+  if (selecting.value) return toggleSelect(m)
   actionTarget.value = m
 }
 
@@ -780,6 +794,95 @@ function actionDelete() {
   if (m) void confirmDelete(m)
 }
 
+// ---------- 整理(doc/46):转成便签、追加、设提醒、剪藏链接、智能整理;原消息不动 ----------
+
+/** 多选:选几条一起整理。按 id 记着消息本身,搜索、定位换了列表也还在 */
+const selecting = ref(false)
+const selected = ref(new Map<string, ChatMsg>())
+const selectedList = computed(() => [...selected.value.values()])
+const selectedHasLinks = computed(() => selectedList.value.some((m) => !m.node && extractLinks(m.body).length > 0))
+
+function canSelect(m: ChatMsg): boolean {
+  return !isPendingId(m.id) && !isGoneFile(m)
+}
+
+function startSelect(first?: ChatMsg) {
+  selecting.value = true
+  selected.value = new Map(first && canSelect(first) ? [[first.id, first]] : [])
+}
+
+function endSelect() {
+  selecting.value = false
+  organizeMenuOpen.value = false
+  selected.value = new Map()
+}
+
+function toggleSelect(m: ChatMsg) {
+  if (!canSelect(m)) return
+  const next = new Map(selected.value)
+  if (next.has(m.id)) next.delete(m.id)
+  else if (next.size >= ORGANIZE_MAX_MESSAGES) {
+    ElMessage.warning(`一次最多选 ${ORGANIZE_MAX_MESSAGES} 条`)
+    return
+  } else next.set(m.id, m)
+  selected.value = next
+}
+
+/** 多选时点一条就是选上 / 取消:在捕获阶段拦下,里面的链接、文件卡片都不响应 */
+function onSelectClick(e: MouseEvent, m: ChatMsg) {
+  // 发送中 / 发送失败的不能选,它的「重试」「移除」照常能点
+  if (!selecting.value || !canSelect(m)) return
+  e.preventDefault()
+  e.stopPropagation()
+  toggleSelect(m)
+}
+
+const organizeMounted = ref(false)
+const organizeOpen = ref(false)
+const organizeMode = ref<'ai' | OrganizeAction>('ai')
+const organizeMessages = shallowRef<ChatMsg[]>([])
+
+function organize(mode: 'ai' | OrganizeAction, msgs: ChatMsg[] = selectedList.value) {
+  if (!msgs.length) return
+  organizeMode.value = mode
+  organizeMessages.value = msgs
+  organizeMounted.value = true
+  organizeOpen.value = true
+}
+
+function actionOrganize(mode: OrganizeAction) {
+  const m = actionTarget.value
+  actionTarget.value = null
+  if (m) organize(mode, [m])
+}
+
+function actionSelect() {
+  const m = actionTarget.value
+  actionTarget.value = null
+  if (m) startSelect(m)
+}
+
+/** 手机上的「整理」下拉:开着时 Esc 只收下拉,不退出多选 */
+const organizeMenu = ref<{ handleClose: () => void } | null>(null)
+const organizeMenuOpen = ref(false)
+
+// Esc 退出多选(有弹窗、下拉开着时让它们先收)。在捕获阶段看:弹窗 / 下拉自己处理 Esc 之前,它们还算开着
+useEventListener(
+  document,
+  'keydown',
+  (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    const act = selectEscape({
+      selecting: selecting.value,
+      dialogOpen: organizeOpen.value || actionTarget.value !== null,
+      menuOpen: organizeMenuOpen.value,
+    })
+    if (act === 'close-menu') organizeMenu.value?.handleClose()
+    else if (act === 'exit-select') endSelect()
+  },
+  { capture: true },
+)
+
 function timeOf(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
@@ -814,12 +917,21 @@ function timeOf(iso: string): string {
           :disabled="!latestText"
           @click="copyLatest"
         />
+        <el-button
+          text
+          :icon="Finished"
+          :type="selecting ? 'primary' : undefined"
+          :title="selecting ? '退出多选' : '多选整理:转成便签、设提醒、剪藏、智能整理'"
+          :aria-label="selecting ? '退出多选' : '多选整理'"
+          :aria-pressed="selecting"
+          @click="selecting ? endSelect() : startSelect()"
+        />
         <!-- 连着的时候不打扰,断了才说 -->
         <el-tag v-if="offline" type="warning" effect="plain">离线,重连中</el-tag>
       </div>
     </header>
 
-    <main ref="listEl" class="message-list" :class="{ searching: searchActive }" @scroll.passive="onListScroll">
+    <main ref="listEl" class="message-list" :class="{ searching: searchActive, selecting }" @scroll.passive="onListScroll">
       <div v-if="loadingOlder" class="hint">加载更早的消息…</div>
       <div v-else-if="!searchActive && initialLoaded && !hasMore && messages.length > 0" class="hint">
         没有更早的消息了
@@ -841,7 +953,9 @@ function timeOf(iso: string): string {
               v-for="message in item.messages"
               :key="message.id"
               class="media-tile"
+              :class="{ selected: selected.has(message.id) }"
               :title="message.node!.name"
+              @click.capture="onSelectClick($event, message)"
               @click="openChatFile(message)"
               @contextmenu.prevent="openActions(message)"
               @touchstart.passive="onTouchStart(message)"
@@ -851,7 +965,8 @@ function timeOf(iso: string): string {
             >
               <img :src="message.node!.preview.thumbUrl!" :alt="message.node!.name" loading="lazy" />
               <el-icon v-if="message.node!.preview.kind === 'VIDEO'" class="tile-badge"><VideoCamera /></el-icon>
-              <span v-if="!isMobile || searchActive" class="tile-actions">
+              <span v-if="selecting" class="tile-check" :class="{ on: selected.has(message.id) }" aria-hidden="true" />
+              <span v-else-if="!isMobile || searchActive" class="tile-actions">
                 <el-icon v-if="searchActive" title="定位" @click.stop="jumpTo(message)"><Position /></el-icon>
                 <template v-if="!isMobile">
                   <el-icon title="下载" @click.stop="onDownload(message)"><Download /></el-icon>
@@ -874,7 +989,10 @@ function timeOf(iso: string): string {
             pending: isPendingId(item.message.id),
             failed: pendingById.get(item.message.id)?.status === 'failed',
             highlight: highlightId === item.message.id,
+            selected: selected.has(item.message.id),
+            unselectable: selecting && !canSelect(item.message),
           }"
+          @click.capture="onSelectClick($event, item.message)"
           @contextmenu.prevent="openActions(item.message)"
           @touchstart.passive="onTouchStart(item.message)"
           @touchend="clearPress"
@@ -941,11 +1059,13 @@ function timeOf(iso: string): string {
             </template>
             <span v-else-if="isPendingId(message.id)" class="sending-text">发送中…</span>
             <template v-else>
+              <span v-if="selecting && canSelect(message)" class="row-check" :class="{ on: selected.has(message.id) }" aria-hidden="true" />
               <time>{{ timeOf(message.createdAt) }}</time>
               <span v-if="sourceLabel(message.source)" class="source-tag">{{ sourceLabel(message.source) }}</span>
-              <el-button v-if="searchActive" text size="small" :icon="Position" class="locate" @click="jumpTo(message)">定位</el-button>
-              <span v-if="!isMobile" class="hover-actions">
+              <el-button v-if="searchActive && !selecting" text size="small" :icon="Position" class="locate" @click="jumpTo(message)">定位</el-button>
+              <span v-if="!isMobile && !selecting" class="hover-actions">
                 <el-icon title="复制" @click="copyText(message.node ? message.node.name : message.body)"><DocumentCopy /></el-icon>
+                <el-icon v-if="!isGoneFile(message)" title="整理:转成便签、设提醒…" @click="openActions(message)"><MoreFilled /></el-icon>
                 <el-icon title="删除" @click="confirmDelete(message)"><Delete /></el-icon>
               </span>
             </template>
@@ -1009,8 +1129,45 @@ function timeOf(iso: string): string {
       <el-icon class="el-icon--right"><ArrowDown /></el-icon>
     </el-button>
 
+    <!-- 多选时输入框换成整理栏(doc/46) -->
+    <footer v-if="selecting" class="composer">
+      <div class="select-bar">
+        <span class="select-count">{{ selected.size ? `已选 ${selected.size} 条` : '点消息选上' }}</span>
+        <div class="select-actions">
+          <template v-if="!isMobile">
+            <el-button size="small" :icon="DocumentAdd" :disabled="!selected.size" @click="organize('note')">转成便签</el-button>
+            <el-button size="small" :icon="Notebook" :disabled="!selected.size" @click="organize('append')">追加到便签</el-button>
+            <el-button size="small" :icon="AlarmClock" :disabled="!selected.size" @click="organize('remind')">设提醒</el-button>
+            <el-button size="small" :icon="Link" :disabled="!selectedHasLinks" @click="organize('clip')">剪藏链接</el-button>
+          </template>
+          <el-dropdown
+            v-else
+            ref="organizeMenu"
+            trigger="click"
+            :disabled="!selected.size"
+            @visible-change="(v: boolean) => (organizeMenuOpen = v)"
+            @command="(c: OrganizeAction) => organize(c)"
+          >
+            <el-button size="small" :disabled="!selected.size">
+              整理<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="note" :icon="DocumentAdd">转成便签</el-dropdown-item>
+                <el-dropdown-item command="append" :icon="Notebook">追加到便签</el-dropdown-item>
+                <el-dropdown-item command="remind" :icon="AlarmClock">设提醒</el-dropdown-item>
+                <el-dropdown-item command="clip" :icon="Link" :disabled="!selectedHasLinks">剪藏链接</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <el-button size="small" type="primary" :icon="MagicStick" :disabled="!selected.size" @click="organize('ai')">智能整理</el-button>
+          <el-button size="small" text @click="endSelect">取消</el-button>
+        </div>
+      </div>
+    </footer>
+
     <!-- 输入框做成一个胶囊:附件、输入、发送在一起,和 App 一样 -->
-    <footer class="composer">
+    <footer v-else class="composer">
       <div class="composer-box">
         <el-button text circle :icon="Paperclip" title="发送文件" aria-label="发送文件" class="composer-attach" @click="pickFile" />
         <el-input
@@ -1059,9 +1216,19 @@ function timeOf(iso: string): string {
         {{ actionTarget?.node ? '复制文件名' : '复制文本' }}
       </el-button>
       <el-button v-if="actionTarget?.node" class="sheet-btn" :icon="Download" @click="actionDownload">下载</el-button>
+      <!-- 整理(doc/46):文字消息能直接转;文件、图片多选后整理(图片带上识别出的字) -->
+      <div v-if="actionTarget && !actionTarget.node && actionTarget.body" class="sheet-grid">
+        <el-button :icon="DocumentAdd" @click="actionOrganize('note')">转成便签</el-button>
+        <el-button :icon="Notebook" @click="actionOrganize('append')">追加到便签</el-button>
+        <el-button :icon="AlarmClock" @click="actionOrganize('remind')">设提醒</el-button>
+        <el-button :icon="Link" :disabled="!extractLinks(actionTarget.body).length" @click="actionOrganize('clip')">剪藏链接</el-button>
+      </div>
+      <el-button v-if="actionTarget && canSelect(actionTarget)" class="sheet-btn" :icon="Finished" @click="actionSelect">多选整理…</el-button>
       <el-button class="sheet-btn" type="danger" plain :icon="Delete" @click="actionDelete">删除消息</el-button>
       <el-button class="sheet-btn" text @click="actionTarget = null">取消</el-button>
     </el-dialog>
+
+    <ChatOrganizeDialog v-if="organizeMounted" v-model="organizeOpen" :mode="organizeMode" :messages="organizeMessages" />
   </div>
 </template>
 
@@ -1140,6 +1307,20 @@ time, .sending-text { font-size: 11px; color: var(--el-text-color-secondary); }
 .drop-hint p { margin: 0; }
 .sheet-title { font-size: 13px; color: var(--el-text-color-secondary); margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-btn { display: flex; width: 100%; margin: 0 0 8px !important; justify-content: flex-start; }
+.sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.sheet-grid .el-button { margin: 0; justify-content: flex-start; }
+/* 多选(doc/46) */
+.message-list.selecting .message-row:not(.unselectable) { cursor: pointer; }
+.message-list.selecting .message-row.unselectable { opacity: 0.5; }
+.message-row.selected .bubble, .message-row.selected .file-card, .message-row.selected .media-card { box-shadow: 0 0 0 2px var(--el-color-primary); }
+.media-tile.selected { box-shadow: 0 0 0 2px var(--el-color-primary); }
+.row-check, .tile-check { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--el-border-color-darker); background: var(--el-bg-color); box-sizing: border-box; }
+.row-check.on, .tile-check.on { border-color: var(--el-color-primary); background: var(--el-color-primary) radial-gradient(circle, #fff 0 2.5px, transparent 3px); }
+.tile-check { position: absolute; right: 6px; top: 6px; width: 18px; height: 18px; border-color: #fff; background: rgba(0, 0, 0, 0.25); }
+.select-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 6px 6px 14px; border: 1px solid var(--el-color-primary-light-5); border-radius: 24px; background: var(--el-bg-color); box-shadow: var(--el-box-shadow-lighter); }
+.select-count { flex: 1; min-width: 0; font-size: 13px; color: var(--el-text-color-regular); white-space: nowrap; }
+.select-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.select-actions .el-button { margin: 0; }
 @media (max-width: 767px) {
   .chat-header { flex-wrap: wrap; }
   .tools { flex: 1; }

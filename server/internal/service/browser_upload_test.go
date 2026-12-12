@@ -240,19 +240,25 @@ func TestBrowserNameConflictAndSizeMismatch(t *testing.T) {
 	if _, err := nodes.CreateFolder(t.Context(), owner, nil, "taken"); err != nil {
 		t.Fatal(err)
 	}
-	_, err := completeBrowser(t, u, owner, sess.ID)
-	requireCode(t, err, "NAME_CONFLICT")
+	// 开会话之后同名的被占了:定稿时从原名重新挑一个不撞的,不再整个失败
+	got, err := completeBrowser(t, u, owner, sess.ID)
+	if err != nil || got.Name != "taken (1)" {
+		t.Fatalf("应改名落库:%+v %v", got, err)
+	}
+	requireNames(t, nodes, owner, got.ID, "rename:taken (1)", "upload:taken")
 	requireStageGone(t, obj, *sess.ObjectKey)
-	init, err := u.Init(t.Context(), owner, nil, "size.bin", shaHex(data), int64(len(data)))
+	// 换一份内容(上面那份已经落库,同 sha 会走秒传)
+	other := []byte("other bytes")
+	init, err := u.Init(t.Context(), owner, nil, "size.bin", shaHex(other), int64(len(other)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpPut(t, init.Session.PartURLs[1], append(data, '!'))
+	httpPut(t, init.Session.PartURLs[1], append(other, '!'))
 	_, err = completeBrowser(t, u, owner, init.Session.Session.ID)
 	requireCode(t, err, "SIZE_MISMATCH")
 	user, _ := store.New(pool).GetUserByID(t.Context(), owner)
-	if user.UsedBytes != 0 {
-		t.Fatal("failed uploads must not consume quota")
+	if user.UsedBytes != int64(len(data)) {
+		t.Fatalf("failed uploads must not consume quota: used %d", user.UsedBytes)
 	}
 }
 

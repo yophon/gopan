@@ -14,8 +14,10 @@ import xyz.yophon.gopan.feature.account.security.AgentScreen
 import xyz.yophon.gopan.feature.account.security.AppPasswordsScreen
 import xyz.yophon.gopan.feature.account.security.DevicesScreen
 import xyz.yophon.gopan.feature.admin.AdminScreen
+import xyz.yophon.gopan.feature.admin.AdminUserScreen
 import xyz.yophon.gopan.feature.drive.ifResumed
 import xyz.yophon.gopan.feature.feeds.feedsAndClipsDestinations
+import xyz.yophon.gopan.feature.automation.autoRulesDestinations
 import xyz.yophon.gopan.feature.about.CrashLogScreen
 import xyz.yophon.gopan.feature.about.LicensesScreen
 import xyz.yophon.gopan.feature.activity.ActivityScreen
@@ -51,6 +53,8 @@ fun NavGraphBuilder.accountGraph(navController: NavController, onOpenPreview: (n
                 onOpenSpace = { entry.ifResumed { navController.navigate(Routes.Space) { launchSingleTop = true } } },
                 onOpenOffline = { entry.ifResumed { navController.navigate(Routes.Offline) { launchSingleTop = true } } },
                 onOpenAssistant = { entry.ifResumed { navController.navigate(Routes.Assistant()) } },
+                onOpenAutoRules = { entry.ifResumed { navController.navigate(Routes.AutoRules) { launchSingleTop = true } } },
+                onOpenMyAccount = { entry.ifResumed { navController.navigate(Routes.MyAccount) { launchSingleTop = true } } },
             )
         }
         // 离线可用(doc/26):文件夹项按目录往里点,文件交给根导航的预览
@@ -109,11 +113,21 @@ fun NavGraphBuilder.accountGraph(navController: NavController, onOpenPreview: (n
                 },
             )
         }
-        composable<Routes.Admin> { entry -> AdminScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
+        composable<Routes.Admin> { entry ->
+            AdminScreen(
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+                onOpenUser = { id -> entry.ifResumed { navController.navigate(Routes.AdminUser(id)) } },
+            )
+        }
+        // 账号详情(doc/52):路由参数 id 交给 AdminUserViewModel 的 SavedStateHandle
+        composable<Routes.AdminUser> { entry -> AdminUserScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
+        composable<Routes.MyAccount> { entry -> MyAccountScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
         composable<Routes.CrashLogs> { entry -> CrashLogScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
         composable<Routes.Licenses> { entry -> LicensesScreen(onBack = { entry.ifResumed { navController.popBackStack() } }) }
         // 订阅与剪藏(doc/23 四、五)
         feedsAndClipsDestinations(navController, onOpenPreview)
+        // 自动规则(doc/49)
+        autoRulesDestinations(navController, onOpenPreview)
         // DeskNote 便签总览(doc/39 八):点开一张走根导航的预览(清单)
         composable<Routes.DeskNotes> { entry ->
             DeskNotesScreen(

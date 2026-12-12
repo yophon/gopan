@@ -131,7 +131,13 @@ class NodesRepositoryImpl @Inject constructor(
     override suspend fun search(q: String, cursor: String?, filters: SearchFilters): NodePage {
         val data = apollo.query(SearchNodesQuery(q = q, cursor = Optional.present(cursor), filter = filters.toInput())).execute().requireData()
         val p = data.searchNodes
-        return NodePage(items = p.items.map { it.nodeItem.toNode().also(::remember) }, nextCursor = p.nextCursor, total = p.total)
+        return NodePage(
+            items = p.items.map { it.nodeItem.toNode().also(::remember) },
+            nextCursor = p.nextCursor,
+            total = p.total,
+            formerNames = p.items.mapNotNull { i -> i.formerName?.takeIf { it.isNotBlank() }?.let { i.nodeItem.id to it } }.toMap(),
+            descriptionHits = p.items.mapNotNull { i -> i.descriptionHit?.takeIf { it.isNotBlank() }?.let { i.nodeItem.id to it } }.toMap(),
+        )
     }
 
     override suspend fun searchContent(q: String, cursor: String?, filters: SearchFilters): ContentHitPage {

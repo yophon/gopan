@@ -21,6 +21,7 @@ import {
   Link,
   List,
   Monitor,
+  Operation,
   VideoPlay,
   Paperclip,
   Rank,
@@ -692,6 +693,11 @@ function openDetail(node: { id: string }) {
   detail.value = { visible: true, id: node.id }
 }
 
+/** 自动规则(doc/49):只看盯着这个文件夹的;还没有就直接新建 */
+function openRules(id: string) {
+  void router.push({ path: '/rules', query: { folder: id } })
+}
+
 const opened = reactive({ move: false, copy: false, extract: false, share: false, collect: false, fetch: false, detail: false, batchRename: false })
 watchEffect(() => {
   if (batchRenameVisible.value) opened.batchRename = true
@@ -769,6 +775,7 @@ const menuItems = computed<MenuEntry[]>(() => {
       { key: 'mkdir', label: '新建文件夹', icon: FolderAdd },
       { key: 'mktext', label: '新建文本文件', icon: Document },
       ...(fetchEnabled.value ? [{ key: 'fetch', label: '离线下载', icon: Link }] : []),
+      ...(folderId.value ? [{ key: 'rulesHere', label: '这个文件夹的自动规则', icon: Operation }] : []),
       { key: 'd1', divider: true },
       ...(items.value.length ? [{ key: 'selectAll', label: '全选', icon: Check, hint: 'Ctrl+A' }] : []),
       { key: 'refresh', label: '刷新', icon: Refresh },
@@ -795,7 +802,7 @@ const menuItems = computed<MenuEntry[]>(() => {
       children: (['url', 'markdown', 'html'] as LinkFormat[]).map((f) => ({ key: `link:${f}`, label: linkFormatLabels[f] })),
     })
   }
-  if (one?.kind === 'FOLDER') entries.push({ key: 'collect', label: '收集文件', icon: Tickets })
+  if (one?.kind === 'FOLDER') entries.push({ key: 'collect', label: '收集文件', icon: Tickets }, { key: 'rules', label: '自动规则', icon: Operation })
   if (one && isArchive(one)) {
     entries.push({ key: 'extract', label: '解压到这里', icon: FolderOpened }, { key: 'extractTo', label: '解压到…', icon: FolderOpened })
   }
@@ -832,6 +839,12 @@ function onMenuSelect(key: string) {
       return
     case 'refresh':
       return invalidate()
+    case 'rulesHere':
+      if (folderId.value) openRules(folderId.value)
+      return
+    case 'rules':
+      if (one) openRules(one.id)
+      return
     case 'open':
       if (one) onOpen(one)
       return
@@ -960,7 +973,12 @@ const sheetItems = computed<SheetItem[]>(() => {
     { key: 'share', label: '分享', icon: Share },
     { key: 'star', label: node.starred ? '取消收藏' : '收藏', icon: node.starred ? Star : StarFilled },
     ...(node.kind === 'FILE' && linksEnabled.value ? [{ key: 'link', label: '复制直链', icon: Paperclip }] : []),
-    ...(node.kind === 'FOLDER' ? [{ key: 'collect', label: '收集文件', icon: Tickets }] : []),
+    ...(node.kind === 'FOLDER'
+      ? [
+          { key: 'collect', label: '收集文件', icon: Tickets },
+          { key: 'rules', label: '自动规则', icon: Operation },
+        ]
+      : []),
     ...(isArchive(node)
       ? [
           { key: 'extract', label: '解压到这里', icon: FolderOpened },
@@ -992,6 +1010,8 @@ function onSheetSelect(key: string) {
       return openLinkSheet([node])
     case 'collect':
       return openCollect(node)
+    case 'rules':
+      return openRules(node.id)
     case 'extract':
       return extractHere(node)
     case 'extractTo':

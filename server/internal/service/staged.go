@@ -20,6 +20,9 @@ type StagedFile struct {
 	Sha    string
 	Size   int64
 	TmpKey string
+	// UploadName 明确上传来的文件(图床)的原名,改名、撞名之前;记进名称历史(doc/45)。
+	// 空 = 不是上传(离线下载、解压、剪藏),起点记 initial
+	UploadName string
 }
 
 // errNameRace 挑好的名字在建节点时被同目录的另一次写入抢走:整笔回滚,重挑。
@@ -80,6 +83,9 @@ func (s *Uploads) commitStagedOnce(ctx context.Context, f StagedFile) (*store.No
 		return nil, errNameRace
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := noteUploadName(ctx, q, n.ID, f.UploadName); err != nil {
 		return nil, err
 	}
 	if !blob.Verified {

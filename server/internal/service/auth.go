@@ -499,6 +499,36 @@ func (a *Auth) RevokeSession(ctx context.Context, userID, currentFamily, familyI
 	return nil
 }
 
+// RevokeUserSessions 吊销一个账号的全部登录设备(管理员用,doc/52);keep 非零时留下这一台
+// (管理员对自己用时保留当前这台)。返回吊销了几台(还没吊销的会话行)。
+func (a *Auth) RevokeUserSessions(ctx context.Context, userID, keep uuid.UUID) (int, error) {
+	rows, err := a.q.ListSessions(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range rows {
+		if r.FamilyID == keep || r.RevokedAt.Valid {
+			continue
+		}
+		c, err := a.q.RevokeSession(ctx, store.RevokeSessionParams{FamilyID: r.FamilyID, UserID: userID})
+		if err != nil {
+			return n, err
+		}
+		if err := a.q.RevokeRefreshFamily(ctx, r.FamilyID); err != nil {
+			return n, err
+		}
+		n += int(c)
+	}
+	if keep == uuid.Nil { // 没有会话行的 refresh token 也一并作废
+		if err := a.q.RevokeAllUserFamilies(ctx, userID); err != nil {
+			return n, err
+		}
+	}
+	a.forgetOK()
+	return n, nil
+}
+
 // TouchSession 推进 last_seen。两层节流:进程内 map 先挡掉绝大多数调用,
 // SQL 的 WHERE 再兜一层(重启或多实例时). 尽力而为,失败只记日志。
 func (a *Auth) TouchSession(ctx context.Context, familyID uuid.UUID) {

@@ -24,6 +24,8 @@ const props = defineProps<{
   mode?: 'move' | 'copy' | 'extract' | 'pick' | 'upload'
   /** 换掉默认标题(比如写上要上传的是哪些文件) */
   title?: string
+  /** 换掉确认按钮上的动词(默认按 mode:「移动到」「存到」…;自动规则选文件夹时是「盯着」「归档到」) */
+  verb?: string
   /** 能不能选根目录「我的文件」;订阅这类必须落在某个文件夹里的不能 */
   allowRoot?: boolean
   /** 打开时停在哪个文件夹(一般是当前所在的);不传就从根开始 */
@@ -163,7 +165,7 @@ function onConfirm() {
         <span class="fp-spacer" />
         <el-button @click="visible = false">取消</el-button>
         <el-button type="primary" :disabled="!canConfirm" :title="sameAsStart ? '已经在这个文件夹里了' : undefined" @click="onConfirm">
-          {{ VERBS[props.mode ?? 'move'] }}「{{ hereName }}」
+          {{ props.verb ?? VERBS[props.mode ?? 'move'] }}「{{ hereName }}」
         </el-button>
       </div>
     </template>

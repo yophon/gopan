@@ -243,9 +243,20 @@ const columns: { key: SortKey; label: () => string; cls: string }[] = [
           </span>
           <span class="c-name">
             <NodeIcon :node="node" :size="28" />
-            <a v-if="openable" class="name" :title="node.name" @click.stop="emit('open', node)">{{ node.name }}</a>
-            <span v-else class="name plain" :title="node.name">{{ node.name }}</span>
-            <el-icon v-if="node.starred" class="star" title="已收藏"><StarFilled /></el-icon>
+            <!-- 名字下面要多一行(搜索的「曾用名」)时才包一层;别的页面不传插槽,还是原来的样子 -->
+            <span v-if="$slots['name-extra']" class="name-stack">
+              <span class="name-line">
+                <a v-if="openable" class="name" :title="node.name" @click.stop="emit('open', node)">{{ node.name }}</a>
+                <span v-else class="name plain" :title="node.name">{{ node.name }}</span>
+                <el-icon v-if="node.starred" class="star" title="已收藏"><StarFilled /></el-icon>
+              </span>
+              <slot name="name-extra" :node="node" />
+            </span>
+            <template v-else>
+              <a v-if="openable" class="name" :title="node.name" @click.stop="emit('open', node)">{{ node.name }}</a>
+              <span v-else class="name plain" :title="node.name">{{ node.name }}</span>
+              <el-icon v-if="node.starred" class="star" title="已收藏"><StarFilled /></el-icon>
+            </template>
           </span>
           <span class="c-size" :class="{ stale: node.statsStale }">{{ sizeText(node) }}</span>
           <span class="c-time" :title="timeText(node)">
@@ -287,6 +298,7 @@ const columns: { key: SortKey; label: () => string; cls: string }[] = [
           <el-icon v-if="node.starred" class="star tile-star" title="已收藏"><StarFilled /></el-icon>
         </div>
         <a class="tile-name" :title="node.name" @click.stop="openable ? emit('open', node) : onRowClick(node, $event)">{{ node.name }}</a>
+        <slot name="name-extra" :node="node" />
         <span class="tile-meta">{{ sizeText(node) }}</span>
       </div>
     </div>
@@ -366,6 +378,18 @@ const columns: { key: SortKey; label: () => string; cls: string }[] = [
   white-space: nowrap;
   color: var(--el-text-color-primary);
   cursor: pointer;
+}
+.name-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 0;
+}
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 .name:hover {
   text-decoration: underline;

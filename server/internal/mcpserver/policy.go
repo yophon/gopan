@@ -18,7 +18,8 @@ func addTool[In, Out any](s *Server, server *mcp.Server, tool *mcp.Tool, handler
 		if p == nil {
 			return nil, out, service.ErrUnauthenticated
 		}
-		if p.CredentialType == service.CredentialAssistant && !assistantVisible(p, tool.Name) {
+		if p.CredentialType == service.CredentialAssistant && !assistantCan(ctx, p, tool.Name) ||
+			p.CredentialType != service.CredentialAssistant && isDigestTool(tool.Name) {
 			return nil, out, service.ErrForbidden
 		}
 		raw, e := json.Marshal(in)

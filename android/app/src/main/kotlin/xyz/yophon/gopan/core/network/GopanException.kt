@@ -43,7 +43,18 @@ object GopanErrors {
     const val INTERNAL = "INTERNAL"
     const val FORBIDDEN = "FORBIDDEN"
     const val NOT_A_FOLDER = "NOT_A_FOLDER"
+
+    // 账号、权限(doc/52)与文件描述(doc/51);message 是服务端给的中文原因
+    const val CAPABILITY_OFF = "CAPABILITY_OFF"
+    const val CONFLICT = "CONFLICT"
+    const val CANNOT_REVOKE_SELF = "CANNOT_REVOKE_SELF"
+    const val LAST_ADMIN = "LAST_ADMIN"
+    const val USER_DISABLED = "USER_DISABLED"
+    const val CANNOT_REVOKE_CURRENT = "CANNOT_REVOKE_CURRENT"
     const val QUERY_TOO_DEEP = "QUERY_TOO_DEEP"
+
+    /** gqlgen 校验查询失败:多半是服务端版本旧、不认识新加的字段 */
+    const val GRAPHQL_VALIDATION_FAILED = "GRAPHQL_VALIDATION_FAILED"
 
     // ---- 内容搜索(server/internal/service/content.go) ----
     const val QUERY_TOO_SHORT = "QUERY_TOO_SHORT"

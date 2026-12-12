@@ -9,12 +9,19 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/yophon/gopan/server/internal/store"
 )
 
-func (s *Nodes) db() store.DBTX              { return s.pool.(store.DBTX) }
-func (s *Nodes) MCPAdmin(quota int64) *Admin { return NewAdmin(s.q, quota) }
-func (s *Nodes) MCPShares() *Shares          { return NewShares(s.q, nil) }
+func (s *Nodes) db() store.DBTX { return s.pool.(store.DBTX) }
+func (s *Nodes) MCPAdmin(quota int64) *Admin {
+	a := NewAdmin(s.q, quota)
+	if p, ok := s.pool.(*pgxpool.Pool); ok { // 防锁死的事务、管理记录(doc/52)要用
+		a.SetPool(p)
+	}
+	return a
+}
+func (s *Nodes) MCPShares() *Shares { return NewShares(s.q, nil) }
 
 // MCPCollects 只给 MCP 的属主操作用(建 / 列 / 撤销收集链接):不签访客令牌、不开上传会话。
 func (s *Nodes) MCPCollects() *Collects { return newCollects(s.pool, s.q, nil, nil) }

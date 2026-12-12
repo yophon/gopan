@@ -1,0 +1,87 @@
+# 账号、权限、用量与管理记录(doc/52):本人与管理端共用的片段
+
+fragment CapabilityFields on CapabilityState {
+  key
+  label
+  siteEnabled
+  accountAllowed
+  selfEnabled
+  effective
+  reason
+}
+
+fragment AccountUsageFields on AccountUsage {
+  quotaBytes
+  usedBytes
+  fileCount
+  folderCount
+  trashCount
+  trashBytes
+  shareCount
+  linkCount
+  aiDays
+  aiRequests
+  aiInputTokens
+  aiOutputTokens
+  aiCost {
+    amount
+    currency
+  }
+  aiTokensToday
+  aiByPurpose {
+    purpose
+    requests
+    inputTokens
+    outputTokens
+    cost {
+      amount
+      currency
+    }
+  }
+}
+
+fragment AuditEntryFields on AuditEntry {
+  id
+  at
+  actorId
+  actorName
+  via
+  action
+  targetKind
+  targetId
+  targetName
+  changes
+  summary
+  ip
+}
+
+# 本人的账号页:用量、能力(本人开关 + 实际生效与原因)
+query MyAccount {
+  myAccount {
+    username
+    isAdmin
+    createdAt
+    usage {
+      ...AccountUsageFields
+    }
+    capabilities {
+      ...CapabilityFields
+    }
+  }
+}
+
+# 和自己账号有关的记录:管理员对我做的、我自己的账号操作
+query MyAuditLog($cursor: String, $limit: Int) {
+  myAuditLog(cursor: $cursor, limit: $limit) {
+    items {
+      ...AuditEntryFields
+    }
+    nextCursor
+  }
+}
+
+mutation SetMyCapability($key: Capability!, $enabled: Boolean!) {
+  setMyCapability(key: $key, enabled: $enabled) {
+    ...CapabilityFields
+  }
+}

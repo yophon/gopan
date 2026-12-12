@@ -177,20 +177,41 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;')
 }
 
-// 只认 http(s) 链接,末尾的中英文标点不算进 URL(常见于句末)
-const URL_RE = /https?:\/\/[^\s<>"'）)\]】》，。！？；：、]+/g
+// 只认 http(s) 链接,和安卓 ChatLogic.findLinks 同一套:
+// 空白、引号、尖括号、全角标点和括号都不算进 URL;末尾的中英文标点、右括号去掉(常见于句末、括号里)
+const URL_RE = /https?:\/\/[^\s<>"'　，。！？；：、（）【】「」『』《》]+/g
+const URL_TRAILING = '.,;:!?)]}\'"…，。！？；：、）】」』》'
+const MIN_URL = 'http://x'.length
+
+/** 正文里每个链接的位置(按 UTF-16 下标),末尾标点已去掉 */
+function findLinks(text: string): { start: number; url: string }[] {
+  const out: { start: number; url: string }[] = []
+  for (const m of text.matchAll(URL_RE)) {
+    let url = m[0]
+    while (url.length > 0 && URL_TRAILING.includes(url[url.length - 1]!)) url = url.slice(0, -1)
+    if (url.length >= MIN_URL) out.push({ start: m.index!, url })
+  }
+  return out
+}
 
 /**
- * 纯文本 → 安全 HTML:先整体转义,再把 URL 包成 <a>。
- * 因为先转义,URL 里不会出现 < > " ',正则在转义后的文本上跑也安全;
- * &amp; 会出现在查询串里,href 用它浏览器照样解析。
+ * 纯文本 → 安全 HTML:链接在原文上找(和 extractLinks 同一套),链接内外的文字分别转义后再包 <a>。
+ * URL 里不会有 < > " '(正则排除了),转义后放进 href 也安全;&amp; 会出现在查询串里,浏览器照样解析。
  */
 export function linkify(text: string): string {
-  const escaped = escapeHtml(text)
-  return escaped.replace(
-    URL_RE,
-    (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`,
-  )
+  let out = ''
+  let last = 0
+  for (const { start, url } of findLinks(text)) {
+    const safe = escapeHtml(url)
+    out += escapeHtml(text.slice(last, start)) + `<a href="${safe}" target="_blank" rel="noopener noreferrer">${safe}</a>`
+    last = start + url.length
+  }
+  return out + escapeHtml(text.slice(last))
+}
+
+/** 正文里的链接(和气泡里能点的是同一套规则),去重、按出现顺序 */
+export function extractLinks(text: string): string[] {
+  return [...new Set(findLinks(text).map((l) => l.url))]
 }
 
 export const COLLAPSE_LINES = 8

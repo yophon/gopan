@@ -1,23 +1,45 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Close, Download, Folder, FolderOpened, Monitor, Share, VideoPlay, View } from '@element-plus/icons-vue'
+import { useQuery } from '@tanstack/vue-query'
+import {
+  ChatDotRound,
+  Close,
+  Document,
+  Download,
+  Folder,
+  FolderOpened,
+  Memo,
+  Monitor,
+  Search,
+  Share,
+  VideoPlay,
+  View,
+} from '@element-plus/icons-vue'
 
 import { request } from '@/api/client'
-import { errorText } from '@/api/errors'
-import { NodeDocument, SearchNodesDocument } from '@/api/gen/graphql'
-import type { SearchNodesQuery } from '@/api/gen/graphql'
+import { AiVisionMineDocument, NodeDocument } from '@/api/gen/graphql'
+import { searchHint } from '@/assistant/vision'
 import { openPreview } from '@/composables/preview'
 import { useBreakpoints } from '@/composables/breakpoints'
+import { deskNoteFolderPath } from '@/composables/desknotes'
+import type { SourceState } from '@/composables/searchSource'
+import { createUnifiedSearch } from '@/composables/unifiedSearch'
 import NodeCardList from '@/components/nodes/NodeCardList.vue'
 import NodeActionSheet from '@/components/nodes/NodeActionSheet.vue'
 import NodeBrowser from '@/components/nodes/NodeBrowser.vue'
 import ContextMenu, { type MenuEntry } from '@/components/ContextMenu.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
+import ContentResults from '@/components/ContentResults.vue'
+import SearchGroup from '@/components/search/SearchGroup.vue'
+import ChatHitList from '@/components/search/ChatHitList.vue'
+import NoteHitList from '@/components/search/NoteHitList.vue'
+import ChatContextDrawer from '@/components/search/ChatContextDrawer.vue'
+import FormerNameLine from '@/components/search/FormerNameLine.vue'
 import { downloadLabel, downloadToComputer, openWithLocalApp, playWithLocalPlayer, useNodeDownload } from '@/composables/nodeDownload'
 import { canPlayExternal } from '@/desktop/play'
 import { nativeDownloads } from '@/desktop/transfers'
+import type { ChatMsg } from '@/utils/chat'
 import { searchKeyword } from '@/utils/search'
 import {
   filterQuery,
@@ -26,15 +48,17 @@ import {
   SIZE_OPTIONS,
   SORT_OPTIONS,
   TIME_OPTIONS,
-  toContentFilter,
-  toSearchFilter,
   TYPE_OPTIONS,
   type FilterState,
 } from '@/utils/searchFilter'
-import ContentResults from '@/components/ContentResults.vue'
+import { countLabel, parseSearchTab, SEARCH_TABS, tabQuery, type SearchTab } from '@/utils/unifiedSearch'
 import type { NodeListItem, SheetItem } from '@/components/nodes/types'
 
-type Item = SearchNodesQuery['searchNodes']['items'][number]
+/**
+ * 搜索页(doc/47 统一搜索):侧栏一个搜索框,同时找文件名、文件内容(含图片识字)、传输助手消息、DeskNote 便签。
+ * 「全部」里分组各露几条,点「查看全部」进对应的标签翻页;四路各搜各的,一路失败只在那一组里说、给重试。
+ * 筛选(doc/30)照旧写在地址里;类型、大小、文件夹只对文件有意义,设了就不搜消息。
+ */
 
 const route = useRoute()
 const router = useRouter()
@@ -42,10 +66,10 @@ const { isMobile } = useBreakpoints()
 
 const q = computed(() => searchKeyword(route.query).trim())
 
-// 「文件名」「内容」两个标签;?in=content 直达内容(换关键词时保留)
-const tab = computed({
-  get: () => (route.query.in === 'content' ? 'content' : 'name'),
-  set: (v: string) => void router.replace({ query: { ...route.query, in: v === 'content' ? 'content' : undefined } }),
+// 标签:?in=name|content|chat|notes,没有是「全部」(换关键词时保留)
+const tab = computed<SearchTab>({
+  get: () => parseSearchTab(route.query),
+  set: (v) => void router.replace({ query: { ...route.query, in: tabQuery(v) } }),
 })
 
 // ---------- 筛选(doc/30):条件都在地址里 ----------
@@ -60,6 +84,9 @@ function setFilter(patch: Partial<FilterState>) {
 function clearFilter() {
   setFilter({ types: [], time: '', size: '', sort: '', folder: null })
 }
+
+// 「不限时间」「不限大小」「最近修改」的值是空串:Element Plus 默认把空串当没选、显示占位符,这里只把 null / undefined 当没选
+const KEEP_EMPTY = [null, undefined]
 
 // 修改时间:预设之外「自己选…」弹日期范围
 const customRange = ref(false)
@@ -95,63 +122,92 @@ watch(
   { immediate: true },
 )
 
-const contentFilter = computed(() => toContentFilter(filter.value))
+// ---------- 四路一起搜 ----------
 
-// 文件名结果:手动累积分页,换关键词清空重来,nextCursor 驱动「加载更多」
-const items = ref<Item[]>([])
-const total = ref(0)
-const nextCursor = ref<string | null>(null)
-const loading = ref(false)
-
-async function fetchPage(cursor: string | null) {
-  // 没关键词也能只按筛选找(比如「所有大于 1 GB 的视频」)
-  if (!q.value && !filtering.value) {
-    items.value = []
-    total.value = 0
-    nextCursor.value = null
-    return
-  }
-  loading.value = true
-  try {
-    const res = await request(SearchNodesDocument, { q: q.value, cursor, filter: toSearchFilter(filter.value) })
-    if (cursor) {
-      items.value = [...items.value, ...res.searchNodes.items]
-    } else {
-      items.value = [...res.searchNodes.items]
-    }
-    total.value = res.searchNodes.total
-    nextCursor.value = res.searchNodes.nextCursor ?? null
-  } catch (err) {
-    ElMessage.error(errorText(err, '搜索失败'))
-  } finally {
-    loading.value = false
-  }
-}
+const search = createUnifiedSearch()
+const { name, content, chat, notes, contentShown, notesShown } = search
 
 watch(
-  [q, tab, () => JSON.stringify(filterQuery(filter.value))],
-  () => {
-    if (tab.value === 'name') void fetchPage(null)
-  },
+  [q, () => JSON.stringify(filterQuery(filter.value))],
+  () => search.run({ q: q.value, filter: filter.value }),
   { immediate: true },
 )
 
-function onLoadMore() {
-  if (nextCursor.value) void fetchPage(nextCursor.value)
+// 图片识字(doc/37 三):自己打开了才说一句进度;取不到就当没开
+const { data: visionData } = useQuery({ queryKey: ['aiVisionMine'], queryFn: () => request(AiVisionMineDocument), staleTime: 60_000, retry: false })
+const visionHint = computed(() => searchHint(visionData.value?.aiVisionMine))
+
+/** 「全部」里每组露几条 */
+const ALL_LIMIT = { content: 4, chat: 4, notes: 4 } as const
+/** 文件名一行矮,电脑上多露几条;手机上是卡片,露 5 条 */
+const nameLimit = computed(() => (isMobile.value ? 5 : 8))
+
+const files = computed(() => name.state.items)
+
+type GroupKey = 'name' | 'content' | 'chat' | 'notes'
+
+interface GroupView {
+  key: GroupKey
+  label: string
+  state: SourceState<unknown>
+  count: number
+  more: boolean
 }
 
-// ---------- 交互 ----------
+const groups = computed<Record<GroupKey, GroupView>>(() => ({
+  name: { key: 'name', label: '文件名', state: name.state, count: files.value.length, more: name.state.hasMore },
+  content: { key: 'content', label: '文件内容', state: content.state, count: contentShown.value.length, more: content.state.hasMore },
+  chat: { key: 'chat', label: '传输助手', state: chat.state, count: chat.state.items.length, more: chat.state.hasMore },
+  notes: { key: 'notes', label: '便签', state: notes.state, count: notesShown.value.length, more: false },
+}))
+
+/** 标签上的数:搜着不显示,失败标「!」 */
+const tabBadges = computed<Record<SearchTab, string>>(() => {
+  const g = groups.value
+  const badge = (v: GroupView, total?: number | null) => {
+    if (v.state.status === 'error') return '!'
+    if (v.state.status === 'loading') return ''
+    if (v.count === 0 && (v.state.status === 'idle' || v.state.notice)) return ''
+    return total != null ? String(total) : countLabel(v.count, v.more)
+  }
+  return {
+    all: '',
+    name: badge(g.name, name.state.total),
+    content: badge(g.content),
+    chat: badge(g.chat),
+    notes: badge(g.notes),
+  }
+})
+
+/** 「全部」里一组要不要露出来:搜着、失败、有结果、有说明的露;没找到的并成底下一句话 */
+function showGroup(v: GroupView): boolean {
+  const s = v.state
+  if (s.status === 'loading' || s.status === 'error') return true
+  if (v.count > 0 || s.notice) return true
+  return s.status === 'ready' && v.more
+}
+
+const ORDER: GroupKey[] = ['name', 'content', 'chat', 'notes']
+
+const emptyGroups = computed(() =>
+  ORDER.map((k) => groups.value[k]).filter((v) => v.state.status === 'ready' && v.count === 0 && !v.state.notice && !v.more),
+)
+const anyShown = computed(() => ORDER.some((k) => showGroup(groups.value[k])))
+
+const keywordNeeded = computed(() => `输入关键词才能搜${tab.value === 'chat' ? '消息' : tab.value === 'notes' ? '便签' : '内容'}`)
+
+// ---------- 文件:打开、定位 ----------
 
 function onOpen(row: NodeListItem) {
   if (row.kind === 'FOLDER') {
     void router.push(`/drive/${row.id}`)
     return
   }
-  const files = items.value.filter((n) => n.kind === 'FILE')
-  const idx = files.findIndex((n) => n.id === row.id)
+  const list = files.value.filter((n) => n.kind === 'FILE')
+  const idx = list.findIndex((n) => n.id === row.id)
   if (idx >= 0) {
     openPreview(
-      files.map((n) => n.id),
+      list.map((n) => n.id),
       idx,
     )
   }
@@ -164,10 +220,18 @@ function onLocate(row: NodeListItem) {
 
 /** 「位置」:所在文件夹的路径,根目录叫「我的文件」 */
 function locationOf(node: NodeListItem): string {
-  const path = (node as Item).path
+  const path = (node as { path?: string | null }).path
   if (!path) return ''
   const segs = path.split('/').filter(Boolean).slice(0, -1)
   return ['我的文件', ...segs].join(' / ')
+}
+
+// ---------- 传输助手:在上下文里定位 ----------
+
+const ctx = ref<{ open: boolean; hit: ChatMsg | null }>({ open: false, hit: null })
+
+function locateChat(m: ChatMsg) {
+  ctx.value = { open: true, hit: m }
 }
 
 // ---------- 桌面:选中、右键菜单、下载、分享 ----------
@@ -243,12 +307,14 @@ function onSheetSelect(key: string) {
     <h3 class="page-title">
       <template v-if="q">搜索「{{ q }}」</template>
       <template v-else>按条件找</template>
-      <span v-if="!loading && tab === 'name' && (q || filtering)" class="result-count">{{ total }} 个结果</span>
     </h3>
 
     <el-tabs v-model="tab" class="search-tabs">
-      <el-tab-pane label="文件名" name="name" />
-      <el-tab-pane label="内容" name="content" />
+      <el-tab-pane v-for="t in SEARCH_TABS" :key="t.value" :name="t.value">
+        <template #label>
+          {{ t.label }}<span v-if="tabBadges[t.value]" class="tab-badge" :class="{ bad: tabBadges[t.value] === '!' }">{{ tabBadges[t.value] }}</span>
+        </template>
+      </el-tab-pane>
     </el-tabs>
 
     <div class="filter-bar">
@@ -276,7 +342,7 @@ function onSheetSelect(key: string) {
           :disabled="tab === 'content' && o.value === 'FOLDER'"
         />
       </el-select>
-      <el-select :model-value="timeChoice" size="small" class="f-time" @update:model-value="onTimeChoice">
+      <el-select :model-value="timeChoice" :empty-values="KEEP_EMPTY" size="small" class="f-time" @update:model-value="onTimeChoice">
         <el-option v-for="o in TIME_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
       <el-date-picker
@@ -292,6 +358,7 @@ function onSheetSelect(key: string) {
       />
       <el-select
         :model-value="filter.size"
+        :empty-values="KEEP_EMPTY"
         size="small"
         class="f-size"
         @update:model-value="(v: string) => setFilter({ size: v })"
@@ -299,10 +366,12 @@ function onSheetSelect(key: string) {
         <el-option v-for="o in SIZE_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
       <el-select
-        v-if="tab === 'name'"
+        v-if="tab === 'name' || tab === 'all'"
         :model-value="filter.sort"
+        :empty-values="KEEP_EMPTY"
         size="small"
         class="f-sort"
+        :title="tab === 'all' ? '文件名结果的排序' : undefined"
         @update:model-value="(v: FilterState['sort']) => setFilter({ sort: v })"
       >
         <el-option v-for="o in SORT_OPTIONS" :key="o.value" :label="`按${o.label}`" :value="o.value" />
@@ -310,42 +379,188 @@ function onSheetSelect(key: string) {
       <el-button v-if="filtering || filter.sort" link size="small" @click="clearFilter">清除筛选</el-button>
     </div>
 
-    <ContentResults v-if="tab === 'content'" :q="q" :filter="contentFilter" />
+    <el-empty v-if="!q && !filtering" :image-size="80" description="在搜索框里输入关键词">
+      <p class="hint">文件名、文件内容(含图片里的字)、传输助手消息、便签一起找<template v-if="!isMobile">;按 / 或 Ctrl+K 跳到搜索框</template>。</p>
+    </el-empty>
 
-    <template v-else>
+    <!-- ---------- 全部:分组各露几条 ---------- -->
+    <div v-else-if="tab === 'all'" class="all-groups">
+      <SearchGroup
+        v-if="showGroup(groups.name)"
+        title="文件名"
+        :icon="Document"
+        :state="name.state"
+        :count="files.length"
+        :count-text="`${name.state.total ?? files.length} 个`"
+        :view-all="files.length > nameLimit || name.state.hasMore"
+        @retry="name.retry()"
+        @view-all="tab = 'name'"
+      >
+        <NodeBrowser
+          v-if="!isMobile"
+          v-model:selected-ids="selectedIds"
+          class="nb-compact"
+          :items="files.slice(0, nameLimit)"
+          time-label="位置"
+          :time-of="locationOf"
+          time-link
+          style="--nb-time-w: 300px"
+          @open="onOpen"
+          @menu="onMenu"
+          @download="(n) => download([n])"
+          @share="openShare"
+          @time-click="onLocate"
+        >
+          <template #name-extra="{ node }"><FormerNameLine :former-name="node.formerName" :description-hit="node.descriptionHit" :q="q" /></template>
+        </NodeBrowser>
+        <NodeCardList
+          v-else
+          :items="files.slice(0, nameLimit)"
+          mode="list"
+          :selection-mode="false"
+          :selected-ids="[]"
+          @open="onOpen"
+          @menu="(node) => (sheet = { visible: true, node })"
+        >
+          <template #name-extra="{ node }"><FormerNameLine :former-name="node.formerName" :description-hit="node.descriptionHit" :q="q" /></template>
+        </NodeCardList>
+      </SearchGroup>
+
+      <SearchGroup
+        v-if="showGroup(groups.content)"
+        title="文件内容"
+        :icon="Search"
+        :state="content.state"
+        :count="contentShown.length"
+        :count-text="countLabel(contentShown.length, content.state.hasMore) + ' 个'"
+        :view-all="contentShown.length > ALL_LIMIT.content || content.state.hasMore"
+        @retry="content.retry()"
+        @view-all="tab = 'content'"
+      >
+        <ContentResults :entries="contentShown" :limit="ALL_LIMIT.content" />
+      </SearchGroup>
+
+      <SearchGroup
+        v-if="showGroup(groups.chat)"
+        title="传输助手"
+        :icon="ChatDotRound"
+        :state="chat.state"
+        :count="chat.state.items.length"
+        :count-text="countLabel(chat.state.items.length, chat.state.hasMore) + ' 条'"
+        :view-all="chat.state.items.length > ALL_LIMIT.chat || chat.state.hasMore"
+        @retry="chat.retry()"
+        @view-all="tab = 'chat'"
+      >
+        <ChatHitList :items="chat.state.items" :q="q" :limit="ALL_LIMIT.chat" @locate="locateChat" />
+      </SearchGroup>
+
+      <SearchGroup
+        v-if="showGroup(groups.notes)"
+        title="便签"
+        :icon="Memo"
+        :state="notes.state"
+        :count="notesShown.length"
+        :count-text="`${notesShown.length} 张`"
+        :view-all="notesShown.length > ALL_LIMIT.notes"
+        @retry="notes.retry()"
+        @view-all="tab = 'notes'"
+      >
+        <NoteHitList :hits="notesShown" :q="q" :limit="ALL_LIMIT.notes" />
+      </SearchGroup>
+
+      <el-empty v-if="!anyShown" :image-size="80" :description="q ? `哪儿都没找到「${q}」` : '没有符合条件的文件'" />
+      <p v-else-if="emptyGroups.length" class="none-line">
+        {{ emptyGroups.map((g) => g.label).join('、') }}里没有找到{{ q ? `「${q}」` : '' }}
+      </p>
+    </div>
+
+    <!-- ---------- 文件名 ---------- -->
+    <SearchGroup
+      v-else-if="tab === 'name'"
+      :state="name.state"
+      :count="files.length"
+      paged
+      empty-text="没有匹配的文件"
+      @retry="name.retry()"
+      @more="name.more()"
+    >
       <NodeBrowser
         v-if="!isMobile"
         v-model:selected-ids="selectedIds"
-        :items="items"
-        :loading="loading"
+        :items="files"
         time-label="位置"
         :time-of="locationOf"
         time-link
-        empty-text="没有匹配的文件"
         style="--nb-time-w: 300px"
         @open="onOpen"
         @menu="onMenu"
         @download="(n) => download([n])"
         @share="openShare"
         @time-click="onLocate"
-      />
-
+      >
+        <template #name-extra="{ node }"><FormerNameLine :former-name="node.formerName" :description-hit="node.descriptionHit" :q="q" /></template>
+      </NodeBrowser>
       <NodeCardList
         v-else
-        :items="items"
+        :items="files"
         mode="list"
         :selection-mode="false"
         :selected-ids="[]"
-        :loading="loading && items.length === 0"
         @open="onOpen"
         @menu="(node) => (sheet = { visible: true, node })"
-      />
+      >
+        <template #name-extra="{ node }"><FormerNameLine :former-name="node.formerName" :description-hit="node.descriptionHit" :q="q" /></template>
+      </NodeCardList>
+    </SearchGroup>
 
-      <div v-if="nextCursor" class="load-more">
-        <el-button :loading="loading" @click="onLoadMore">加载更多</el-button>
-      </div>
-    </template>
+    <!-- ---------- 内容 ---------- -->
+    <SearchGroup
+      v-else-if="tab === 'content'"
+      :state="content.state"
+      :count="contentShown.length"
+      paged
+      :empty-text="q ? '没有文件的内容包含这个关键词' : keywordNeeded"
+      @retry="content.retry()"
+      @more="content.more()"
+    >
+      <ContentResults :entries="contentShown" />
+      <p v-if="visionHint" class="hint vision-hint">{{ visionHint }}</p>
+      <template #empty>
+        <p v-if="q" class="hint">
+          支持 PDF、Word / Excel / PowerPoint、OpenDocument、文本与代码;<template v-if="visionHint">图片和扫描件里的字靠{{ visionHint }}。</template
+          ><template v-else>扫描件里的字搜不到。</template>
+        </p>
+      </template>
+    </SearchGroup>
 
+    <!-- ---------- 传输助手 ---------- -->
+    <SearchGroup
+      v-else-if="tab === 'chat'"
+      :state="chat.state"
+      :count="chat.state.items.length"
+      paged
+      :empty-text="q ? '没有消息包含这个关键词' : keywordNeeded"
+      @retry="chat.retry()"
+      @more="chat.more()"
+    >
+      <ChatHitList :items="chat.state.items" :q="q" @locate="locateChat" />
+    </SearchGroup>
+
+    <!-- ---------- 便签 ---------- -->
+    <SearchGroup
+      v-else
+      :state="notes.state"
+      :count="notesShown.length"
+      :empty-text="q ? `便签里没有「${q}」` : keywordNeeded"
+      @retry="notes.retry()"
+    >
+      <NoteHitList :hits="notesShown" :q="q" />
+      <template #empty>
+        <p v-if="q" class="hint">找的是 {{ deskNoteFolderPath }} 里的便签(和便签页同一个文件夹),别处的便签按内容搜到也会列在这里。</p>
+      </template>
+    </SearchGroup>
+
+    <ChatContextDrawer v-model="ctx.open" :hit="ctx.hit" :q="q" />
     <ContextMenu v-model:visible="menu.visible" :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenuSelect" />
     <ShareDialog v-model="shareVisible" :node="shareTarget" />
 
@@ -365,16 +580,35 @@ function onSheetSelect(key: string) {
 .search-tabs {
   margin-bottom: 4px;
 }
-.result-count {
-  margin-left: 8px;
-  font-size: 13px;
+.tab-badge {
+  margin-left: 4px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--el-text-color-secondary);
 }
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding: 16px;
+.tab-badge.bad {
+  color: var(--el-color-danger);
+  font-weight: 600;
+}
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+.vision-hint {
+  padding: 8px 0 0;
+  font-size: 12px;
+}
+.none-line {
+  margin: 4px 0 0;
+  padding: 4px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+/* 文件列表嵌在分组里:去掉独占页面时留的最小高度和底部空白 */
+.search-view .nb-compact {
+  min-height: 0;
+  padding-bottom: 0;
 }
 .filter-bar {
   display: flex;
@@ -422,6 +656,9 @@ function onSheetSelect(key: string) {
   .f-size,
   .f-sort {
     width: 112px;
+  }
+  .search-tabs :deep(.el-tabs__item) {
+    padding: 0 10px;
   }
 }
 </style>

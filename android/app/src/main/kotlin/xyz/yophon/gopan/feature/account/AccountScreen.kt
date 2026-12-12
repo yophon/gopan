@@ -39,7 +39,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoMode
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCut
@@ -162,6 +164,8 @@ fun AccountScreen(
     onOpenNotes: () -> Unit = {},
     onOpenOffline: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
+    onOpenAutoRules: () -> Unit = {},
+    onOpenMyAccount: () -> Unit = {},
     viewModel: AccountViewModel = hiltViewModel(),
     updates: UpdateViewModel = hiltViewModel(),
     crashes: CrashLogViewModel = hiltViewModel(),
@@ -224,6 +228,8 @@ fun AccountScreen(
         onOpenNotes = onOpenNotes,
         onOpenOffline = onOpenOffline,
         onOpenAssistant = onOpenAssistant,
+        onOpenAutoRules = onOpenAutoRules,
+        onOpenMyAccount = onOpenMyAccount,
     )
     update.phase?.let { UpdateDialog(it, updates) }
 }
@@ -263,6 +269,8 @@ internal fun AccountContent(
     onOpenNotes: () -> Unit = {},
     onOpenOffline: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
+    onOpenAutoRules: () -> Unit = {},
+    onOpenMyAccount: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
@@ -341,6 +349,8 @@ internal fun AccountContent(
                     onOpenNotes = onOpenNotes,
                     onOpenOffline = onOpenOffline,
                     onOpenAssistant = onOpenAssistant,
+                    onOpenAutoRules = onOpenAutoRules,
+                    onOpenMyAccount = onOpenMyAccount,
                 )
             }
         }
@@ -436,6 +446,8 @@ private fun AccountList(
     onOpenNotes: () -> Unit = {},
     onOpenOffline: () -> Unit = {},
     onOpenAssistant: () -> Unit = {},
+    onOpenAutoRules: () -> Unit = {},
+    onOpenMyAccount: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     OnTabReselect(Routes.AccountTab) { listState.animateScrollToItem(0) }
@@ -479,6 +491,16 @@ private fun AccountList(
                     title = stringResource(R.string.activity_title),
                     supporting = stringResource(R.string.activity_entry_hint),
                     onClick = onOpenActivity,
+                )
+            }
+            // 自动规则(doc/49)
+            item("auto-rules") {
+                SettingItem(
+                    icon = Icons.Outlined.AutoMode,
+                    title = stringResource(R.string.autorules_title),
+                    supporting = stringResource(R.string.autorules_entry_hint),
+                    onClick = onOpenAutoRules,
+                    modifier = Modifier.testTag("account_auto_rules"),
                 )
             }
             item("trash") {
@@ -548,6 +570,16 @@ private fun AccountList(
             }
 
             item("account") { SectionTitle(stringResource(R.string.account_section_account)) }
+            // 账号与权限(doc/52):用量、能力开关、和账号有关的记录
+            item("my-account") {
+                SettingItem(
+                    icon = Icons.Outlined.ManageAccounts,
+                    title = stringResource(R.string.account_item_my_account),
+                    supporting = stringResource(R.string.account_item_my_account_hint),
+                    onClick = onOpenMyAccount,
+                    modifier = Modifier.testTag("account_my_account"),
+                )
+            }
             item("password") {
                 SettingItem(icon = Icons.Outlined.Lock, title = stringResource(R.string.account_item_change_password), onClick = onOpenPasswordDialog)
             }

@@ -10,11 +10,13 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -144,11 +146,24 @@ class AssistantViewModel @Inject constructor(
         }
     }
 
+    /** 「问助手」带过来、先传进传输助手的文件(doc/37 十一):输入框上方的回形针标签,发这句话时带给助手 */
+    val attached: StateFlow<AskAttachments> = askInbox.attachments
+
+    /** 标签上的 ×:不带这些文件了(已经在传的照样传进传输助手) */
+    fun removeAttached() = askInbox.dropAttached()
+
     /**
-     * 系统分享「问助手」带来的(doc/37 四):页面在前台时一直收。不在跑就新开一段对话;
-     * 图放进待发(最多 [ChatImages.MAX] 张),文字交给页面接到输入框后面。不自动发。
+     * 系统分享「问助手」带来的(doc/37 四、十一):页面在前台时一直收。不在跑就新开一段对话;
+     * 图放进待发(最多 [ChatImages.MAX] 张),文字交给页面接到输入框后面,文件在 [attached] 里传着。不自动发。
      */
-    suspend fun receiveAsks() {
+    suspend fun receiveAsks() = coroutineScope {
+        // 带过来的文件有没带上的:说一次(说完清零,下一次大于 0 就是新的)
+        launch {
+            askInbox.attachments.map { it.failed to it.reason }.filter { it.first > 0 }.collect { (n, why) ->
+                _ui.update { it.copy(message = appContext.getString(xyz.yophon.gopan.R.string.assistant_attached_failed, n, why.orEmpty())) }
+                askInbox.attachedFailureShown()
+            }
+        }
         askInbox.pending.filterNotNull().collect {
             val p = askInbox.take() ?: return@collect
             if (!chat.value.running) newChat()
@@ -220,19 +235,26 @@ class AssistantViewModel @Inject constructor(
         }
     }
 
-    /** 发出去了返回 true(图太大时不发,输入框里的字留着) */
+    /** 发出去了返回 true(图太大、带过来的文件还没传完时不发,输入框里的字留着) */
     fun send(text: String): Boolean {
         val (provider, model) = _ui.value.current ?: return false
+        // 带过来的文件要传完才有 id 交给助手:没传完先不发,不想等可以点 × 不带它们
+        val attached = askInbox.attachments.value
+        if (attached.busy) {
+            _ui.update { it.copy(message = appContext.getString(xyz.yophon.gopan.R.string.assistant_attached_wait)) }
+            return false
+        }
         val images = ChatImages.fitBudget(_ui.value.pendingImages)
         if (images == null) {
             _ui.update { it.copy(message = appContext.getString(xyz.yophon.gopan.R.string.assistant_images_too_large)) }
             return false
         }
         _ui.update { it.copy(pendingImages = emptyList()) }
+        val ready = attached.ready
         engine.send(
             SendArgs(
                 text = text,
-                context = context,
+                context = AssistantLogic.withAttached(context, ready.map { AssistantLogic.Selected(it.nodeId.orEmpty(), it.name, folder = false) }),
                 images = images,
                 provider = SendArgs.Provider(provider.id, provider.name, provider.kind, provider.baseUrl, provider.site),
                 model = model,
@@ -240,6 +262,8 @@ class AssistantViewModel @Inject constructor(
                 modelInfo = AssistantLogic.modelInfo(provider.info(model)),
             ),
         )
+        // 带上的文件随这句话交出去了;发的这一会儿新带来的留着
+        askInbox.consumeAttached(ready.map { it.key }.toSet())
         return true
     }
 

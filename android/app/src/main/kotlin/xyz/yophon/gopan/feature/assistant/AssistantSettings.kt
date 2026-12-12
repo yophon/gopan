@@ -168,10 +168,19 @@ class AssistantSettingsViewModel @Inject constructor(
         u.copy(schedules = if (list.any { it.id == s.id }) list.map { if (it.id == s.id) s else it } else list + s)
     }
 
-    fun saveSchedule(existing: AiSchedule?, draft: AiScheduleDraft) {
+    /** [tryRun]:存好后现在跑一次(模板建的任务默认停着,先试跑看看,doc/50) */
+    fun saveSchedule(existing: AiSchedule?, draft: AiScheduleDraft, tryRun: Boolean = false) {
         viewModelScope.launch {
             runCatching { if (existing == null) repo.createSchedule(draft) else repo.updateSchedule(existing.id, draft) }
-                .onSuccess { replaceSchedule(it); loadSchedules() } // 重新取一次:按下次运行时间排
+                .onSuccess { saved ->
+                    replaceSchedule(saved)
+                    if (tryRun) {
+                        runCatching { repo.runScheduleNow(saved.id) }
+                            .onSuccess { n -> replaceSchedule(n); _ui.update { it.copy(message = context.getString(R.string.assistant_digest_started)) } }
+                            .onFailure(::fail)
+                    }
+                    loadSchedules() // 重新取一次:按下次运行时间排
+                }
                 .onFailure(::fail)
         }
     }
@@ -322,6 +331,9 @@ fun AssistantSettingsScreen(
     var scheduleEditing by remember { mutableStateOf<AiSchedule?>(null) }
     var scheduleAdding by remember { mutableStateOf(false) }
     var scheduleDeleting by remember { mutableStateOf<AiSchedule?>(null) }
+    // 从模板建(doc/50):先选模板,再打开同一个对话框
+    var schedulePicking by remember { mutableStateOf(false) }
+    var scheduleTemplate by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ui.message) { ui.message?.let { snackbar.showSnackbar(it); viewModel.messageShown() } }
 
     Scaffold(
@@ -457,7 +469,15 @@ fun AssistantSettingsScreen(
                         } else {
                             null
                         },
-                        modifier = Modifier.clickable { scheduleAdding = true }.testTag("assistant_schedule_add"),
+                        modifier = Modifier.clickable { scheduleTemplate = null; scheduleAdding = true }.testTag("assistant_schedule_add"),
+                    )
+                }
+                item(key = "schedule-template") {
+                    ListItem(
+                        leadingContent = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                        headlineContent = { Text(stringResource(R.string.assistant_digest_from_template)) },
+                        supportingContent = { Text(stringResource(R.string.assistant_digest_from_template_hint)) },
+                        modifier = Modifier.clickable { schedulePicking = true }.testTag("assistant_schedule_template"),
                     )
                 }
             }
@@ -534,15 +554,23 @@ fun AssistantSettingsScreen(
             onDismiss = { visionConfirm = false },
         )
     }
+    if (schedulePicking) {
+        DigestTemplatePicker(
+            onPick = { kind -> schedulePicking = false; scheduleTemplate = kind; scheduleAdding = true },
+            onDismiss = { schedulePicking = false },
+        )
+    }
     if (scheduleAdding || scheduleEditing != null) {
         ScheduleDialog(
             existing = scheduleEditing,
             providers = ui.providers.orEmpty(),
-            onDismiss = { scheduleAdding = false; scheduleEditing = null },
-            onSave = { draft ->
-                viewModel.saveSchedule(scheduleEditing, draft)
+            template = scheduleTemplate.takeIf { scheduleEditing == null },
+            onDismiss = { scheduleAdding = false; scheduleEditing = null; scheduleTemplate = null },
+            onSave = { draft, tryRun ->
+                viewModel.saveSchedule(scheduleEditing, draft, tryRun)
                 scheduleAdding = false
                 scheduleEditing = null
+                scheduleTemplate = null
             },
         )
     }
@@ -800,7 +828,20 @@ private fun ScheduleRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
-        headlineContent = { Text(schedule.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(schedule.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                // 模板建的(doc/50)带个小标签
+                digestLabelRes(schedule.prompt)?.let {
+                    Text(
+                        stringResource(it),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+        },
         supportingContent = {
             Column {
                 val next = schedule.nextRunAt?.takeIf { schedule.enabled }?.let { stringResource(R.string.assistant_schedule_next, ScheduleLogic.formatRunAt(it)) }
@@ -845,15 +886,30 @@ private fun ScheduleRow(
 /**
  * 新建 / 修改定时任务:名字、要做的事、每天 / 每周几 / 每月几号 + 时间、用哪个模型。
  * 模型从能选的服务里挑(启用着的服务里启用的模型,和选模型面板一样);时区用设备的。
+ * 从模板建([template],doc/50)或改模板建的任务:要做的事按选项生成(能改全文),新建的默认停着,能「保存并试跑」。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ScheduleDialog(existing: AiSchedule?, providers: List<AiProvider>, onDismiss: () -> Unit, onSave: (AiScheduleDraft) -> Unit) {
+private fun ScheduleDialog(
+    existing: AiSchedule?,
+    providers: List<AiProvider>,
+    template: String? = null,
+    onDismiss: () -> Unit,
+    onSave: (AiScheduleDraft, Boolean) -> Unit,
+) {
     val available = AssistantLogic.pickable(providers)
-    var title by remember { mutableStateOf(existing?.title.orEmpty()) }
+    val parsedDigest = remember(existing) { existing?.let { DigestTemplates.parse(it.prompt) } }
+    val digestDefaults = remember(template) { template?.let { DigestTemplates.defaults(it) } }
+    val digestOn = parsedDigest != null || digestDefaults != null
+    var digestOptions by remember { mutableStateOf(parsedDigest?.options ?: digestDefaults?.options ?: DigestTemplates.defaults(DigestTemplates.DAILY).options) }
+    var digestExtra by remember { mutableStateOf(parsedDigest?.extra.orEmpty()) }
+    var digestCustom by remember { mutableStateOf(parsedDigest?.custom == true) }
+    // 日报统计哪天自己选过(或是在改已有的),就不再跟着时间自动换
+    var dayTouched by remember { mutableStateOf(existing != null) }
+    var title by remember { mutableStateOf(existing?.title ?: digestDefaults?.title.orEmpty()) }
     var prompt by remember { mutableStateOf(existing?.prompt.orEmpty()) }
     var kind by remember { mutableStateOf(existing?.rule?.kind ?: "DAILY") }
-    var time by remember { mutableStateOf(existing?.rule?.time ?: "08:00") }
+    var time by remember { mutableStateOf(existing?.rule?.time ?: digestDefaults?.time ?: "08:00") }
     var weekdays by remember { mutableStateOf(existing?.rule?.weekdays?.toSet() ?: setOf(1)) }
     var day by remember { mutableStateOf((existing?.rule?.day ?: 1).toString()) }
     // 选的模型:修改时用原来的(就算现在不在能选的里,也照原样显示,保存时服务端会说)
@@ -865,7 +921,11 @@ private fun ScheduleDialog(existing: AiSchedule?, providers: List<AiProvider>, o
     }
     var picking by remember { mutableStateOf(false) }
     val rule = AiScheduleRule(kind, ScheduleLogic.normalizeTime(time) ?: time, weekdays.sorted(), ScheduleLogic.parseDay(day))
-    val error = ScheduleLogic.draftError(title, prompt, pick != null && pick!!.second.isNotEmpty(), rule)
+    val generated = digestOn && !digestCustom
+    val effectivePrompt = if (generated) DigestTemplates.render(digestOptions, digestExtra) else prompt
+    val markerLost = digestOn && digestCustom && DigestTemplates.parseMarker(prompt) == null
+    val error = (if (generated) DigestTemplates.validate(digestOptions) else null)
+        ?: ScheduleLogic.draftError(title, effectivePrompt, pick != null && pick!!.second.isNotEmpty(), rule)
     val pickLabel = pick?.let { (pid, m) ->
         val p = providers.firstOrNull { it.id == pid }
         if (p == null) m else "${p.name} · ${p.info(m)?.name ?: m}"
@@ -873,19 +933,54 @@ private fun ScheduleDialog(existing: AiSchedule?, providers: List<AiProvider>, o
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (existing == null) R.string.assistant_schedule_add else R.string.assistant_schedule_edit)) },
+        title = {
+            Text(
+                when {
+                    existing != null -> stringResource(R.string.assistant_schedule_edit)
+                    template != null -> stringResource(R.string.assistant_digest_new_title, stringResource(digestTitleRes(template)))
+                    else -> stringResource(R.string.assistant_schedule_add)
+                },
+            )
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.assistant_field_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    prompt,
-                    { prompt = it },
-                    label = { Text(stringResource(R.string.assistant_schedule_prompt)) },
-                    placeholder = { Text(stringResource(R.string.assistant_schedule_prompt_hint)) },
-                    minLines = 2,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                )
+                if (generated) {
+                    DigestScheduleFields(
+                        options = digestOptions,
+                        onOptions = { digestOptions = it },
+                        extra = digestExtra,
+                        onExtra = { digestExtra = it },
+                        onDayTouched = { dayTouched = true },
+                        onEditRaw = { prompt = DigestTemplates.render(digestOptions, digestExtra); digestCustom = true },
+                    )
+                } else {
+                    OutlinedTextField(
+                        prompt,
+                        { prompt = it },
+                        label = { Text(stringResource(R.string.assistant_schedule_prompt)) },
+                        placeholder = { Text(stringResource(R.string.assistant_schedule_prompt_hint)) },
+                        minLines = 2,
+                        maxLines = if (digestOn) 12 else 6,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                    if (digestOn && !markerLost) {
+                        Text(
+                            stringResource(R.string.assistant_digest_custom, stringResource(digestTitleRes(digestOptions.kind))),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        TextButton(onClick = {
+                            DigestTemplates.parseMarker(prompt)?.let { digestOptions = it }
+                            digestExtra = ""
+                            digestCustom = false
+                        }) { Text(stringResource(R.string.assistant_digest_regenerate)) }
+                    }
+                    if (markerLost) {
+                        Text(stringResource(R.string.assistant_digest_marker_lost), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
                 val kinds = listOf("DAILY" to R.string.assistant_schedule_daily, "WEEKLY" to R.string.assistant_schedule_weekly, "MONTHLY" to R.string.assistant_schedule_monthly)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                     kinds.forEachIndexed { i, (k, label) ->
@@ -914,7 +1009,14 @@ private fun ScheduleDialog(existing: AiSchedule?, providers: List<AiProvider>, o
                 }
                 OutlinedTextField(
                     time,
-                    { time = it.take(5) },
+                    { v ->
+                        time = v.take(5)
+                        // 日报跑的时间在中午以前,默认统计昨天
+                        val t = ScheduleLogic.normalizeTime(time)
+                        if (generated && !dayTouched && digestOptions.kind == DigestTemplates.DAILY && t != null) {
+                            digestOptions = digestOptions.copy(day = DigestTemplates.suggestDay(t))
+                        }
+                    },
                     label = { Text(stringResource(R.string.assistant_schedule_time)) },
                     placeholder = { Text("08:00") },
                     isError = ScheduleLogic.normalizeTime(time) == null,
@@ -949,26 +1051,42 @@ private fun ScheduleDialog(existing: AiSchedule?, providers: List<AiProvider>, o
                 if (error != null && (title.isNotBlank() || prompt.isNotBlank())) {
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                 }
+                if (digestOn && existing == null) {
+                    Text(
+                        stringResource(R.string.assistant_digest_default_off),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = error == null,
-                onClick = {
-                    val (pid, m) = pick ?: return@TextButton
+            val save = { tryRun: Boolean ->
+                pick?.let { (pid, m) ->
                     onSave(
                         AiScheduleDraft(
                             title = title.trim(),
-                            prompt = prompt.trim(),
+                            prompt = effectivePrompt.trim(),
                             providerId = pid,
                             model = m,
                             rule = rule,
                             tz = java.time.ZoneId.systemDefault().id,
-                            enabled = existing?.enabled ?: true,
+                            // 模板建的默认停着(doc/50)
+                            enabled = existing?.enabled ?: !digestOn,
                         ),
+                        tryRun,
                     )
-                },
-            ) { Text(stringResource(R.string.assistant_save)) }
+                }
+            }
+            Row {
+                if (digestOn) {
+                    TextButton(enabled = error == null, onClick = { save(true) }, modifier = Modifier.testTag("assistant_digest_save_run")) {
+                        Text(stringResource(R.string.assistant_digest_save_and_run))
+                    }
+                }
+                TextButton(enabled = error == null, onClick = { save(false) }) { Text(stringResource(R.string.assistant_save)) }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.assistant_cancel)) } },
     )

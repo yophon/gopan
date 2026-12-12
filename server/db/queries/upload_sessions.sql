@@ -1,6 +1,7 @@
 -- name: CreateUploadSession :one
-INSERT INTO upload_sessions (id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, expires_at, object_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+-- upload_name:上传原名(自动改名之前),定稿时写进名称历史(doc/45)
+INSERT INTO upload_sessions (id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, expires_at, object_key, upload_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: GetUploadSession :one

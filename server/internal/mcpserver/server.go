@@ -37,6 +37,7 @@ type Server struct {
 	clips             *service.Clips
 	auth              *service.Auth      // 助手用登录凭证(doc/33 三)
 	assistant         *service.Assistant // 助手的权限
+	digest            *service.AIDigest  // 日报 / 摘要模板的只读工具(doc/50)
 }
 
 // Option 可选的依赖。
@@ -118,8 +119,13 @@ func (s *Server) withAuth(next http.Handler) http.Handler {
 			return
 		}
 		ctx := context.WithValue(r.Context(), principalKey{}, principal)
+		if ctx, err = s.withDigestScope(ctx, principal); err != nil {
+			http.Error(w, "assistant conversation lookup failed", http.StatusServiceUnavailable)
+			return
+		}
 		ctx = context.WithValue(ctx, baseURLKey{}, requestBaseURL(r))
 		ctx = service.WithChatSource(ctx, service.ChatSourceMCP)
+		ctx = service.WithAuditVia(ctx, "mcp") // 管理记录(doc/52)写「从 MCP」
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -483,6 +489,11 @@ func (s *Server) renameNode(ctx context.Context, _ *mcp.CallToolRequest, in Rena
 	if err != nil {
 		return nil, NodeOutput{}, err
 	}
+	if p.CredentialType == service.CredentialAssistant { // 无人值守的助手改名要「自动改名」生效(doc/52)
+		if err := s.nodes.CheckAssistantRename(ctx, p.UserID, p.Conversation); err != nil {
+			return nil, NodeOutput{}, err
+		}
+	}
 	node, err := s.nodes.Rename(ctx, p.UserID, id, in.Name)
 	return nil, nodeFromStore(node), err
 }
@@ -839,6 +850,7 @@ func (s *Server) registerTools(server *mcp.Server) {
 	s.registerArchiveTools(server)
 	s.registerLinkTools(server)
 	s.registerV35Tools(server)
+	s.registerDigestTools(server)
 	addTool(s, server, &mcp.Tool{Name: "wait_upload", Description: "Wait up to 25 seconds for an upload to become ready, failed, or aborted. On timeout returns latest status; repeat if nonterminal. Use this after complete_upload instead of calling get_upload_status in a loop."}, s.waitUpload)
 	addTool(s, server, &mcp.Tool{Name: "resolve_path", Description: "Resolve an absolute, case-sensitive Gopan path to a node ID. / is the virtual root."}, s.resolvePath)
 	addTool(s, server, &mcp.Tool{Name: "create_directories", Description: "Atomically create missing parent directories; reuse existing directories. Supports persistent idempotency."}, mutation(s, "create_directories", "files:write", (*Server).createDirectories))

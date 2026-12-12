@@ -179,6 +179,7 @@ func (s *Uploads) prepareAgentUpload(ctx context.Context, owner uuid.UUID, paren
 	if err := s.nodes.ensureFolder(ctx, owner, parentID); err != nil {
 		return nil, err
 	}
+	orig := strings.TrimSpace(name) // 上传原名,自动改名之前(名称历史,doc/45)
 	name, err := s.nodes.cleanName(ctx, owner, parentID, name)
 	if err != nil {
 		return nil, err
@@ -200,7 +201,7 @@ func (s *Uploads) prepareAgentUpload(ctx context.Context, owner uuid.UUID, paren
 			if blob.Size != size {
 				return nil, errf("INVALID_INPUT", "hash 与文件大小不匹配")
 			}
-			node, err := s.linkBlob(ctx, owner, parentID, name, blob)
+			node, err := s.linkBlob(ctx, owner, parentID, name, orig, blob, false)
 			if err != nil {
 				return nil, err
 			}
@@ -235,7 +236,7 @@ func (s *Uploads) prepareAgentUpload(ctx context.Context, owner uuid.UUID, paren
 		Size: size, Mime: contentType, ExpectedSha256: declaredSHA,
 		ObjectKey: objectKey, Transport: transport, MinioUploadID: minioUploadID,
 		PartSize: int32(s.partSize), IdempotencyKey: idempotencyKey,
-		ExpiresAt: tstz(time.Now().Add(s.ttl)),
+		ExpiresAt: tstz(time.Now().Add(s.ttl)), UploadName: &orig,
 	})
 	if err != nil {
 		if minioUploadID != nil {
@@ -446,14 +447,17 @@ func (s *Uploads) finalizeAgentTransfer(ctx context.Context, sess store.Transfer
 	if sess.ExpectedSha256 != nil && sha != *sess.ExpectedSha256 {
 		return fmt.Errorf("SHA-256 不匹配:声明 %s,实际 %s", *sess.ExpectedSha256, sha)
 	}
-	if _, err := s.q.GetActiveChildByName(ctx, store.GetActiveChildByNameParams{
-		OwnerID: sess.OwnerID, ParentID: sess.TargetParent, Name: sess.TargetName,
-	}); err == nil {
-		return errf("NAME_CONFLICT", "目标位置已有同名文件或文件夹")
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	orig := "" // 本功能之前开的会话不知道原名
+	if sess.UploadName != nil {
+		orig = *sess.UploadName
+	}
+	// 名字是准备上传时挑的:同一个文件夹同时传好几个同名文件,它们挑到的是同一个名字。
+	// 落库前再看一眼,被占了就从上传原名重新挑(CommitStreamed 遇到同名会覆盖,不能直接交给它)
+	name, err := repickName(ctx, s.q, sess.OwnerID, sess.TargetParent, sess.TargetName, orig)
+	if err != nil {
 		return err
 	}
-	node, err := s.CommitStreamed(actorFromJSON(ctx, sess.Actor), sess.OwnerID, sess.TargetParent, sess.TargetName, sha, size, sess.ObjectKey)
+	node, err := s.CommitStreamed(actorFromJSON(ctx, sess.Actor), sess.OwnerID, sess.TargetParent, name, orig, sha, size, sess.ObjectKey)
 	if err != nil {
 		return err
 	}

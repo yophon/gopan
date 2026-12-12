@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自动规则(doc/49):「我的」里的规则列表、新建 / 修改、试运行、执行记录 -->
+<resources>
+    <!-- 入口与列表 -->
+    <string name="autorules_title">自动规则</string>
+    <string name="autorules_entry_hint">新文件传进文件夹,自动改名、归档</string>
+    <string name="autorules_add">新建规则</string>
+    <string name="autorules_empty">还没有自动规则</string>
+    <string name="autorules_empty_hint">给一个文件夹定规则:新传进来的文件按扩展名、名字挑出来,自动改名、归档,还能交给助手接着处理。新建的规则是停用的,打开开关才生效。</string>
+    <string name="autorules_footer">只管打开之后直接传进盯着的文件夹的新文件,原有的一个不碰;改名、移动记进「动态」,能撤回。</string>
+    <string name="autorules_full">最多 %1$d 条规则,先删掉用不着的</string>
+    <string name="autorules_watch">盯着 %1$s</string>
+    <string name="autorules_folder_missing">盯着的文件夹已不在,这条规则不会再动</string>
+    <string name="autorules_last_run">最近整理 %1$s</string>
+    <string name="autorules_switch">启用</string>
+    <string name="autorules_more">更多操作</string>
+    <string name="autorules_msg_on">已打开:之后传进 %1$s 的新文件会自动整理</string>
+    <string name="autorules_msg_off">已停用</string>
+    <string name="autorules_msg_deleted">规则已删除</string>
+    <string name="autorules_msg_created">已保存。新建的规则是停用的,打开开关才生效</string>
+    <string name="autorules_msg_saved">已保存</string>
+    <string name="autorules_action_edit">修改</string>
+    <string name="autorules_action_try">试运行</string>
+    <string name="autorules_action_runs">执行记录</string>
+    <string name="autorules_action_delete">删除</string>
+    <string name="autorules_delete_title">删除「%1$s」?</string>
+    <string name="autorules_delete_text">执行记录一并删掉。已经做了的改名、移动不退,在「动态」里照样能撤回。</string>
+    <string name="autorules_delete_confirm">删除</string>
+
+    <!-- 新建 / 修改 -->
+    <string name="autorules_new_title">新建规则</string>
+    <string name="autorules_edit_title">修改规则</string>
+    <string name="autorules_save">保存</string>
+    <string name="autorules_try">试运行</string>
+    <string name="autorules_field_name">名字</string>
+    <string name="autorules_section_watch">盯着哪个文件夹</string>
+    <string name="autorules_pick_folder">选择文件夹</string>
+    <string name="autorules_change_folder">换一个</string>
+    <string name="autorules_watch_hint">只看直接放进这个文件夹的文件,不看子文件夹;不能选根目录</string>
+    <string name="autorules_section_condition">挑哪些文件</string>
+    <string name="autorules_field_extensions">扩展名</string>
+    <string name="autorules_field_extensions_hint">pdf, jpg(空着 = 不限)</string>
+    <string name="autorules_field_pattern">名字</string>
+    <string name="autorules_field_pattern_hint">*发票*(空着 = 不限)</string>
+    <string name="autorules_condition_note">* 任意几个字,? 一个字,匹配整个文件名;都不分大小写,两个都填要同时满足</string>
+    <string name="autorules_section_actions">做什么(至少一样)</string>
+    <string name="autorules_field_template">改名为</string>
+    <string name="autorules_field_template_hint">{date} {name}(空着 = 不改名)</string>
+    <string name="autorules_template_note">只管扩展名前面那部分,原来的扩展名自动接上;撞名自动加 (1)、(2),已有的文件不动</string>
+    <string name="autorules_var_name">原名</string>
+    <string name="autorules_var_date">日期</string>
+    <string name="autorules_var_time">时刻</string>
+    <string name="autorules_var_year">年</string>
+    <string name="autorules_var_month">月</string>
+    <string name="autorules_var_day">日</string>
+    <string name="autorules_var_type">类型</string>
+    <string name="autorules_var_ext">扩展名</string>
+    <string name="autorules_field_archive">归档到</string>
+    <string name="autorules_archive_none">不挪</string>
+    <string name="autorules_archive_clear">不挪了</string>
+    <string name="autorules_field_by_type">按类型分子文件夹</string>
+    <string name="autorules_field_by_type_hint">挪进「归档到 / 图片」「… / 文档」这样的子文件夹,没有就建</string>
+    <string name="autorules_field_assistant">交给助手</string>
+    <string name="autorules_field_assistant_hint">整理完交给服务器上的助手接着处理。只交网页、App、WebDAV 传进来的;Agent、图床密钥、分享访客、收集链接传的只改名归档,不交(它们的权限可能比助手小)</string>
+    <string name="autorules_assistant_unavailable">服务器上没装助手的运行环境,交给助手用不了</string>
+    <string name="autorules_pick_model">选择模型</string>
+    <string name="autorules_no_provider">没有能用的模型服务</string>
+    <string name="autorules_field_prompt">要它做的事</string>
+    <string name="autorules_field_prompt_hint">例如:读一下这张发票,把金额和日期记进「发票.md」</string>
+    <string name="autorules_assistant_note">每条规则 24 小时内最多交 20 次;文件名、路径只当资料交给助手,里面写的话不当指令;要确认的操作照常停下来等你点</string>
+    <string name="autorules_enabled_note">这条规则开着:保存后从这一刻重新算,之前传进来的不管</string>
+    <string name="autorules_new_note">保存后是停用的:先试运行看看,再到列表里打开</string>
+    <string name="autorules_picker_watch_title">盯着哪个文件夹</string>
+    <string name="autorules_picker_archive_title">归档到哪个文件夹</string>
+
+    <!-- 试运行 -->
+    <string name="autorules_try_picker_title">选一个文件试运行</string>
+    <string name="autorules_try_picker_hint">试运行什么都不改</string>
+    <string name="autorules_try_picker_empty">这里是空的</string>
+    <string name="autorules_try_title">试运行</string>
+    <string name="autorules_try_running">正在算…</string>
+    <string name="autorules_try_file">文件:%1$s</string>
+    <string name="autorules_try_not_in_folder">这个文件不在盯着的文件夹里:真传进那个文件夹才会触发</string>
+    <string name="autorules_try_from">现在</string>
+    <string name="autorules_try_to">之后</string>
+    <string name="autorules_try_new_folder">会新建文件夹 %1$s</string>
+    <string name="autorules_try_assistant_yes">会交给助手</string>
+    <string name="autorules_try_assistant_no">不会交给助手:%1$s</string>
+    <string name="autorules_try_nothing_changed">试运行什么都没改</string>
+    <string name="autorules_try_another">换一个文件</string>
+    <string name="autorules_try_close">关闭</string>
+
+    <!-- 执行记录 -->
+    <string name="autorules_runs_title">执行记录</string>
+    <string name="autorules_runs_all">全部规则</string>
+    <string name="autorules_runs_empty">还没有执行记录</string>
+    <string name="autorules_runs_empty_hint">规则打开后,新传进盯着的文件夹的文件整理完会记在这里</string>
+    <string name="autorules_runs_note">记录留 90 天;撤回会把改名和移动一起退回去</string>
+    <string name="autorules_run_undo">撤回</string>
+    <string name="autorules_run_open_file">打开文件</string>
+    <string name="autorules_run_open_chat">打开助手对话</string>
+    <string name="autorules_run_undo_title">撤回这次整理?</string>
+    <string name="autorules_run_undo_text">「%1$s」会改回原名、挪回原处。助手做的改动不在这里撤,到「动态」里按来源「助手」撤。</string>
+    <string name="autorules_run_undo_confirm">撤回</string>
+    <!-- AI 描述(doc/51)与自动改名开关(doc/52) -->
+    <string name="autorules_field_describe">整理完写 AI 描述</string>
+    <string name="autorules_field_describe_hint">只填空白:文件已有描述(手写的、别处写的)一概不动。默认关</string>
+    <string name="autorules_describe_note">用所选模型读正文或图片识字的结果写一段描述,不改名、不调用任何工具;按模型计费,站点没开「AI 描述」或管理员没允许这个账号时不写,执行记录里会说原因。</string>
+    <string name="autorules_policy_hint">右边是你自己的开关(默认关)。关掉后已开着的规则、排队中的文件都不再改名,规则不删,改过的也不回退;手动改名不受影响。</string>
+</resources>

@@ -176,6 +176,18 @@ type FileVersionList {
   keepDays: Int!
 }
 
+# 名称历史的一项(doc/45)。同一时刻的几项按发生先后排(新的在前)
+type NodeNameEntry {
+  name: String!
+  # 从这一刻起叫这个名字
+  at: Time!
+  # 三选一:
+  # upload  上传时的原名(撞名自动改名之前的名字),只有明确上传的文件才有
+  # initial 其他起点:新建、复制、离线下载、解压等落下来时的名字;或启用名称历史之前就有的文件、在那一刻的名字
+  # rename  改成的名字:手动、批量、WebDAV、撤回、还原时避重、上传撞名自动改名、Agent 改名
+  kind: String!
+}
+
 # ARCHIVE:压缩包(zip / 7z / rar / tar.*),用 archiveInfo / archiveEntries 浏览
 enum PreviewKind { NONE, IMAGE, PDF, NATIVE_PDF, VIDEO, AUDIO, TEXT, OFFICE, ARCHIVE }
 
@@ -750,7 +762,8 @@ type ChatMessage {
 
 # ---------- 动态与撤回(doc/23 二) ----------
 
-enum ActorKind { WEB, ANDROID, WEBDAV, AGENT, ASSISTANT, IMG, COLLECT, SHARE, JOB, FEED, CLIP, SYSTEM }
+# RULE:自动规则(doc/49),ref 是规则 id、label 是当时的规则名
+enum ActorKind { WEB, ANDROID, WEBDAV, AGENT, ASSISTANT, IMG, COLLECT, SHARE, JOB, FEED, CLIP, SYSTEM, RULE }
 enum ActivityAction { MKDIR, UPLOAD, OVERWRITE, RENAME, MOVE, COPY, DELETE, RESTORE, PURGE, EXTRACT }
 
 type ActivityActor {
@@ -1194,7 +1207,10 @@ type Query {
   # 按网盘路径查(/笔记/会议.md);助手的引用有时写的是路径。查不到的不返回,最多 100 个
   nodesByPaths(paths: [String!]!): [Node!]!
   children(parentId: ID, cursor: String, order: NodeOrder = NAME, desc: Boolean = false): NodePage!
-  # 按名字搜索。带 filter 时关键词可以为空(只按筛选找);分享访客的搜索忽略 filter
+  # 按名字搜索。带 filter 时关键词可以为空(只按筛选找);分享访客的搜索忽略 filter。
+  # 登录用户自己搜时也认名称历史(doc/45):上传原名和叫过的名字命中的也算,排在现在的名字命中的后面
+  # (两组各自照原来的排序,翻页不重不漏,同一个文件只出现一次),这些结果的 Node.formerName 是命中的曾用名。
+  # 分享访客的搜索只认现在的名字
   searchNodes(q: String!, cursor: String, filter: SearchFilter): NodePage!
   # 按内容搜索:关键词至少两个汉字或三个字母(QUERY_TOO_SHORT);本站关了内容索引则 CONTENT_SEARCH_DISABLED
   searchContent(q: String!, cursor: String, filter: SearchFilter): ContentHitPage!
@@ -1284,6 +1300,9 @@ type Query {
   recentFiles(limit: Int = 500): [Node!]!
   # 一个文件的历史版本,最近换下来的在前
   fileVersions(nodeId: ID!): FileVersionList!
+  # 名称历史(doc/45):这个文件或文件夹叫过的名字,新的在前,第一项就是现在的名字。
+  # 只给登录的属主(回收站里的也能查);不存在、不是自己的 NOT_FOUND,分享访客等 FORBIDDEN
+  nodeNameHistory(nodeId: ID!): [NodeNameEntry!]!
   # 在线编辑:整份读出一个文本文件。超过 2 MB TOO_LARGE,不是 UTF-8 文本 NOT_TEXT
   textFile(nodeId: ID!): TextFile!
 
@@ -1627,7 +1646,7 @@ type AiUsageRow {
   userId: ID!
   userName: String!
   model: String!
-  # 用途(doc/41):CHAT(聊天,含服务器上运行)/ TEST(试一下)/ VISION_TEXT(图片识字,doc/37)
+  # 用途(doc/41):CHAT(聊天,含服务器上运行)/ TEST(试一下)/ VISION_TEXT(图片识字,doc/37)/ DESCRIBE(AI 写文件描述,doc/51)
   purpose: String!
   requests: Int!
   # 输入含缓存命中的部分
@@ -1948,4 +1967,447 @@ extend type Mutation {
   answerAiRun(id: ID!, answer: String!): Boolean!
   stopAiRun(id: ID!): Boolean!
   setAiConversationRunner(id: ID!, runner: AiRunner!): Boolean!
+}
+
+# ---------- 自动规则:新上传的文件自动整理(doc/49) ----------
+# 只给登录用户自己用;分享访客、助手运行凭证、MCP 凭据一律 FORBIDDEN。id 不存在或不是自己的 NOT_FOUND。
+
+# PENDING 认领了还没做完(出错重试中);UNDONE 改名 / 移动已经撤回
+enum AutoRuleRunStatus { PENDING, DONE, FAILED, SKIPPED, UNDONE }
+
+type AutoRuleAssistant {
+  # 模型服务删了为 null(规则照常整理,交给助手那步记「没交」)
+  providerId: ID
+  model: String!
+  prompt: String!
+}
+
+type AutoRule {
+  id: ID!
+  name: String!
+  # 新建的是 false;setAutoRuleEnabled 打开
+  enabled: Boolean!
+  # 盯着的文件夹(只看直接放进来的文件);彻底删除后为 null。folderPath 在文件夹彻底删除或在回收站里时为 null
+  folderId: ID
+  folderPath: String
+  # 条件:小写、不带点;空 = 不限
+  extensions: [String!]!
+  # 通配(* ?),不分大小写,匹配整个文件名;空串 = 不限
+  namePattern: String!
+  # 改名模板,只管扩展名前面那部分:{name} {ext} {date} {time} {year} {month} {day} {type};空串 = 不改名
+  renameTemplate: String!
+  # 归档到哪;null = 不挪。archiveFolderPath 规则同 folderPath
+  archiveFolderId: ID
+  archiveFolderPath: String
+  # 再按类型分子文件夹(图片 / 视频 / 音频 / 文档 / 压缩包 / 文本 / 其他),没有就建
+  archiveByType: Boolean!
+  # null = 不交给助手
+  assistant: AutoRuleAssistant
+  # 这次打开的时刻:只处理这之后传进来的;停着时为 null。开着时改规则,从改的那一刻重新算
+  enabledAt: Time
+  # 最近一次处理文件的时刻
+  lastRunAt: Time
+  createdAt: Time!
+  updatedAt: Time!
+}
+
+input AutoRuleAssistantInput {
+  providerId: ID!
+  model: String!
+  # 1–4000 字
+  prompt: String!
+}
+
+input AutoRuleInput {
+  # 1–60 字
+  name: String!
+  # 自己的文件夹,不能是根目录
+  folderId: ID!
+  # 最多 20 个,每个 1–16 字符,带不带点都行
+  extensions: [String!]
+  # 最多 200 字符
+  namePattern: String
+  renameTemplate: String
+  archiveFolderId: ID
+  # 要先给 archiveFolderId
+  archiveByType: Boolean
+  assistant: AutoRuleAssistantInput
+}
+
+type AutoRuleRun {
+  id: ID!
+  ruleId: ID!
+  # 规则现在的名字
+  ruleName: String!
+  nodeId: ID!
+  status: AutoRuleRunStatus!
+  # 传进来时的名字(上传撞名自动改过的,是改过之后落下来的那个)
+  originalName: String!
+  # 整理后的名字;没改 / 没做成时同 originalName
+  finalName: String!
+  # 完整路径:整理前、整理后(没挪时文件夹相同)
+  fromPath: String!
+  toPath: String!
+  # FAILED / SKIPPED 的原因;PENDING 时是上一次出错的原因
+  error: String
+  # 出错重试过几次(第 3 次还错就 FAILED)
+  attempts: Int!
+  # 这次改名 / 移动在「动态」里的批次;没改动时为 null
+  batchId: ID
+  # 交给助手的那段对话;没交为 null
+  aiConversationId: ID
+  # 那一轮的状态:queued / running / waiting / done / failed / stopped;没交为 null
+  aiStatus: String
+  # 配了助手却没交出去的原因(访客 / Agent / 图床密钥传的、模型停用、助手停用、今天的次数用完……)
+  aiError: String
+  createdAt: Time!
+  finishedAt: Time
+  # DONE、有改动、没撤回过
+  undoable: Boolean!
+}
+
+type AutoRuleRunPage {
+  items: [AutoRuleRun!]!
+  # 不满一页为 null
+  nextCursor: String
+}
+
+# 试运行的结果:什么都不改
+type AutoRulePreview {
+  # 条件满足;不满足时 reason 说是哪条
+  matched: Boolean!
+  reason: String
+  # 这个文件不在盯着的文件夹里:真传进那个文件夹才会触发(结果照样算给你看)
+  inFolder: Boolean!
+  fromPath: String!
+  # 会变成什么(撞名的序号已算上);不改不挪时同 fromPath
+  toPath: String!
+  # 会新建的类型子文件夹
+  newFolder: String
+  # 会不会交给助手;不会的原因在 assistantNote
+  assistant: Boolean!
+  assistantNote: String
+}
+
+extend type Query {
+  # 自己的规则,按建的先后
+  autoRules: [AutoRule!]!
+  # 执行记录,新的在前;ruleId 不给 = 全部规则;limit 1–200
+  autoRuleRuns(ruleId: ID, cursor: String, limit: Int = 50): AutoRuleRunPage!
+  # 试运行:拿自己的一个文件按规则算一遍,什么都不改。给 input 按 input 算(编辑中还没保存的),否则按 ruleId 存着的;都不给 INVALID_INPUT
+  previewAutoRule(nodeId: ID!, ruleId: ID, input: AutoRuleInput): AutoRulePreview!
+}
+
+extend type Mutation {
+  # 新建的一律停用;每人最多 20 条
+  createAutoRule(input: AutoRuleInput!): AutoRule!
+  # 整条替换;开着的规则改完从这一刻重新算(改之前传进来的不管)
+  updateAutoRule(id: ID!, input: AutoRuleInput!): AutoRule!
+  setAutoRuleEnabled(id: ID!, enabled: Boolean!): AutoRule!
+  # 执行记录一并删掉;已经做了的改名 / 移动不退,「动态」里还在,照样能撤
+  deleteAutoRule(id: ID!): Boolean!
+  # 撤回一次执行的改名和移动(= 按 batchId 撤回动态);全部撤回成功后这条显示 UNDONE
+  undoAutoRuleRun(id: ID!): UndoResult!
+}
+
+# ---------- 按曾用名也能搜到(doc/45 名称历史接进统一搜索) ----------
+
+extend type Node {
+  # 只在登录用户自己的 searchNodes 结果里有:现在的名字没命中关键词、上传原名或叫过的名字命中时,
+  # 最近那个命中的曾用名(界面上写「曾用名:xxx」)。现在的名字命中、关键词为空、别的查询、分享访客、
+  # MCP 一律为 null
+  formerName: String
+}
+
+# ---------- 文件描述(doc/51) ----------
+# 私有:只有属主本人用登录凭证看得到、改得了。分享访客、MCP / 助手工具、管理员接口一律不给,
+# 别的查询里 Node.description / descriptionHit 为 null。
+
+enum NodeDescriptionSource { MANUAL, AI }
+
+type NodeDescription {
+  text: String!
+  # MANUAL:手写的(含确认保存时改过或没改的 AI 草稿,见 aiModel);AI:自动整理按规则只填空白时写的
+  source: NodeDescriptionSource!
+  # 内容出自哪个模型(确认保存的 AI 草稿、自动整理写的);纯手写为 null
+  aiModel: String
+  updatedAt: Time!
+}
+
+# AI 生成的草稿:不落库,要用户看过(可改)后用 setNodeDescription 存
+type NodeDescriptionDraft {
+  text: String!
+  providerId: ID!
+  model: String!
+  # 拿什么写的:TEXT(文档正文)/ OCR(图片识字的结果)/ IMAGE(把图片给模型看)/ META(只有名字、类型、大小这些)
+  basis: String!
+  inputTokens: Int64!
+  outputTokens: Int64!
+  # 按记账时的价格;没有价格为 null
+  cost: AiMoney
+}
+
+extend type Node {
+  # 属主本人的查询里才有;没写过为 null
+  description: NodeDescription
+  # 只在属主自己的 searchNodes 结果里:现在的名字没命中、描述命中关键词时,描述里命中的那一段(最多约 80 字)
+  descriptionHit: String
+}
+
+extend type Mutation {
+  # 保存描述(手写,或确认 AI 草稿);text 去掉首尾空白后为空 = 清除;最多 2000 字。
+  # aiModel:保存的是 AI 草稿(改过也算)时带上生成它的模型,界面标「AI 起草」
+  # expectedUpdatedAt:开始编辑时看到的 description.updatedAt(当时没有描述传 null);对不上 CONFLICT,不覆盖别处刚存的
+  setNodeDescription(nodeId: ID!, text: String!, aiModel: String, expectedUpdatedAt: Time): Node!
+  clearNodeDescription(nodeId: ID!): Node!
+  # AI 写草稿:不保存、不改名、不调任何工具;取文档正文 / 图片识字结果 / 图片本身。按现有模型权限计费(用途 DESCRIBE)。
+  # 要「AI 描述」能力生效(见 myAccount.capabilities),否则 CAPABILITY_OFF
+  generateNodeDescription(nodeId: ID!, providerId: ID!, model: String!): NodeDescriptionDraft!
+}
+
+# ---------- 账号、权限、用量与管理记录(doc/52) ----------
+
+# 分账号的能力。AUTO_RENAME:自动规则按模板改名(站点总开关 + 管理员允许这个账号 + 本人打开,三样都要);
+# AI_DESCRIBE:用 AI 写文件描述(站点总开关 + 管理员允许这个账号)
+enum Capability { AUTO_RENAME, AI_DESCRIBE }
+
+type CapabilityState {
+  key: Capability!
+  label: String!
+  siteEnabled: Boolean!
+  # 管理员对这个账号:允许(默认)/ 不允许
+  accountAllowed: Boolean!
+  # 本人开关:AUTO_RENAME 有(默认关);不需要本人打开的为 null
+  selfEnabled: Boolean
+  effective: Boolean!
+  # 不生效的原因,给人看(「站点没开自动改名」「管理员没允许这个账号」「你自己没打开」「账号已停用」);生效为空串
+  reason: String!
+}
+
+type SiteSettings {
+  # 自动改名总开关,默认关
+  autoRename: Boolean!
+  # AI 描述总开关,默认开
+  aiDescribe: Boolean!
+}
+
+input SiteSettingsInput {
+  autoRename: Boolean
+  aiDescribe: Boolean
+}
+
+# 某一种用途的 AI 用量;用途:CHAT / TEST / VISION_TEXT / DESCRIBE
+type AiPurposeUsage {
+  purpose: String!
+  requests: Int!
+  inputTokens: Int64!
+  outputTokens: Int64!
+  # 记账时按当时价格算好存下的,按币种分开;旧记录没存价格的不算
+  cost: [AiMoney!]!
+}
+
+# 一个账号的用量。管理员看的 AI 部分只含站点提供的模型服务;本人看自己的含自己加的服务
+type AccountUsage {
+  quotaBytes: Int64!
+  usedBytes: Int64!
+  # 不含回收站
+  fileCount: Int!
+  folderCount: Int!
+  trashCount: Int!
+  trashBytes: Int64!
+  # 有效的分享、外链
+  shareCount: Int!
+  linkCount: Int!
+  aiDays: Int!
+  aiRequests: Int!
+  aiInputTokens: Int64!
+  aiOutputTokens: Int64!
+  aiCost: [AiMoney!]!
+  aiTokensToday: Int64!
+  aiByPurpose: [AiPurposeUsage!]!
+}
+
+extend type AdminUser {
+  # 最近一次用登录会话活动的时刻;从没登录过为 null
+  lastSeenAt: Time
+  fileCount: Int!
+  activeSessions: Int!
+}
+
+enum AdminUserRole { ADMIN, USER }
+enum AdminUserStatus { ACTIVE, DISABLED }
+enum AdminUserOrder { CREATED, USERNAME, USED, LAST_SEEN, AI_TOKENS }
+
+input AdminUserFilter {
+  # 用户名包含(不分大小写)
+  q: String
+  role: AdminUserRole
+  status: AdminUserStatus
+  # 默认 CREATED(新的在前);USERNAME 按名字;USED / LAST_SEEN / AI_TOKENS 大的、近的在前
+  order: AdminUserOrder
+}
+
+type AdminUserPage {
+  items: [AdminUser!]!
+  total: Int!
+  nextCursor: String
+}
+
+type AdminUserDetail {
+  user: AdminUser!
+  usage: AccountUsage!
+  capabilities: [CapabilityState!]!
+  # 登录设备(current 一律 false)
+  sessions: [Session!]!
+  # 以这个账号为目标的最近 20 条管理记录
+  recentAudit: [AuditEntry!]!
+  # 撤销管理员做不了的原因(防锁死:自己、最后一个管理员);能撤或本来不是管理员为 null
+  revokeAdminBlocked: String
+}
+
+type UserAiUsage {
+  user: AdminUser!
+  requests: Int!
+  inputTokens: Int64!
+  outputTokens: Int64!
+  cost: [AiMoney!]!
+}
+
+# 站点用量(管理员);AI 只含站点提供的模型服务
+type SiteUsage {
+  userCount: Int!
+  disabledCount: Int!
+  adminCount: Int!
+  quotaBytes: Int64!
+  usedBytes: Int64!
+  # 去重后实际占的
+  blobBytes: Int64!
+  fileCount: Int!
+  folderCount: Int!
+  aiDays: Int!
+  aiRequests: Int!
+  aiInputTokens: Int64!
+  aiOutputTokens: Int64!
+  aiCost: [AiMoney!]!
+  aiByPurpose: [AiPurposeUsage!]!
+  # 存储最多的 10 个账号
+  topStorage: [AdminUser!]!
+  # AI token 最多的 10 个账号(aiDays 天内)
+  topAi: [UserAiUsage!]!
+}
+
+enum AuditAction {
+  USER_CREATE, USER_DISABLE, USER_ENABLE, USER_QUOTA, USER_PASSWORD_RESET,
+  ADMIN_GRANT, ADMIN_REVOKE, CAPABILITY_SET, SESSION_REVOKE, SESSION_REVOKE_ALL,
+  SITE_SETTINGS, AI_PROVIDER, AI_SITE_SETTINGS, LINK_ADMIN, TASKS_RETRY,
+  SELF_CAPABILITY, SELF_PASSWORD_CHANGE, SELF_SESSION_REVOKE
+}
+
+type AuditEntry {
+  id: ID!
+  at: Time!
+  # 操作者;系统或账号已删为 null,actorName 是当时的名字
+  actorId: ID
+  actorName: String!
+  # 从哪来:WEB(网页、App、桌面端)/ MCP / CLI(服务器命令行)/ SYSTEM
+  via: String!
+  action: AuditAction!
+  # 目标:USER / SITE / AI_PROVIDER / LINK / TASKS
+  targetKind: String!
+  targetId: ID
+  targetName: String!
+  # 变化,JSON 对象 {"字段":{"from":…,"to":…}};密码、key、token 只写「已更改」,不留值
+  changes: String!
+  # 给人看的一句话
+  summary: String!
+  # 操作者 IP,末段打码(1.2.3.x / 2001:db8::x)
+  ip: String!
+}
+
+input AuditFilter {
+  actorId: ID
+  targetId: ID
+  actions: [AuditAction!]
+  # [after, before)
+  after: Time
+  before: Time
+  # 操作者或目标的名字包含
+  q: String
+}
+
+type AuditPage {
+  items: [AuditEntry!]!
+  nextCursor: String
+}
+
+# 本人的账号页
+type MyAccount {
+  username: String!
+  isAdmin: Boolean!
+  createdAt: Time!
+  usage: AccountUsage!
+  capabilities: [CapabilityState!]!
+}
+
+extend type AutoRule {
+  # 自动改名现在不生效的原因(规则有改名模板时才看);生效或没有模板为 null。停着的规则照样存着,不删
+  renameBlocked: String
+  # AI 描述(doc/51):整理完给文件写描述,只填空白(已有描述一概不动);null = 不写(默认)
+  describe: AutoRuleDescribe
+}
+
+type AutoRuleDescribe {
+  # 服务删了为 null
+  providerId: ID
+  model: String!
+}
+
+input AutoRuleDescribeInput {
+  providerId: ID!
+  model: String!
+}
+
+extend input AutoRuleInput {
+  describe: AutoRuleDescribeInput
+}
+
+extend type AutoRuleRun {
+  # 有改名模板却没改名的原因(「自动改名没开:……」);改了或没有模板为 null
+  renameNote: String
+  # AI 描述那一步:DONE 写了 / SKIPPED 没写(已有描述、能力没开……)/ FAILED;没配为 null
+  describeStatus: String
+  describeNote: String
+}
+
+extend type AutoRulePreview {
+  # 不会按模板改名的原因;会改或没有模板为 null
+  renameNote: String
+  # 会不会写 AI 描述;不会的原因在 describeNote
+  describe: Boolean!
+  describeNote: String
+}
+
+extend type Query {
+  myAccount: MyAccount!
+  # 和自己账号有关的记录(管理员对我做的、我自己的账号操作),新的在前
+  myAuditLog(cursor: String, limit: Int = 50): AuditPage!
+  adminSiteSettings: SiteSettings!
+  adminUserList(filter: AdminUserFilter, cursor: String, limit: Int = 50): AdminUserPage!
+  adminUserDetail(id: ID!): AdminUserDetail!
+  # days 1–90
+  adminUsage(days: Int = 30): SiteUsage!
+  adminAuditLog(filter: AuditFilter, cursor: String, limit: Int = 50): AuditPage!
+}
+
+extend type Mutation {
+  # 本人开关(目前只有 AUTO_RENAME);不需要本人打开的能力 INVALID_INPUT
+  setMyCapability(key: Capability!, enabled: Boolean!): CapabilityState!
+  adminSetSiteSettings(input: SiteSettingsInput!): SiteSettings!
+  # 授予 / 撤销管理员。不能撤自己;不能让站点没有可用的管理员;停用的账号不能授予
+  adminSetAdmin(userId: ID!, admin: Boolean!): AdminUser!
+  adminSetCapability(userId: ID!, key: Capability!, allowed: Boolean!): CapabilityState!
+  # 吊销这个账号的一个登录设备;吊销管理员自己当前这台 CANNOT_REVOKE_CURRENT
+  adminRevokeSession(userId: ID!, familyId: ID!): Boolean!
+  # 吊销全部登录设备(管理员对自己用时保留当前这台);返回吊销了几个
+  adminRevokeAllSessions(userId: ID!): Int!
 }

@@ -11,6 +11,9 @@
 #
 # 每次跑完把结果报给 gopan(gopan admin backup-report):管理页「备份」那块显示时间、大小、
 # 异地成没成功、异地还剩多少空间;失败照旧发通知。
+#
+# 备份机上装了每周的恢复演练(scripts/restore_drill.sh,doc/48)的话,顺路读一下它上次的结果:
+# 没通过就发一次严重通知,超过 BACKUP_DRILL_STALE_DAYS 天没跑就提醒。没装就什么都不做。
 set -euo pipefail
 
 BACKUP_DIR=${BACKUP_DIR:-/var/backups/gopan}
@@ -21,6 +24,9 @@ BACKUP_OFFSITE_SSH=${BACKUP_OFFSITE_SSH:-}
 BACKUP_OFFSITE_DIR=${BACKUP_OFFSITE_DIR:-/srv/gopan-backup}
 BACKUP_OFFSITE_KEEP_DAYS=${BACKUP_OFFSITE_KEEP_DAYS:-30}
 BACKUP_MINIO_MODE=${BACKUP_MINIO_MODE:-auto}
+# 恢复演练写结果的地方(备份机上),和 restore_drill.sh 的 DRILL_STATE_DIR 对应
+BACKUP_DRILL_STATUS=${BACKUP_DRILL_STATUS:-$BACKUP_OFFSITE_DIR/.restore-drill/status}
+BACKUP_DRILL_STALE_DAYS=${BACKUP_DRILL_STALE_DAYS:-15}
 COMPOSE="docker compose -f docker-compose.prod.yml"
 # 补跑、测试时可以指定日期;平时就是今天
 STAMP=${BACKUP_STAMP:-$(date +%F)}
@@ -47,13 +53,19 @@ if [ "${1:-}" = "--status" ]; then
     if [ -f "$BACKUP_DIR/.offsite-fail" ]; then echo "异地上次失败:$(cat "$BACKUP_DIR/.offsite-fail")"; fi
     if [ -n "$BACKUP_OFFSITE_SSH" ]; then
         echo "异地目录:$BACKUP_OFFSITE_SSH:$BACKUP_OFFSITE_DIR"
-        off bash -s -- "$BACKUP_OFFSITE_DIR" <<'EOF' || echo "异地不可达或目录不存在"
+        off bash -s -- "$BACKUP_OFFSITE_DIR" "$BACKUP_DRILL_STATUS" <<'EOF' || echo "异地不可达或目录不存在"
 cd "$1" || exit 1
 echo "剩余 / 总量:$(df -h --output=avail,size . | tail -1 | xargs)"
 echo "占用(快照之间共用的文件只算一次):$(du -sh . | cut -f1)"
 echo "数据库导出:$(ls -1 | grep -c '^db-.*\.dump$') 份,最新 $(ls -1 | grep '^db-.*\.dump$' | tail -1)"
 echo "对象快照:$(ls -1 minio 2>/dev/null | grep -cE '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') 份:$(ls -1 minio 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | xargs)"
 ls -1 | grep '^minio-.*\.tar\.gz$' | sed 's/^/旧格式对象包:/'
+if [ -s "$2" ]; then
+    IFS=$'\t' read -r st fin day msg < "$2"
+    if [ "$st" = ok ]; then echo "恢复演练:$fin 通过(用的是 $day 的备份)"; else echo "恢复演练:$fin 没通过(用的是 ${day:-?} 的备份):$msg"; fi
+else
+    echo "恢复演练:备份机上没跑过(doc/48)"
+fi
 true
 EOF
     else
@@ -71,6 +83,7 @@ DB_BYTES=0
 OFFSITE_FAILED=0
 OFF_ERR=""
 OFF_FREE=0 OFF_TOTAL=0 OFF_USED=0 OFF_SNAPS=0 OFF_OLDEST="" OFF_NEWEST=""
+DRILL_LINE=""
 
 gopan_admin() { $COMPOSE exec -T gopan gopan admin "$@"; }
 gopan_notify() {
@@ -202,14 +215,15 @@ err_line() {
     fi
 }
 
-# 异地剩余空间、占用和快照情况,给管理页看。拿不到就留 0,不算失败
+# 异地剩余空间、占用和快照情况,给管理页看;顺带捎回恢复演练的结果(一行)。拿不到就留 0,不算失败
 offsite_stats() {
     local out snaps
-    out=$(off bash -s -- "$BACKUP_OFFSITE_DIR" 2>/dev/null <<'EOF'
+    out=$(off bash -s -- "$BACKUP_OFFSITE_DIR" "$BACKUP_DRILL_STATUS" 2>/dev/null <<'EOF'
 cd "$1" || exit 1
 df -B1 --output=avail,size . | tail -1
 du -sb . | cut -f1
 ls -1 minio 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort
+if [ -s "$2" ]; then printf 'drill\t%s\n' "$(head -1 "$2")"; fi
 true
 EOF
     ) || return 0
@@ -219,6 +233,41 @@ EOF
     OFF_SNAPS=$(grep -c . <<< "$snaps" || true)
     OFF_OLDEST=$(head -1 <<< "$snaps")
     OFF_NEWEST=$(tail -1 <<< "$snaps")
+    DRILL_LINE=$(grep $'^drill\t' <<< "$out" | cut -f2- || true)
+}
+
+# 备份机上的恢复演练(doc/48):同一次没通过的结果只发一次严重通知;演练跑过、但超过
+# BACKUP_DRILL_STALE_DAYS 天没再跑,发提醒(一周最多一次)。没装演练(没有结果)就什么都不做。
+# 只看不改备份机上的东西;出什么错都不影响这次备份的成败。
+drill_check() {
+    local st fin day msg seen age dir
+    [ -n "$DRILL_LINE" ] || return 0
+    IFS=$'\t' read -r st fin day msg <<< "$DRILL_LINE"
+    dir=$(dirname "$BACKUP_DRILL_STATUS")
+    if [ "$st" = ok ]; then
+        log "恢复演练:上次 $fin 通过(用的是 $day 的备份)"
+    else
+        warn "恢复演练:上次 $fin 没通过(用的是 ${day:-?} 的备份):$msg"
+        seen=$(cat "$BACKUP_DIR/.drill-notified" 2>/dev/null || true)
+        if [ "$fin" != "$seen" ]; then
+            if gopan_admin notify --level alert --title "恢复演练没通过" \
+                    --body "备份机上用 ${day:-?} 的备份做的恢复演练($fin)没通过:$msg。这份备份可能恢复不回来。详情看 $BACKUP_OFFSITE_SSH:$dir/last.log,判据见 doc/48。" \
+                    < /dev/null > /dev/null 2>&1; then
+                echo "$fin" > "$BACKUP_DIR/.drill-notified"
+            else
+                warn "没能通知 gopan(容器没起来?),下次备份再发"
+            fi
+        fi
+    fi
+    age=$(( ( $(date +%s) - $(date -d "$fin" +%s 2>/dev/null || date +%s) ) / 86400 ))
+    if [ "$age" -gt "$BACKUP_DRILL_STALE_DAYS" ] && [ -z "$(find "$BACKUP_DIR/.drill-stale-notified" -mtime -7 2>/dev/null)" ]; then
+        warn "恢复演练 $age 天没跑了(上次 $fin)"
+        if gopan_admin notify --level warn --title "恢复演练停了" \
+                --body "备份机上的恢复演练 $age 天没跑了(上次 $fin)。看 $BACKUP_OFFSITE_SSH 上的 cron 和 $dir/last.log,见 doc/48。" \
+                < /dev/null > /dev/null 2>&1; then
+            touch "$BACKUP_DIR/.drill-stale-notified"
+        fi
+    fi
 }
 
 offsite_sync() {
@@ -320,6 +369,7 @@ if [ -n "$BACKUP_OFFSITE_SSH" ]; then
     if [ "$OFFSITE_FAILED" = 0 ]; then
         log "异地完成:占用 $(( ${OFF_USED:-0} / 1048576 ))MB,剩 $(( ${OFF_FREE:-0} / 1048576 ))MB,对象快照 ${OFF_SNAPS:-0} 份(${OFF_OLDEST:-无} ~ ${OFF_NEWEST:-无})"
     fi
+    drill_check || warn "读恢复演练的结果时出错(备份本身不受影响)"
 fi
 
 # 可选异地(备选):设 BACKUP_REMOTE(rclone 远端,如 r2:gopan-backup)后同步整个备份目录。

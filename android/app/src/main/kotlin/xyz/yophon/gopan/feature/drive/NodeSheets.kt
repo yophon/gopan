@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -54,11 +55,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -211,6 +216,8 @@ fun NodeActionSheet(
 
 /**
  * 详情 BottomSheet:名称、类型、大小、时间;文件有「预览」「下载」两个按钮。
+ * [nameHistory]:多一行「名称历史」,点了才去查(只给自己网盘里的节点开)。
+ * [description]:私有描述(doc/51),同样只给自己网盘里的节点开;回收站里的只能看名称历史,不能写描述。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -219,10 +226,15 @@ fun NodeDetailsSheet(
     onDismiss: () -> Unit,
     onOpen: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
+    nameHistory: Boolean = false,
+    description: Boolean = false,
 ) {
     val category = fileCategory(node)
+    // 名称历史叠在详情上面(在详情之后组合,旋转屏幕重建时窗口也在上层),关掉回到详情;每次点开一个新 token,重新查
+    var namesToken by rememberSaveable(node.id) { mutableStateOf<Long?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        // 描述可能很长:整块能滚
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 NodeVisual(node, modifier = Modifier.size(56.dp), iconSize = 36.dp)
                 Text(node.name, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -242,6 +254,16 @@ fun NodeDetailsSheet(
             node.createdAt?.let { DetailRow(R.string.drive_details_created, formatTime(it)) }
             node.updatedAt?.let { DetailRow(R.string.drive_details_updated, formatTime(it)) }
             node.deletedAt?.let { DetailRow(R.string.drive_details_deleted, formatTime(it)) }
+            if (nameHistory) {
+                DetailRow(
+                    R.string.drive_details_names,
+                    stringResource(R.string.drive_details_names_value),
+                    modifier = Modifier.testTag("details_name_history"),
+                    onClick = { namesToken = System.nanoTime() },
+                )
+            }
+            // 私有描述(doc/51):打开详情查一次,编辑、AI 起草在叠上来的面板里
+            if (description) DescriptionSection(nodeId = node.id)
             if (!node.isFolder && (onOpen != null || onDownload != null)) {
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -264,15 +286,21 @@ fun NodeDetailsSheet(
             Spacer(Modifier.height(24.dp).navigationBarsPadding())
         }
     }
+    namesToken?.let { token ->
+        NameHistorySheet(nodeId = node.id, token = token, onDismiss = { namesToken = null })
+    }
 }
 
+/** [onClick] 非空时整行可点,值后面带一个「›」 */
 @Composable
-private fun DetailRow(@StringRes label: Int, value: String) {
+private fun DetailRow(@StringRes label: Int, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             stringResource(label),
@@ -280,7 +308,22 @@ private fun DetailRow(@StringRes label: Int, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(end = 16.dp),
         )
-        Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.End,
+                color = if (onClick != null) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            )
+            if (onClick != null) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
@@ -395,6 +438,9 @@ fun NodeDialogHost(
             onDismiss = viewModel::dismissDialog,
             onOpen = { viewModel.preview(dialog.node) },
             onDownload = { viewModel.download(listOf(dialog.node)) },
+            // 文件页、搜索、收藏 / 最近:都是自己网盘里的节点
+            nameHistory = true,
+            description = true,
         )
         is NodeDialog.Rename -> NodeNameDialog(
             title = stringResource(R.string.drive_dialog_rename),

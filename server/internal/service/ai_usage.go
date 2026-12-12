@@ -115,9 +115,11 @@ const (
 	PurposeChat       = "chat"
 	PurposeTest       = "test"
 	PurposeVisionText = "vision_text"
+	// PurposeDescribe AI 写文件描述(doc/51)
+	PurposeDescribe = "describe"
 )
 
-var aiPurposes = map[string]bool{PurposeChat: true, PurposeTest: true, PurposeVisionText: true}
+var aiPurposes = map[string]bool{PurposeChat: true, PurposeTest: true, PurposeVisionText: true, PurposeDescribe: true}
 
 // AIUsageRecord 一次请求的账。
 type AIUsageRecord struct {

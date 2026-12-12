@@ -58,4 +58,19 @@
     <string name="account_pwd_err_new_too_long">新密码过长(最多 72 字节)</string>
     <string name="account_pwd_err_same_as_old">新密码不能与旧密码相同</string>
     <string name="account_pwd_err_mismatch">两次输入的新密码不一致</string>
+    <!-- 账号与权限(doc/52) -->
+    <string name="account_item_my_account">账号与权限</string>
+    <string name="account_item_my_account_hint">用量、能力开关、和账号有关的记录</string>
+    <string name="my_account_title">账号与权限</string>
+    <string name="my_account_usage">我的用量</string>
+    <string name="my_account_ai">AI(近 %1$d 天,含自己加的服务)</string>
+    <string name="my_account_ai_today">今天 %1$s token</string>
+    <string name="my_account_capabilities">能力</string>
+    <string name="my_account_self_switch">我自己打开</string>
+    <string name="my_account_records">与我账号有关的记录</string>
+    <string name="my_account_records_hint">管理员对我账号做的操作,和我自己的改密码、吊销设备、能力开关</string>
+    <string name="my_account_records_empty">还没有记录</string>
+    <string name="my_account_more">加载更多</string>
+    <string name="my_account_created">%1$s · 创建于 %2$s</string>
+
 </resources>

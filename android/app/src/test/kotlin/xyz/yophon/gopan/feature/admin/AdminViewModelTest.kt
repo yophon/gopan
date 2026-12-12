@@ -14,7 +14,6 @@ import xyz.yophon.gopan.core.data.ScreenCache
 import xyz.yophon.gopan.core.data.admin.AdminOverview
 import xyz.yophon.gopan.core.data.admin.AdminRepository
 import xyz.yophon.gopan.core.data.admin.AdminUser
-import xyz.yophon.gopan.core.network.GopanErrors
 import xyz.yophon.gopan.core.network.GopanException
 import xyz.yophon.gopan.feature.drive.ListStatus
 import xyz.yophon.gopan.feature.drive.MainDispatcherRule
@@ -28,10 +27,11 @@ class FakeAdminRepository : AdminRepository {
     var failed = 3
     val calls = mutableListOf<String>()
     var createError: GopanException? = null
+    var userCount = 2
 
     override suspend fun users() = users.toList()
 
-    override suspend fun overview() = AdminOverview(users.size, 1, 2, 3, listOf("done" to 10, "failed" to failed))
+    override suspend fun overview() = AdminOverview(userCount, 1, 2, 3, listOf("done" to 10, "failed" to failed))
 
     override suspend fun createUser(username: String, password: String, quotaBytes: Long): AdminUser {
         createError?.let { throw it }
@@ -66,88 +66,37 @@ class AdminViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repo = FakeAdminRepository()
-    private val store = SessionStore().apply { setSignedIn("t", UserSummary("me", "admin", 0, 0, true)) }
 
     @Test
-    fun `loads users (admins first) and the overview`() = runTest {
-        val vm = AdminViewModel(repo, store, ScreenCache(SessionStore()))
+    fun `loads the overview`() = runTest {
+        val vm = AdminViewModel(repo, ScreenCache(SessionStore()))
         advanceUntilIdle()
         val s = vm.state.value
         assertThat(s.status).isEqualTo(ListStatus.Content)
-        assertThat(s.users.map { it.username }).containsExactly("admin", "bob").inOrder()
+        assertThat(s.overview?.userCount).isEqualTo(2)
         assertThat(s.overview?.failedTasks).isEqualTo(3)
     }
 
     @Test
-    fun `coming back shows the cached overview and users at once and then the fresh ones`() = runTest {
-        val cache = ScreenCache(store)
-        AdminViewModel(repo, store, cache)
+    fun `coming back shows the cached overview at once and then the fresh one`() = runTest {
+        // 缓存按登录的账号分开记:要有人登录着
+        val cache = ScreenCache(SessionStore().apply { setSignedIn("t", UserSummary("me", "admin", 0, 0, true)) })
+        AdminViewModel(repo, cache)
         advanceUntilIdle()
 
-        repo.users += AdminUser("u2", "carol", isAdmin = false, disabled = false, quotaBytes = 1L shl 30, usedBytes = 0, createdAt = "")
-        val vm = AdminViewModel(repo, store, cache)
-        // 联网的那次还没跑:上次的概览与用户已经在了
+        repo.userCount = 3
+        val vm = AdminViewModel(repo, cache)
+        // 联网的那次还没跑:上次的概览已经在了
         assertThat(vm.state.value.status).isEqualTo(ListStatus.Content)
-        assertThat(vm.state.value.users.map { it.username }).containsExactly("admin", "bob").inOrder()
-        assertThat(vm.state.value.overview?.failedTasks).isEqualTo(3)
+        assertThat(vm.state.value.overview?.userCount).isEqualTo(2)
 
         advanceUntilIdle()
-        assertThat(vm.state.value.users.map { it.username }).containsExactly("admin", "bob", "carol").inOrder()
-    }
-
-    @Test
-    fun `creating a user validates input and converts gb to bytes`() = runTest {
-        val vm = AdminViewModel(repo, store, ScreenCache(SessionStore()))
-        advanceUntilIdle()
-        vm.show(AdminDialog.Create)
-        vm.createUser("x", "12345678", "1")
-        assertThat(vm.state.value.dialogError).contains("用户名")
-        vm.createUser("carol", "short", "1")
-        assertThat(vm.state.value.dialogError).contains("密码")
-        vm.createUser("carol", "12345678", "0")
-        assertThat(vm.state.value.dialogError).contains("配额")
-        vm.createUser(" carol ", "12345678", "2.5")
-        advanceUntilIdle()
-        assertThat(repo.calls).containsExactly("create carol ${(2.5 * (1L shl 30)).toLong()}")
-        assertThat(vm.state.value.dialog).isNull()
-        assertThat(vm.state.value.users.map { it.username }).contains("carol")
-    }
-
-    @Test
-    fun `a server error stays on the dialog`() = runTest {
-        repo.createError = GopanException(GopanErrors.USERNAME_TAKEN, "用户名已被占用")
-        val vm = AdminViewModel(repo, store, ScreenCache(SessionStore()))
-        advanceUntilIdle()
-        vm.show(AdminDialog.Create)
-        vm.createUser("bob", "12345678", "1")
-        advanceUntilIdle()
-        assertThat(vm.state.value.dialog).isEqualTo(AdminDialog.Create)
-        assertThat(vm.state.value.dialogError).isEqualTo("用户名已被占用")
-    }
-
-    @Test
-    fun `quota, disable and reset`() = runTest {
-        val vm = AdminViewModel(repo, store, ScreenCache(SessionStore()))
-        advanceUntilIdle()
-        val bob = vm.state.value.users.first { it.username == "bob" }
-        vm.setQuota(bob, "abc")
-        assertThat(vm.state.value.dialogError).isNotNull()
-        vm.setQuota(bob, "20")
-        advanceUntilIdle()
-        vm.toggleDisabled(bob)
-        advanceUntilIdle()
-        // 自己不能禁用自己
-        vm.toggleDisabled(vm.state.value.users.first { it.id == "me" })
-        advanceUntilIdle()
-        vm.resetPassword(bob)
-        advanceUntilIdle()
-        assertThat(repo.calls).containsExactly("quota u1 ${20L shl 30}", "disabled u1 true", "reset u1").inOrder()
-        assertThat(vm.state.value.dialog).isEqualTo(AdminDialog.NewPassword(bob, "Np-12345678"))
+        assertThat(vm.state.value.overview?.userCount).isEqualTo(3)
     }
 
     @Test
     fun `retrying failed tasks reports how many`() = runTest {
-        val vm = AdminViewModel(repo, store, ScreenCache(SessionStore()))
+        val vm = AdminViewModel(repo, ScreenCache(SessionStore()))
         advanceUntilIdle()
         vm.effects.test {
             vm.retryFailedTasks()
@@ -159,12 +108,16 @@ class AdminViewModelTest {
     }
 
     @Test
-    fun `gb text conversions`() {
+    fun `gb text conversions and create validation`() {
         assertThat(AdminViewModel.parseGb("2.5")).isEqualTo(2.5)
         assertThat(AdminViewModel.parseGb(" 10 ")).isEqualTo(10.0)
         assertThat(AdminViewModel.parseGb("-1")).isNull()
         assertThat(AdminViewModel.parseGb("x")).isNull()
         assertThat(AdminViewModel.bytesToGbText(10L shl 30)).isEqualTo("10")
         assertThat(AdminViewModel.bytesToGbText((2.5 * (1L shl 30)).toLong())).isEqualTo("2.5")
+        assertThat(AdminViewModel.createError("x", "12345678", "1")).contains("用户名")
+        assertThat(AdminViewModel.createError("carol", "short", "1")).contains("密码")
+        assertThat(AdminViewModel.createError("carol", "12345678", "0")).contains("配额")
+        assertThat(AdminViewModel.createError(" carol ", "12345678", "2.5")).isNull()
     }
 }

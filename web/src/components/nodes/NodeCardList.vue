@@ -39,7 +39,10 @@ const emit = defineEmits<{
       @open="emit('open', $event)"
       @menu="emit('menu', $event)"
       @toggle="emit('toggle', $event)"
-    />
+    >
+      <!-- 名字下面多一行(搜索的「曾用名」),别的页面不传 -->
+      <template v-if="$slots['name-extra']" #name-extra><slot name="name-extra" :node="node" /></template>
+    </NodeCard>
     <el-empty v-if="!items.length && !loading" description="这里空空如也" class="empty" />
   </div>
 </template>

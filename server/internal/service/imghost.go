@@ -69,10 +69,7 @@ var genericImageNames = map[string]bool{
 }
 
 func imageName(name, ext string, now time.Time) string {
-	name = strings.TrimSpace(filepath.Base(strings.ReplaceAll(name, "\\", "/")))
-	if name == "." || name == "/" {
-		name = ""
-	}
+	name = clientFileName(name)
 	cur := filepath.Ext(name)
 	stem := strings.TrimSuffix(name, cur)
 	if genericImageNames[strings.ToLower(stem)] {
@@ -144,6 +141,8 @@ func (s *Links) UploadImage(ctx context.Context, in ImageUpload) (*ImageResult, 
 	}
 	node, err := s.uploads.CommitStaged(ctx, StagedFile{
 		Owner: in.Owner, Parent: &parent, Name: name, Sha: hex.EncodeToString(h.Sum(nil)), Size: size, TmpKey: tmpKey,
+		// 原名记进名称历史:换成时间戳、改扩展名、撞名都算自动改名
+		UploadName: clientFileName(in.Name),
 	})
 	if err != nil {
 		return nil, err

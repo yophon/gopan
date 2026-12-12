@@ -18,6 +18,25 @@ export type Scalars = {
   Time: { input: string; output: string; }
 };
 
+export type AccountUsage = {
+  __typename?: 'AccountUsage';
+  aiByPurpose: Array<AiPurposeUsage>;
+  aiCost: Array<AiMoney>;
+  aiDays: Scalars['Int']['output'];
+  aiInputTokens: Scalars['Int64']['output'];
+  aiOutputTokens: Scalars['Int64']['output'];
+  aiRequests: Scalars['Int']['output'];
+  aiTokensToday: Scalars['Int64']['output'];
+  fileCount: Scalars['Int']['output'];
+  folderCount: Scalars['Int']['output'];
+  linkCount: Scalars['Int']['output'];
+  quotaBytes: Scalars['Int64']['output'];
+  shareCount: Scalars['Int']['output'];
+  trashBytes: Scalars['Int64']['output'];
+  trashCount: Scalars['Int']['output'];
+  usedBytes: Scalars['Int64']['output'];
+};
+
 export type Activity = {
   __typename?: 'Activity';
   action: ActivityAction;
@@ -93,6 +112,7 @@ export type ActorKind =
   | 'FEED'
   | 'IMG'
   | 'JOB'
+  | 'RULE'
   | 'SHARE'
   | 'SYSTEM'
   | 'WEB'
@@ -176,15 +196,57 @@ export type AdminStorage = {
 
 export type AdminUser = {
   __typename?: 'AdminUser';
+  activeSessions: Scalars['Int']['output'];
   aiTokensToday: Scalars['Int64']['output'];
   createdAt: Scalars['Time']['output'];
   disabled: Scalars['Boolean']['output'];
+  fileCount: Scalars['Int']['output'];
   id: Scalars['ID']['output'];
   isAdmin: Scalars['Boolean']['output'];
+  lastSeenAt?: Maybe<Scalars['Time']['output']>;
   quotaBytes: Scalars['Int64']['output'];
   usedBytes: Scalars['Int64']['output'];
   username: Scalars['String']['output'];
 };
+
+export type AdminUserDetail = {
+  __typename?: 'AdminUserDetail';
+  capabilities: Array<CapabilityState>;
+  recentAudit: Array<AuditEntry>;
+  revokeAdminBlocked?: Maybe<Scalars['String']['output']>;
+  sessions: Array<Session>;
+  usage: AccountUsage;
+  user: AdminUser;
+};
+
+export type AdminUserFilter = {
+  order?: InputMaybe<AdminUserOrder>;
+  q?: InputMaybe<Scalars['String']['input']>;
+  role?: InputMaybe<AdminUserRole>;
+  status?: InputMaybe<AdminUserStatus>;
+};
+
+export type AdminUserOrder =
+  | 'AI_TOKENS'
+  | 'CREATED'
+  | 'LAST_SEEN'
+  | 'USED'
+  | 'USERNAME';
+
+export type AdminUserPage = {
+  __typename?: 'AdminUserPage';
+  items: Array<AdminUser>;
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  total: Scalars['Int']['output'];
+};
+
+export type AdminUserRole =
+  | 'ADMIN'
+  | 'USER';
+
+export type AdminUserStatus =
+  | 'ACTIVE'
+  | 'DISABLED';
 
 export type AiBalance = {
   __typename?: 'AiBalance';
@@ -348,6 +410,15 @@ export type AiProviderState =
   | 'AUTO_OFF'
   | 'OFF'
   | 'ON';
+
+export type AiPurposeUsage = {
+  __typename?: 'AiPurposeUsage';
+  cost: Array<AiMoney>;
+  inputTokens: Scalars['Int64']['output'];
+  outputTokens: Scalars['Int64']['output'];
+  purpose: Scalars['String']['output'];
+  requests: Scalars['Int']['output'];
+};
 
 export type AiRun = {
   __typename?: 'AiRun';
@@ -555,10 +626,187 @@ export type AssistantPermission =
   | 'ASK'
   | 'DENY';
 
+export type AuditAction =
+  | 'ADMIN_GRANT'
+  | 'ADMIN_REVOKE'
+  | 'AI_PROVIDER'
+  | 'AI_SITE_SETTINGS'
+  | 'CAPABILITY_SET'
+  | 'LINK_ADMIN'
+  | 'SELF_CAPABILITY'
+  | 'SELF_PASSWORD_CHANGE'
+  | 'SELF_SESSION_REVOKE'
+  | 'SESSION_REVOKE'
+  | 'SESSION_REVOKE_ALL'
+  | 'SITE_SETTINGS'
+  | 'TASKS_RETRY'
+  | 'USER_CREATE'
+  | 'USER_DISABLE'
+  | 'USER_ENABLE'
+  | 'USER_PASSWORD_RESET'
+  | 'USER_QUOTA';
+
+export type AuditEntry = {
+  __typename?: 'AuditEntry';
+  action: AuditAction;
+  actorId?: Maybe<Scalars['ID']['output']>;
+  actorName: Scalars['String']['output'];
+  at: Scalars['Time']['output'];
+  changes: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  ip: Scalars['String']['output'];
+  summary: Scalars['String']['output'];
+  targetId?: Maybe<Scalars['ID']['output']>;
+  targetKind: Scalars['String']['output'];
+  targetName: Scalars['String']['output'];
+  via: Scalars['String']['output'];
+};
+
+export type AuditFilter = {
+  actions?: InputMaybe<Array<AuditAction>>;
+  actorId?: InputMaybe<Scalars['ID']['input']>;
+  after?: InputMaybe<Scalars['Time']['input']>;
+  before?: InputMaybe<Scalars['Time']['input']>;
+  q?: InputMaybe<Scalars['String']['input']>;
+  targetId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+export type AuditPage = {
+  __typename?: 'AuditPage';
+  items: Array<AuditEntry>;
+  nextCursor?: Maybe<Scalars['String']['output']>;
+};
+
 export type AuthPayload = {
   __typename?: 'AuthPayload';
   accessToken: Scalars['String']['output'];
   user: User;
+};
+
+export type AutoRule = {
+  __typename?: 'AutoRule';
+  archiveByType: Scalars['Boolean']['output'];
+  archiveFolderId?: Maybe<Scalars['ID']['output']>;
+  archiveFolderPath?: Maybe<Scalars['String']['output']>;
+  assistant?: Maybe<AutoRuleAssistant>;
+  createdAt: Scalars['Time']['output'];
+  describe?: Maybe<AutoRuleDescribe>;
+  enabled: Scalars['Boolean']['output'];
+  enabledAt?: Maybe<Scalars['Time']['output']>;
+  extensions: Array<Scalars['String']['output']>;
+  folderId?: Maybe<Scalars['ID']['output']>;
+  folderPath?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  lastRunAt?: Maybe<Scalars['Time']['output']>;
+  name: Scalars['String']['output'];
+  namePattern: Scalars['String']['output'];
+  renameBlocked?: Maybe<Scalars['String']['output']>;
+  renameTemplate: Scalars['String']['output'];
+  updatedAt: Scalars['Time']['output'];
+};
+
+export type AutoRuleAssistant = {
+  __typename?: 'AutoRuleAssistant';
+  model: Scalars['String']['output'];
+  prompt: Scalars['String']['output'];
+  providerId?: Maybe<Scalars['ID']['output']>;
+};
+
+export type AutoRuleAssistantInput = {
+  model: Scalars['String']['input'];
+  prompt: Scalars['String']['input'];
+  providerId: Scalars['ID']['input'];
+};
+
+export type AutoRuleDescribe = {
+  __typename?: 'AutoRuleDescribe';
+  model: Scalars['String']['output'];
+  providerId?: Maybe<Scalars['ID']['output']>;
+};
+
+export type AutoRuleDescribeInput = {
+  model: Scalars['String']['input'];
+  providerId: Scalars['ID']['input'];
+};
+
+export type AutoRuleInput = {
+  archiveByType?: InputMaybe<Scalars['Boolean']['input']>;
+  archiveFolderId?: InputMaybe<Scalars['ID']['input']>;
+  assistant?: InputMaybe<AutoRuleAssistantInput>;
+  describe?: InputMaybe<AutoRuleDescribeInput>;
+  extensions?: InputMaybe<Array<Scalars['String']['input']>>;
+  folderId: Scalars['ID']['input'];
+  name: Scalars['String']['input'];
+  namePattern?: InputMaybe<Scalars['String']['input']>;
+  renameTemplate?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type AutoRulePreview = {
+  __typename?: 'AutoRulePreview';
+  assistant: Scalars['Boolean']['output'];
+  assistantNote?: Maybe<Scalars['String']['output']>;
+  describe: Scalars['Boolean']['output'];
+  describeNote?: Maybe<Scalars['String']['output']>;
+  fromPath: Scalars['String']['output'];
+  inFolder: Scalars['Boolean']['output'];
+  matched: Scalars['Boolean']['output'];
+  newFolder?: Maybe<Scalars['String']['output']>;
+  reason?: Maybe<Scalars['String']['output']>;
+  renameNote?: Maybe<Scalars['String']['output']>;
+  toPath: Scalars['String']['output'];
+};
+
+export type AutoRuleRun = {
+  __typename?: 'AutoRuleRun';
+  aiConversationId?: Maybe<Scalars['ID']['output']>;
+  aiError?: Maybe<Scalars['String']['output']>;
+  aiStatus?: Maybe<Scalars['String']['output']>;
+  attempts: Scalars['Int']['output'];
+  batchId?: Maybe<Scalars['ID']['output']>;
+  createdAt: Scalars['Time']['output'];
+  describeNote?: Maybe<Scalars['String']['output']>;
+  describeStatus?: Maybe<Scalars['String']['output']>;
+  error?: Maybe<Scalars['String']['output']>;
+  finalName: Scalars['String']['output'];
+  finishedAt?: Maybe<Scalars['Time']['output']>;
+  fromPath: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  nodeId: Scalars['ID']['output'];
+  originalName: Scalars['String']['output'];
+  renameNote?: Maybe<Scalars['String']['output']>;
+  ruleId: Scalars['ID']['output'];
+  ruleName: Scalars['String']['output'];
+  status: AutoRuleRunStatus;
+  toPath: Scalars['String']['output'];
+  undoable: Scalars['Boolean']['output'];
+};
+
+export type AutoRuleRunPage = {
+  __typename?: 'AutoRuleRunPage';
+  items: Array<AutoRuleRun>;
+  nextCursor?: Maybe<Scalars['String']['output']>;
+};
+
+export type AutoRuleRunStatus =
+  | 'DONE'
+  | 'FAILED'
+  | 'PENDING'
+  | 'SKIPPED'
+  | 'UNDONE';
+
+export type Capability =
+  | 'AI_DESCRIBE'
+  | 'AUTO_RENAME';
+
+export type CapabilityState = {
+  __typename?: 'CapabilityState';
+  accountAllowed: Scalars['Boolean']['output'];
+  effective: Scalars['Boolean']['output'];
+  key: Capability;
+  label: Scalars['String']['output'];
+  reason: Scalars['String']['output'];
+  selfEnabled?: Maybe<Scalars['Boolean']['output']>;
+  siteEnabled: Scalars['Boolean']['output'];
 };
 
 export type ChatMessage = {
@@ -1090,15 +1338,21 @@ export type Mutation = {
   adminPauseLink: Scalars['Boolean']['output'];
   adminResetPassword: Scalars['String']['output'];
   adminRetryFailedTasks: Scalars['Int']['output'];
+  adminRevokeAllSessions: Scalars['Int']['output'];
   adminRevokeLink: Scalars['Boolean']['output'];
+  adminRevokeSession: Scalars['Boolean']['output'];
+  adminSetAdmin: AdminUser;
+  adminSetCapability: CapabilityState;
   adminSetDisabled: AdminUser;
   adminSetQuota: AdminUser;
+  adminSetSiteSettings: SiteSettings;
   answerAiRun: Scalars['Boolean']['output'];
   appendAiEntries: AiConversation;
   cancelJob: Job;
   changePassword: AuthPayload;
   checkAiProvider: AiCheckResult;
   clearFinishedJobs: Scalars['Int']['output'];
+  clearNodeDescription: Node;
   clearNotifications: Scalars['Int']['output'];
   clearProgress: Scalars['Boolean']['output'];
   clearRecent: Scalars['Boolean']['output'];
@@ -1112,6 +1366,7 @@ export type Mutation = {
   createAiProvider: AiProvider;
   createAiSchedule: AiSchedule;
   createAppPassword: Scalars['String']['output'];
+  createAutoRule: AutoRule;
   createFeed: Feed;
   createFileRequest: FileRequest;
   createFolder: Node;
@@ -1124,6 +1379,7 @@ export type Mutation = {
   deleteAiConversation: Scalars['Boolean']['output'];
   deleteAiProvider: Scalars['Boolean']['output'];
   deleteAiSchedule: Scalars['Boolean']['output'];
+  deleteAutoRule: Scalars['Boolean']['output'];
   deleteChatMessage: Scalars['Boolean']['output'];
   deleteFeed: Scalars['Boolean']['output'];
   deleteFileVersions: Scalars['Boolean']['output'];
@@ -1133,6 +1389,7 @@ export type Mutation = {
   extractArchive: Job;
   fetchFeedItem: FeedItem;
   fetchUrls: Array<Job>;
+  generateNodeDescription: NodeDescriptionDraft;
   importOpml: OpmlImportResult;
   initUpload: UploadInit;
   login: AuthPayload;
@@ -1183,9 +1440,12 @@ export type Mutation = {
   setAiVisionMine: AiVisionMine;
   setAiVisionSettings: AiVisionSettings;
   setAssistantAccess: AssistantAccess;
+  setAutoRuleEnabled: AutoRule;
   setClipPrefs: ClipPrefs;
   setLinkPrefs: LinkPrefs;
   setMCPAccessRoot: Scalars['Boolean']['output'];
+  setMyCapability: CapabilityState;
+  setNodeDescription: Node;
   setShareUpload: Scalars['Boolean']['output'];
   setStarred: Array<Node>;
   shareAbortUpload: Scalars['Boolean']['output'];
@@ -1198,10 +1458,12 @@ export type Mutation = {
   testAiModel: AiCheckResult;
   testNotifyChannel: Scalars['Boolean']['output'];
   undoActivities: UndoResult;
+  undoAutoRuleRun: UndoResult;
   updateAiConversation: AiConversation;
   updateAiModels: AiProvider;
   updateAiProvider: AiProvider;
   updateAiSchedule: AiSchedule;
+  updateAutoRule: AutoRule;
   updateFeed: Feed;
   updateFileRequest: FileRequest;
   updateLink: DirectLink;
@@ -1244,8 +1506,32 @@ export type MutationAdminResetPasswordArgs = {
 };
 
 
+export type MutationAdminRevokeAllSessionsArgs = {
+  userId: Scalars['ID']['input'];
+};
+
+
 export type MutationAdminRevokeLinkArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type MutationAdminRevokeSessionArgs = {
+  familyId: Scalars['ID']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+
+export type MutationAdminSetAdminArgs = {
+  admin: Scalars['Boolean']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+
+export type MutationAdminSetCapabilityArgs = {
+  allowed: Scalars['Boolean']['input'];
+  key: Capability;
+  userId: Scalars['ID']['input'];
 };
 
 
@@ -1258,6 +1544,11 @@ export type MutationAdminSetDisabledArgs = {
 export type MutationAdminSetQuotaArgs = {
   quotaBytes: Scalars['Int64']['input'];
   userId: Scalars['ID']['input'];
+};
+
+
+export type MutationAdminSetSiteSettingsArgs = {
+  input: SiteSettingsInput;
 };
 
 
@@ -1288,6 +1579,11 @@ export type MutationChangePasswordArgs = {
 export type MutationCheckAiProviderArgs = {
   draft?: InputMaybe<AiProviderInput>;
   id?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+export type MutationClearNodeDescriptionArgs = {
+  nodeId: Scalars['ID']['input'];
 };
 
 
@@ -1356,6 +1652,11 @@ export type MutationCreateAiScheduleArgs = {
 
 export type MutationCreateAppPasswordArgs = {
   name: Scalars['String']['input'];
+};
+
+
+export type MutationCreateAutoRuleArgs = {
+  input: AutoRuleInput;
 };
 
 
@@ -1429,6 +1730,11 @@ export type MutationDeleteAiScheduleArgs = {
 };
 
 
+export type MutationDeleteAutoRuleArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationDeleteChatMessageArgs = {
   id: Scalars['ID']['input'];
 };
@@ -1471,6 +1777,13 @@ export type MutationFetchFeedItemArgs = {
 export type MutationFetchUrlsArgs = {
   parentId?: InputMaybe<Scalars['ID']['input']>;
   urls: Array<Scalars['String']['input']>;
+};
+
+
+export type MutationGenerateNodeDescriptionArgs = {
+  model: Scalars['String']['input'];
+  nodeId: Scalars['ID']['input'];
+  providerId: Scalars['ID']['input'];
 };
 
 
@@ -1728,6 +2041,12 @@ export type MutationSetAssistantAccessArgs = {
 };
 
 
+export type MutationSetAutoRuleEnabledArgs = {
+  enabled: Scalars['Boolean']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationSetClipPrefsArgs = {
   input: ClipPrefsInput;
 };
@@ -1742,6 +2061,20 @@ export type MutationSetMcpAccessRootArgs = {
   credentialId: Scalars['ID']['input'];
   credentialType: Scalars['String']['input'];
   rootPath?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationSetMyCapabilityArgs = {
+  enabled: Scalars['Boolean']['input'];
+  key: Capability;
+};
+
+
+export type MutationSetNodeDescriptionArgs = {
+  aiModel?: InputMaybe<Scalars['String']['input']>;
+  expectedUpdatedAt?: InputMaybe<Scalars['Time']['input']>;
+  nodeId: Scalars['ID']['input'];
+  text: Scalars['String']['input'];
 };
 
 
@@ -1819,6 +2152,11 @@ export type MutationUndoActivitiesArgs = {
 };
 
 
+export type MutationUndoAutoRuleRunArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationUpdateAiConversationArgs = {
   id: Scalars['ID']['input'];
   model?: InputMaybe<Scalars['String']['input']>;
@@ -1842,6 +2180,12 @@ export type MutationUpdateAiProviderArgs = {
 export type MutationUpdateAiScheduleArgs = {
   id: Scalars['ID']['input'];
   input: AiScheduleInput;
+};
+
+
+export type MutationUpdateAutoRuleArgs = {
+  id: Scalars['ID']['input'];
+  input: AutoRuleInput;
 };
 
 
@@ -1874,11 +2218,23 @@ export type MutationVerifySharePasswordArgs = {
   token: Scalars['String']['input'];
 };
 
+export type MyAccount = {
+  __typename?: 'MyAccount';
+  capabilities: Array<CapabilityState>;
+  createdAt: Scalars['Time']['output'];
+  isAdmin: Scalars['Boolean']['output'];
+  usage: AccountUsage;
+  username: Scalars['String']['output'];
+};
+
 export type Node = {
   __typename?: 'Node';
   createdAt: Scalars['Time']['output'];
   deletedAt?: Maybe<Scalars['Time']['output']>;
+  description?: Maybe<NodeDescription>;
+  descriptionHit?: Maybe<Scalars['String']['output']>;
   downloadUrl?: Maybe<Scalars['String']['output']>;
+  formerName?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   kind: NodeKind;
   mime?: Maybe<Scalars['String']['output']>;
@@ -1899,9 +2255,39 @@ export type Node = {
   updatedAt: Scalars['Time']['output'];
 };
 
+export type NodeDescription = {
+  __typename?: 'NodeDescription';
+  aiModel?: Maybe<Scalars['String']['output']>;
+  source: NodeDescriptionSource;
+  text: Scalars['String']['output'];
+  updatedAt: Scalars['Time']['output'];
+};
+
+export type NodeDescriptionDraft = {
+  __typename?: 'NodeDescriptionDraft';
+  basis: Scalars['String']['output'];
+  cost?: Maybe<AiMoney>;
+  inputTokens: Scalars['Int64']['output'];
+  model: Scalars['String']['output'];
+  outputTokens: Scalars['Int64']['output'];
+  providerId: Scalars['ID']['output'];
+  text: Scalars['String']['output'];
+};
+
+export type NodeDescriptionSource =
+  | 'AI'
+  | 'MANUAL';
+
 export type NodeKind =
   | 'FILE'
   | 'FOLDER';
+
+export type NodeNameEntry = {
+  __typename?: 'NodeNameEntry';
+  at: Scalars['Time']['output'];
+  kind: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
 
 export type NodeOrder =
   | 'NAME'
@@ -2092,10 +2478,15 @@ export type Query = {
   activities: ActivityPage;
   activityActors: Array<ActivityActorSummary>;
   adminAiProviders: Array<AiProvider>;
+  adminAuditLog: AuditPage;
   adminBackup: AdminBackup;
   adminLinkStats: AdminLinkStats;
   adminOverview: AdminOverview;
+  adminSiteSettings: SiteSettings;
   adminStorage: AdminStorage;
+  adminUsage: SiteUsage;
+  adminUserDetail: AdminUserDetail;
+  adminUserList: AdminUserPage;
   adminUsers: Array<AdminUser>;
   aiConversation: AiConversation;
   aiConversations: Array<AiConversation>;
@@ -2116,6 +2507,8 @@ export type Query = {
   archiveEntries: ArchiveEntryPage;
   archiveInfo: ArchiveInfo;
   assistantAccess: AssistantAccess;
+  autoRuleRuns: AutoRuleRunPage;
+  autoRules: Array<AutoRule>;
   chatFolder?: Maybe<Node>;
   chatMessages: Array<ChatMessage>;
   children: NodePage;
@@ -2144,6 +2537,8 @@ export type Query = {
   mcpAccessRoots: Array<McpAccessRoot>;
   mcpAudit: Array<McpAuditEvent>;
   me: User;
+  myAccount: MyAccount;
+  myAuditLog: AuditPage;
   myFileRequests: Array<FileRequest>;
   myJobs: JobPage;
   myLinks: DirectLinkPage;
@@ -2151,6 +2546,7 @@ export type Query = {
   node: Node;
   nodeClip?: Maybe<Clip>;
   nodeLink?: Maybe<DirectLink>;
+  nodeNameHistory: Array<NodeNameEntry>;
   nodesByIds: Array<Node>;
   nodesByPaths: Array<Node>;
   notifications: NotificationPage;
@@ -2159,6 +2555,7 @@ export type Query = {
   oauthAuthorizationRequest: OAuthAuthorizationRequest;
   oauthGrants: Array<OAuthGrant>;
   playlist: Array<Node>;
+  previewAutoRule: AutoRulePreview;
   previewFeed: FeedPreview;
   recentFiles: Array<Node>;
   recentPlays: Array<RecentPlay>;
@@ -2188,6 +2585,30 @@ export type Query = {
 export type QueryActivitiesArgs = {
   cursor?: InputMaybe<Scalars['String']['input']>;
   filter?: InputMaybe<ActivityFilter>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryAdminAuditLogArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<AuditFilter>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryAdminUsageArgs = {
+  days?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryAdminUserDetailArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryAdminUserListArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<AdminUserFilter>;
   limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -2244,6 +2665,13 @@ export type QueryArchiveEntriesArgs = {
 
 export type QueryArchiveInfoArgs = {
   nodeId: Scalars['ID']['input'];
+};
+
+
+export type QueryAutoRuleRunsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  ruleId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -2341,6 +2769,12 @@ export type QueryMcpAuditArgs = {
 };
 
 
+export type QueryMyAuditLogArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
 export type QueryMyJobsArgs = {
   active?: InputMaybe<Scalars['Boolean']['input']>;
   cursor?: InputMaybe<Scalars['String']['input']>;
@@ -2363,6 +2797,11 @@ export type QueryNodeClipArgs = {
 
 
 export type QueryNodeLinkArgs = {
+  nodeId: Scalars['ID']['input'];
+};
+
+
+export type QueryNodeNameHistoryArgs = {
   nodeId: Scalars['ID']['input'];
 };
 
@@ -2390,6 +2829,13 @@ export type QueryOauthAuthorizationRequestArgs = {
 
 export type QueryPlaylistArgs = {
   nodeId: Scalars['ID']['input'];
+};
+
+
+export type QueryPreviewAutoRuleArgs = {
+  input?: InputMaybe<AutoRuleInput>;
+  nodeId: Scalars['ID']['input'];
+  ruleId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -2608,6 +3054,37 @@ export type ShareVisitStats = {
   verifyCount: Scalars['Int64']['output'];
 };
 
+export type SiteSettings = {
+  __typename?: 'SiteSettings';
+  aiDescribe: Scalars['Boolean']['output'];
+  autoRename: Scalars['Boolean']['output'];
+};
+
+export type SiteSettingsInput = {
+  aiDescribe?: InputMaybe<Scalars['Boolean']['input']>;
+  autoRename?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type SiteUsage = {
+  __typename?: 'SiteUsage';
+  adminCount: Scalars['Int']['output'];
+  aiByPurpose: Array<AiPurposeUsage>;
+  aiCost: Array<AiMoney>;
+  aiDays: Scalars['Int']['output'];
+  aiInputTokens: Scalars['Int64']['output'];
+  aiOutputTokens: Scalars['Int64']['output'];
+  aiRequests: Scalars['Int']['output'];
+  blobBytes: Scalars['Int64']['output'];
+  disabledCount: Scalars['Int']['output'];
+  fileCount: Scalars['Int']['output'];
+  folderCount: Scalars['Int']['output'];
+  quotaBytes: Scalars['Int64']['output'];
+  topAi: Array<UserAiUsage>;
+  topStorage: Array<AdminUser>;
+  usedBytes: Scalars['Int64']['output'];
+  userCount: Scalars['Int']['output'];
+};
+
 export type SpaceCategory = {
   __typename?: 'SpaceCategory';
   bytes: Scalars['Int64']['output'];
@@ -2732,6 +3209,42 @@ export type User = {
   username: Scalars['String']['output'];
 };
 
+export type UserAiUsage = {
+  __typename?: 'UserAiUsage';
+  cost: Array<AiMoney>;
+  inputTokens: Scalars['Int64']['output'];
+  outputTokens: Scalars['Int64']['output'];
+  requests: Scalars['Int']['output'];
+  user: AdminUser;
+};
+
+export type CapabilityFieldsFragment = { __typename?: 'CapabilityState', key: Capability, label: string, siteEnabled: boolean, accountAllowed: boolean, selfEnabled?: boolean | null, effective: boolean, reason: string };
+
+export type AccountUsageFieldsFragment = { __typename?: 'AccountUsage', quotaBytes: number, usedBytes: number, fileCount: number, folderCount: number, trashCount: number, trashBytes: number, shareCount: number, linkCount: number, aiDays: number, aiRequests: number, aiInputTokens: number, aiOutputTokens: number, aiTokensToday: number, aiCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }>, aiByPurpose: Array<{ __typename?: 'AiPurposeUsage', purpose: string, requests: number, inputTokens: number, outputTokens: number, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> };
+
+export type AuditEntryFieldsFragment = { __typename?: 'AuditEntry', id: string, at: string, actorId?: string | null, actorName: string, via: string, action: AuditAction, targetKind: string, targetId?: string | null, targetName: string, changes: string, summary: string, ip: string };
+
+export type MyAccountQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MyAccountQuery = { __typename?: 'Query', myAccount: { __typename?: 'MyAccount', username: string, isAdmin: boolean, createdAt: string, usage: { __typename?: 'AccountUsage', quotaBytes: number, usedBytes: number, fileCount: number, folderCount: number, trashCount: number, trashBytes: number, shareCount: number, linkCount: number, aiDays: number, aiRequests: number, aiInputTokens: number, aiOutputTokens: number, aiTokensToday: number, aiCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }>, aiByPurpose: Array<{ __typename?: 'AiPurposeUsage', purpose: string, requests: number, inputTokens: number, outputTokens: number, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> }, capabilities: Array<{ __typename?: 'CapabilityState', key: Capability, label: string, siteEnabled: boolean, accountAllowed: boolean, selfEnabled?: boolean | null, effective: boolean, reason: string }> } };
+
+export type MyAuditLogQueryVariables = Exact<{
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type MyAuditLogQuery = { __typename?: 'Query', myAuditLog: { __typename?: 'AuditPage', nextCursor?: string | null, items: Array<{ __typename?: 'AuditEntry', id: string, at: string, actorId?: string | null, actorName: string, via: string, action: AuditAction, targetKind: string, targetId?: string | null, targetName: string, changes: string, summary: string, ip: string }> } };
+
+export type SetMyCapabilityMutationVariables = Exact<{
+  key: Capability;
+  enabled: Scalars['Boolean']['input'];
+}>;
+
+
+export type SetMyCapabilityMutation = { __typename?: 'Mutation', setMyCapability: { __typename?: 'CapabilityState', key: Capability, label: string, siteEnabled: boolean, accountAllowed: boolean, selfEnabled?: boolean | null, effective: boolean, reason: string } };
+
 export type ActivityFieldsFragment = { __typename?: 'Activity', id: string, at: string, batchId: string, action: ActivityAction, nodeId?: string | null, nodeKind?: NodeKind | null, name: string, parentPath: string, fromPath?: string | null, toPath?: string | null, oldName?: string | null, newName?: string | null, files: number, bytes: number, note?: string | null, undoOf?: string | null, undoneAt?: string | null, undoable: boolean, actor: { __typename?: 'ActivityActor', kind: ActorKind, ref: string, label: string }, node?: { __typename?: 'Node', id: string, parentId?: string | null, name: string, kind: NodeKind } | null };
 
 export type ActivitiesQueryVariables = Exact<{
@@ -2815,6 +3328,84 @@ export type AdminBackupQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type AdminBackupQuery = { __typename?: 'Query', adminBackup: { __typename?: 'AdminBackup', lastOkAt?: string | null, stale: boolean, problem?: string | null, problemLevel?: string | null, lastRun?: { __typename?: 'AdminBackupRun', startedAt: string, finishedAt?: string | null, ok: boolean, error?: string | null, mode: string, localBytes: number, dbBytes: number, offsite?: { __typename?: 'AdminBackupOffsite', target: string, ok: boolean, error?: string | null, lastOkAt?: string | null, freeBytes: number, totalBytes: number, usedBytes: number, snapshots: number, oldest?: string | null, newest?: string | null } | null } | null } };
+
+export type AdminUserRowFragment = { __typename?: 'AdminUser', id: string, username: string, isAdmin: boolean, disabled: boolean, quotaBytes: number, usedBytes: number, aiTokensToday: number, createdAt: string, lastSeenAt?: string | null, fileCount: number, activeSessions: number };
+
+export type AdminSiteSettingsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type AdminSiteSettingsQuery = { __typename?: 'Query', adminSiteSettings: { __typename?: 'SiteSettings', autoRename: boolean, aiDescribe: boolean } };
+
+export type AdminSetSiteSettingsMutationVariables = Exact<{
+  input: SiteSettingsInput;
+}>;
+
+
+export type AdminSetSiteSettingsMutation = { __typename?: 'Mutation', adminSetSiteSettings: { __typename?: 'SiteSettings', autoRename: boolean, aiDescribe: boolean } };
+
+export type AdminUserListQueryVariables = Exact<{
+  filter?: InputMaybe<AdminUserFilter>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type AdminUserListQuery = { __typename?: 'Query', adminUserList: { __typename?: 'AdminUserPage', total: number, nextCursor?: string | null, items: Array<{ __typename?: 'AdminUser', id: string, username: string, isAdmin: boolean, disabled: boolean, quotaBytes: number, usedBytes: number, aiTokensToday: number, createdAt: string, lastSeenAt?: string | null, fileCount: number, activeSessions: number }> } };
+
+export type AdminUserDetailQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type AdminUserDetailQuery = { __typename?: 'Query', adminUserDetail: { __typename?: 'AdminUserDetail', revokeAdminBlocked?: string | null, user: { __typename?: 'AdminUser', id: string, username: string, isAdmin: boolean, disabled: boolean, quotaBytes: number, usedBytes: number, aiTokensToday: number, createdAt: string, lastSeenAt?: string | null, fileCount: number, activeSessions: number }, usage: { __typename?: 'AccountUsage', quotaBytes: number, usedBytes: number, fileCount: number, folderCount: number, trashCount: number, trashBytes: number, shareCount: number, linkCount: number, aiDays: number, aiRequests: number, aiInputTokens: number, aiOutputTokens: number, aiTokensToday: number, aiCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }>, aiByPurpose: Array<{ __typename?: 'AiPurposeUsage', purpose: string, requests: number, inputTokens: number, outputTokens: number, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> }, capabilities: Array<{ __typename?: 'CapabilityState', key: Capability, label: string, siteEnabled: boolean, accountAllowed: boolean, selfEnabled?: boolean | null, effective: boolean, reason: string }>, sessions: Array<{ __typename?: 'Session', familyId: string, userAgent: string, ip: string, createdAt: string, lastSeenAt: string, revokedAt?: string | null, active: boolean, current: boolean }>, recentAudit: Array<{ __typename?: 'AuditEntry', id: string, at: string, actorId?: string | null, actorName: string, via: string, action: AuditAction, targetKind: string, targetId?: string | null, targetName: string, changes: string, summary: string, ip: string }> } };
+
+export type AdminUsageQueryVariables = Exact<{
+  days?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type AdminUsageQuery = { __typename?: 'Query', adminUsage: { __typename?: 'SiteUsage', userCount: number, disabledCount: number, adminCount: number, quotaBytes: number, usedBytes: number, blobBytes: number, fileCount: number, folderCount: number, aiDays: number, aiRequests: number, aiInputTokens: number, aiOutputTokens: number, aiCost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }>, aiByPurpose: Array<{ __typename?: 'AiPurposeUsage', purpose: string, requests: number, inputTokens: number, outputTokens: number, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }>, topStorage: Array<{ __typename?: 'AdminUser', id: string, username: string, isAdmin: boolean, disabled: boolean, quotaBytes: number, usedBytes: number, aiTokensToday: number, createdAt: string, lastSeenAt?: string | null, fileCount: number, activeSessions: number }>, topAi: Array<{ __typename?: 'UserAiUsage', requests: number, inputTokens: number, outputTokens: number, user: { __typename?: 'AdminUser', id: string, username: string, isAdmin: boolean, disabled: boolean }, cost: Array<{ __typename?: 'AiMoney', amount: number, currency: string }> }> } };
+
+export type AdminAuditLogQueryVariables = Exact<{
+  filter?: InputMaybe<AuditFilter>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+
+export type AdminAuditLogQuery = { __typename?: 'Query', adminAuditLog: { __typename?: 'AuditPage', nextCursor?: string | null, items: Array<{ __typename?: 'AuditEntry', id: string, at: string, actorId?: string | null, actorName: string, via: string, action: AuditAction, targetKind: string, targetId?: string | null, targetName: string, changes: string, summary: string, ip: string }> } };
+
+export type AdminSetAdminMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  admin: Scalars['Boolean']['input'];
+}>;
+
+
+export type AdminSetAdminMutation = { __typename?: 'Mutation', adminSetAdmin: { __typename?: 'AdminUser', id: string, username: string, isAdmin: boolean, disabled: boolean, quotaBytes: number, usedBytes: number, aiTokensToday: number, createdAt: string, lastSeenAt?: string | null, fileCount: number, activeSessions: number } };
+
+export type AdminSetCapabilityMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  key: Capability;
+  allowed: Scalars['Boolean']['input'];
+}>;
+
+
+export type AdminSetCapabilityMutation = { __typename?: 'Mutation', adminSetCapability: { __typename?: 'CapabilityState', key: Capability, label: string, siteEnabled: boolean, accountAllowed: boolean, selfEnabled?: boolean | null, effective: boolean, reason: string } };
+
+export type AdminRevokeSessionMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  familyId: Scalars['ID']['input'];
+}>;
+
+
+export type AdminRevokeSessionMutation = { __typename?: 'Mutation', adminRevokeSession: boolean };
+
+export type AdminRevokeAllSessionsMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+}>;
+
+
+export type AdminRevokeAllSessionsMutation = { __typename?: 'Mutation', adminRevokeAllSessions: number };
 
 export type AppPasswordsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -3499,6 +4090,41 @@ export type CollectMyUploadsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type CollectMyUploadsQuery = { __typename?: 'Query', collectMyUploads: Array<{ __typename?: 'CollectUpload', name: string, size: number, createdAt: string }> };
 
+export type NodeDescriptionFieldsFragment = { __typename?: 'NodeDescription', text: string, source: NodeDescriptionSource, aiModel?: string | null, updatedAt: string };
+
+export type NodeDescriptionQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type NodeDescriptionQuery = { __typename?: 'Query', node: { __typename?: 'Node', id: string, description?: { __typename?: 'NodeDescription', text: string, source: NodeDescriptionSource, aiModel?: string | null, updatedAt: string } | null } };
+
+export type SetNodeDescriptionMutationVariables = Exact<{
+  nodeId: Scalars['ID']['input'];
+  text: Scalars['String']['input'];
+  aiModel?: InputMaybe<Scalars['String']['input']>;
+  expectedUpdatedAt?: InputMaybe<Scalars['Time']['input']>;
+}>;
+
+
+export type SetNodeDescriptionMutation = { __typename?: 'Mutation', setNodeDescription: { __typename?: 'Node', id: string, description?: { __typename?: 'NodeDescription', text: string, source: NodeDescriptionSource, aiModel?: string | null, updatedAt: string } | null } };
+
+export type ClearNodeDescriptionMutationVariables = Exact<{
+  nodeId: Scalars['ID']['input'];
+}>;
+
+
+export type ClearNodeDescriptionMutation = { __typename?: 'Mutation', clearNodeDescription: { __typename?: 'Node', id: string, description?: { __typename?: 'NodeDescription', text: string, source: NodeDescriptionSource, aiModel?: string | null, updatedAt: string } | null } };
+
+export type GenerateNodeDescriptionMutationVariables = Exact<{
+  nodeId: Scalars['ID']['input'];
+  providerId: Scalars['ID']['input'];
+  model: Scalars['String']['input'];
+}>;
+
+
+export type GenerateNodeDescriptionMutation = { __typename?: 'Mutation', generateNodeDescription: { __typename?: 'NodeDescriptionDraft', text: string, providerId: string, model: string, basis: string, inputTokens: number, outputTokens: number, cost?: { __typename?: 'AiMoney', amount: number, currency: string } | null } };
+
 export type DeskNoteFilesQueryVariables = Exact<{
   parentId?: InputMaybe<Scalars['ID']['input']>;
   cursor?: InputMaybe<Scalars['String']['input']>;
@@ -3971,7 +4597,7 @@ export type SearchNodesQueryVariables = Exact<{
 }>;
 
 
-export type SearchNodesQuery = { __typename?: 'Query', searchNodes: { __typename?: 'NodePage', nextCursor?: string | null, total: number, items: Array<{ __typename?: 'Node', id: string, parentId?: string | null, name: string, kind: NodeKind, size?: number | null, updatedAt: string, path?: string | null, preview: { __typename?: 'PreviewInfo', kind: PreviewKind, thumbUrl?: string | null } }> } };
+export type SearchNodesQuery = { __typename?: 'Query', searchNodes: { __typename?: 'NodePage', nextCursor?: string | null, total: number, items: Array<{ __typename?: 'Node', id: string, parentId?: string | null, name: string, kind: NodeKind, size?: number | null, updatedAt: string, path?: string | null, formerName?: string | null, descriptionHit?: string | null, preview: { __typename?: 'PreviewInfo', kind: PreviewKind, thumbUrl?: string | null } }> } };
 
 export type SearchContentQueryVariables = Exact<{
   q: Scalars['String']['input'];
@@ -4022,6 +4648,13 @@ export type FileVersionsQueryVariables = Exact<{
 
 
 export type FileVersionsQuery = { __typename?: 'Query', fileVersions: { __typename?: 'FileVersionList', keep: number, keepDays: number, items: Array<{ __typename?: 'FileVersion', id: string, size: number, savedAt: string, replacedAt: string, downloadUrl: string }> } };
+
+export type NodeNameHistoryQueryVariables = Exact<{
+  nodeId: Scalars['ID']['input'];
+}>;
+
+
+export type NodeNameHistoryQuery = { __typename?: 'Query', nodeNameHistory: Array<{ __typename?: 'NodeNameEntry', name: string, at: string, kind: string }> };
 
 export type RestoreFileVersionMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -4381,6 +5014,64 @@ export class TypedDocumentString<TResult, TVariables>
     return this.value;
   }
 }
+export const CapabilityFieldsFragmentDoc = new TypedDocumentString(`
+    fragment CapabilityFields on CapabilityState {
+  key
+  label
+  siteEnabled
+  accountAllowed
+  selfEnabled
+  effective
+  reason
+}
+    `, {"fragmentName":"CapabilityFields"}) as unknown as TypedDocumentString<CapabilityFieldsFragment, unknown>;
+export const AccountUsageFieldsFragmentDoc = new TypedDocumentString(`
+    fragment AccountUsageFields on AccountUsage {
+  quotaBytes
+  usedBytes
+  fileCount
+  folderCount
+  trashCount
+  trashBytes
+  shareCount
+  linkCount
+  aiDays
+  aiRequests
+  aiInputTokens
+  aiOutputTokens
+  aiCost {
+    amount
+    currency
+  }
+  aiTokensToday
+  aiByPurpose {
+    purpose
+    requests
+    inputTokens
+    outputTokens
+    cost {
+      amount
+      currency
+    }
+  }
+}
+    `, {"fragmentName":"AccountUsageFields"}) as unknown as TypedDocumentString<AccountUsageFieldsFragment, unknown>;
+export const AuditEntryFieldsFragmentDoc = new TypedDocumentString(`
+    fragment AuditEntryFields on AuditEntry {
+  id
+  at
+  actorId
+  actorName
+  via
+  action
+  targetKind
+  targetId
+  targetName
+  changes
+  summary
+  ip
+}
+    `, {"fragmentName":"AuditEntryFields"}) as unknown as TypedDocumentString<AuditEntryFieldsFragment, unknown>;
 export const ActivityFieldsFragmentDoc = new TypedDocumentString(`
     fragment ActivityFields on Activity {
   id
@@ -4457,6 +5148,21 @@ export const UndoResultFieldsFragmentDoc = new TypedDocumentString(`
   undoneAt
   undoable
 }`, {"fragmentName":"UndoResultFields"}) as unknown as TypedDocumentString<UndoResultFieldsFragment, unknown>;
+export const AdminUserRowFragmentDoc = new TypedDocumentString(`
+    fragment AdminUserRow on AdminUser {
+  id
+  username
+  isAdmin
+  disabled
+  quotaBytes
+  usedBytes
+  aiTokensToday
+  createdAt
+  lastSeenAt
+  fileCount
+  activeSessions
+}
+    `, {"fragmentName":"AdminUserRow"}) as unknown as TypedDocumentString<AdminUserRowFragment, unknown>;
 export const AiModelFieldsFragmentDoc = new TypedDocumentString(`
     fragment AiModelFields on AiModel {
   id
@@ -4832,6 +5538,14 @@ export const CollectSessionFieldsFragmentDoc = new TypedDocumentString(`
   status
 }
     `, {"fragmentName":"CollectSessionFields"}) as unknown as TypedDocumentString<CollectSessionFieldsFragment, unknown>;
+export const NodeDescriptionFieldsFragmentDoc = new TypedDocumentString(`
+    fragment NodeDescriptionFields on NodeDescription {
+  text
+  source
+  aiModel
+  updatedAt
+}
+    `, {"fragmentName":"NodeDescriptionFields"}) as unknown as TypedDocumentString<NodeDescriptionFieldsFragment, unknown>;
 export const FeedFieldsFragmentDoc = new TypedDocumentString(`
     fragment FeedFields on Feed {
   id
@@ -5053,6 +5767,96 @@ export const SpaceFileFieldsFragmentDoc = new TypedDocumentString(`
   category
 }
     `, {"fragmentName":"SpaceFileFields"}) as unknown as TypedDocumentString<SpaceFileFieldsFragment, unknown>;
+export const MyAccountDocument = new TypedDocumentString(`
+    query MyAccount {
+  myAccount {
+    username
+    isAdmin
+    createdAt
+    usage {
+      ...AccountUsageFields
+    }
+    capabilities {
+      ...CapabilityFields
+    }
+  }
+}
+    fragment CapabilityFields on CapabilityState {
+  key
+  label
+  siteEnabled
+  accountAllowed
+  selfEnabled
+  effective
+  reason
+}
+fragment AccountUsageFields on AccountUsage {
+  quotaBytes
+  usedBytes
+  fileCount
+  folderCount
+  trashCount
+  trashBytes
+  shareCount
+  linkCount
+  aiDays
+  aiRequests
+  aiInputTokens
+  aiOutputTokens
+  aiCost {
+    amount
+    currency
+  }
+  aiTokensToday
+  aiByPurpose {
+    purpose
+    requests
+    inputTokens
+    outputTokens
+    cost {
+      amount
+      currency
+    }
+  }
+}`) as unknown as TypedDocumentString<MyAccountQuery, MyAccountQueryVariables>;
+export const MyAuditLogDocument = new TypedDocumentString(`
+    query MyAuditLog($cursor: String, $limit: Int) {
+  myAuditLog(cursor: $cursor, limit: $limit) {
+    items {
+      ...AuditEntryFields
+    }
+    nextCursor
+  }
+}
+    fragment AuditEntryFields on AuditEntry {
+  id
+  at
+  actorId
+  actorName
+  via
+  action
+  targetKind
+  targetId
+  targetName
+  changes
+  summary
+  ip
+}`) as unknown as TypedDocumentString<MyAuditLogQuery, MyAuditLogQueryVariables>;
+export const SetMyCapabilityDocument = new TypedDocumentString(`
+    mutation SetMyCapability($key: Capability!, $enabled: Boolean!) {
+  setMyCapability(key: $key, enabled: $enabled) {
+    ...CapabilityFields
+  }
+}
+    fragment CapabilityFields on CapabilityState {
+  key
+  label
+  siteEnabled
+  accountAllowed
+  selfEnabled
+  effective
+  reason
+}`) as unknown as TypedDocumentString<SetMyCapabilityMutation, SetMyCapabilityMutationVariables>;
 export const ActivitiesDocument = new TypedDocumentString(`
     query Activities($filter: ActivityFilter, $cursor: String, $limit: Int) {
   activities(filter: $filter, cursor: $cursor, limit: $limit) {
@@ -5312,6 +6116,267 @@ export const AdminBackupDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<AdminBackupQuery, AdminBackupQueryVariables>;
+export const AdminSiteSettingsDocument = new TypedDocumentString(`
+    query AdminSiteSettings {
+  adminSiteSettings {
+    autoRename
+    aiDescribe
+  }
+}
+    `) as unknown as TypedDocumentString<AdminSiteSettingsQuery, AdminSiteSettingsQueryVariables>;
+export const AdminSetSiteSettingsDocument = new TypedDocumentString(`
+    mutation AdminSetSiteSettings($input: SiteSettingsInput!) {
+  adminSetSiteSettings(input: $input) {
+    autoRename
+    aiDescribe
+  }
+}
+    `) as unknown as TypedDocumentString<AdminSetSiteSettingsMutation, AdminSetSiteSettingsMutationVariables>;
+export const AdminUserListDocument = new TypedDocumentString(`
+    query AdminUserList($filter: AdminUserFilter, $cursor: String, $limit: Int) {
+  adminUserList(filter: $filter, cursor: $cursor, limit: $limit) {
+    items {
+      ...AdminUserRow
+    }
+    total
+    nextCursor
+  }
+}
+    fragment AdminUserRow on AdminUser {
+  id
+  username
+  isAdmin
+  disabled
+  quotaBytes
+  usedBytes
+  aiTokensToday
+  createdAt
+  lastSeenAt
+  fileCount
+  activeSessions
+}`) as unknown as TypedDocumentString<AdminUserListQuery, AdminUserListQueryVariables>;
+export const AdminUserDetailDocument = new TypedDocumentString(`
+    query AdminUserDetail($id: ID!) {
+  adminUserDetail(id: $id) {
+    user {
+      ...AdminUserRow
+    }
+    usage {
+      ...AccountUsageFields
+    }
+    capabilities {
+      ...CapabilityFields
+    }
+    sessions {
+      familyId
+      userAgent
+      ip
+      createdAt
+      lastSeenAt
+      revokedAt
+      active
+      current
+    }
+    recentAudit {
+      ...AuditEntryFields
+    }
+    revokeAdminBlocked
+  }
+}
+    fragment CapabilityFields on CapabilityState {
+  key
+  label
+  siteEnabled
+  accountAllowed
+  selfEnabled
+  effective
+  reason
+}
+fragment AccountUsageFields on AccountUsage {
+  quotaBytes
+  usedBytes
+  fileCount
+  folderCount
+  trashCount
+  trashBytes
+  shareCount
+  linkCount
+  aiDays
+  aiRequests
+  aiInputTokens
+  aiOutputTokens
+  aiCost {
+    amount
+    currency
+  }
+  aiTokensToday
+  aiByPurpose {
+    purpose
+    requests
+    inputTokens
+    outputTokens
+    cost {
+      amount
+      currency
+    }
+  }
+}
+fragment AuditEntryFields on AuditEntry {
+  id
+  at
+  actorId
+  actorName
+  via
+  action
+  targetKind
+  targetId
+  targetName
+  changes
+  summary
+  ip
+}
+fragment AdminUserRow on AdminUser {
+  id
+  username
+  isAdmin
+  disabled
+  quotaBytes
+  usedBytes
+  aiTokensToday
+  createdAt
+  lastSeenAt
+  fileCount
+  activeSessions
+}`) as unknown as TypedDocumentString<AdminUserDetailQuery, AdminUserDetailQueryVariables>;
+export const AdminUsageDocument = new TypedDocumentString(`
+    query AdminUsage($days: Int) {
+  adminUsage(days: $days) {
+    userCount
+    disabledCount
+    adminCount
+    quotaBytes
+    usedBytes
+    blobBytes
+    fileCount
+    folderCount
+    aiDays
+    aiRequests
+    aiInputTokens
+    aiOutputTokens
+    aiCost {
+      amount
+      currency
+    }
+    aiByPurpose {
+      purpose
+      requests
+      inputTokens
+      outputTokens
+      cost {
+        amount
+        currency
+      }
+    }
+    topStorage {
+      ...AdminUserRow
+    }
+    topAi {
+      user {
+        id
+        username
+        isAdmin
+        disabled
+      }
+      requests
+      inputTokens
+      outputTokens
+      cost {
+        amount
+        currency
+      }
+    }
+  }
+}
+    fragment AdminUserRow on AdminUser {
+  id
+  username
+  isAdmin
+  disabled
+  quotaBytes
+  usedBytes
+  aiTokensToday
+  createdAt
+  lastSeenAt
+  fileCount
+  activeSessions
+}`) as unknown as TypedDocumentString<AdminUsageQuery, AdminUsageQueryVariables>;
+export const AdminAuditLogDocument = new TypedDocumentString(`
+    query AdminAuditLog($filter: AuditFilter, $cursor: String, $limit: Int) {
+  adminAuditLog(filter: $filter, cursor: $cursor, limit: $limit) {
+    items {
+      ...AuditEntryFields
+    }
+    nextCursor
+  }
+}
+    fragment AuditEntryFields on AuditEntry {
+  id
+  at
+  actorId
+  actorName
+  via
+  action
+  targetKind
+  targetId
+  targetName
+  changes
+  summary
+  ip
+}`) as unknown as TypedDocumentString<AdminAuditLogQuery, AdminAuditLogQueryVariables>;
+export const AdminSetAdminDocument = new TypedDocumentString(`
+    mutation AdminSetAdmin($userId: ID!, $admin: Boolean!) {
+  adminSetAdmin(userId: $userId, admin: $admin) {
+    ...AdminUserRow
+  }
+}
+    fragment AdminUserRow on AdminUser {
+  id
+  username
+  isAdmin
+  disabled
+  quotaBytes
+  usedBytes
+  aiTokensToday
+  createdAt
+  lastSeenAt
+  fileCount
+  activeSessions
+}`) as unknown as TypedDocumentString<AdminSetAdminMutation, AdminSetAdminMutationVariables>;
+export const AdminSetCapabilityDocument = new TypedDocumentString(`
+    mutation AdminSetCapability($userId: ID!, $key: Capability!, $allowed: Boolean!) {
+  adminSetCapability(userId: $userId, key: $key, allowed: $allowed) {
+    ...CapabilityFields
+  }
+}
+    fragment CapabilityFields on CapabilityState {
+  key
+  label
+  siteEnabled
+  accountAllowed
+  selfEnabled
+  effective
+  reason
+}`) as unknown as TypedDocumentString<AdminSetCapabilityMutation, AdminSetCapabilityMutationVariables>;
+export const AdminRevokeSessionDocument = new TypedDocumentString(`
+    mutation AdminRevokeSession($userId: ID!, $familyId: ID!) {
+  adminRevokeSession(userId: $userId, familyId: $familyId)
+}
+    `) as unknown as TypedDocumentString<AdminRevokeSessionMutation, AdminRevokeSessionMutationVariables>;
+export const AdminRevokeAllSessionsDocument = new TypedDocumentString(`
+    mutation AdminRevokeAllSessions($userId: ID!) {
+  adminRevokeAllSessions(userId: $userId)
+}
+    `) as unknown as TypedDocumentString<AdminRevokeAllSessionsMutation, AdminRevokeAllSessionsMutationVariables>;
 export const AppPasswordsDocument = new TypedDocumentString(`
     query AppPasswords {
   appPasswords {
@@ -7438,6 +8503,72 @@ export const CollectMyUploadsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<CollectMyUploadsQuery, CollectMyUploadsQueryVariables>;
+export const NodeDescriptionDocument = new TypedDocumentString(`
+    query NodeDescription($id: ID!) {
+  node(id: $id) {
+    id
+    description {
+      ...NodeDescriptionFields
+    }
+  }
+}
+    fragment NodeDescriptionFields on NodeDescription {
+  text
+  source
+  aiModel
+  updatedAt
+}`) as unknown as TypedDocumentString<NodeDescriptionQuery, NodeDescriptionQueryVariables>;
+export const SetNodeDescriptionDocument = new TypedDocumentString(`
+    mutation SetNodeDescription($nodeId: ID!, $text: String!, $aiModel: String, $expectedUpdatedAt: Time) {
+  setNodeDescription(
+    nodeId: $nodeId
+    text: $text
+    aiModel: $aiModel
+    expectedUpdatedAt: $expectedUpdatedAt
+  ) {
+    id
+    description {
+      ...NodeDescriptionFields
+    }
+  }
+}
+    fragment NodeDescriptionFields on NodeDescription {
+  text
+  source
+  aiModel
+  updatedAt
+}`) as unknown as TypedDocumentString<SetNodeDescriptionMutation, SetNodeDescriptionMutationVariables>;
+export const ClearNodeDescriptionDocument = new TypedDocumentString(`
+    mutation ClearNodeDescription($nodeId: ID!) {
+  clearNodeDescription(nodeId: $nodeId) {
+    id
+    description {
+      ...NodeDescriptionFields
+    }
+  }
+}
+    fragment NodeDescriptionFields on NodeDescription {
+  text
+  source
+  aiModel
+  updatedAt
+}`) as unknown as TypedDocumentString<ClearNodeDescriptionMutation, ClearNodeDescriptionMutationVariables>;
+export const GenerateNodeDescriptionDocument = new TypedDocumentString(`
+    mutation GenerateNodeDescription($nodeId: ID!, $providerId: ID!, $model: String!) {
+  generateNodeDescription(nodeId: $nodeId, providerId: $providerId, model: $model) {
+    text
+    providerId
+    model
+    basis
+    inputTokens
+    outputTokens
+    cost {
+      amount
+      currency
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<GenerateNodeDescriptionMutation, GenerateNodeDescriptionMutationVariables>;
 export const DeskNoteFilesDocument = new TypedDocumentString(`
     query DeskNoteFiles($parentId: ID, $cursor: String) {
   children(parentId: $parentId, cursor: $cursor, order: UPDATED_AT, desc: true) {
@@ -8600,6 +9731,8 @@ export const SearchNodesDocument = new TypedDocumentString(`
         kind
         thumbUrl
       }
+      formerName
+      descriptionHit
     }
     nextCursor
     total
@@ -8733,6 +9866,15 @@ export const FileVersionsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<FileVersionsQuery, FileVersionsQueryVariables>;
+export const NodeNameHistoryDocument = new TypedDocumentString(`
+    query NodeNameHistory($nodeId: ID!) {
+  nodeNameHistory(nodeId: $nodeId) {
+    name
+    at
+    kind
+  }
+}
+    `) as unknown as TypedDocumentString<NodeNameHistoryQuery, NodeNameHistoryQueryVariables>;
 export const RestoreFileVersionDocument = new TypedDocumentString(`
     mutation RestoreFileVersion($id: ID!) {
   restoreFileVersion(id: $id) {

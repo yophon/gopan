@@ -166,6 +166,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import xyz.yophon.gopan.feature.drive.FolderPickerDialog
 import xyz.yophon.gopan.feature.drive.PickerMode
+import xyz.yophon.gopan.feature.chat.organize.ChatOrganizeViewModel
+import xyz.yophon.gopan.feature.chat.organize.OrganizePanel
+import xyz.yophon.gopan.feature.chat.organize.OrganizeSelectionBar
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Checklist
 import java.io.File
 
 /**
@@ -180,9 +185,12 @@ fun ChatScreen(
     onOpenPreview: (String) -> Unit,
     viewModel: ChatViewModel = hiltViewModel(),
     fetchViewModel: FetchViewModel = hiltViewModel(),
+    organizeViewModel: ChatOrganizeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.searchQuery.collectAsStateWithLifecycle()
+    // 多选整理(转便签、追加、设提醒、剪藏、AI 整理):选中的、面板、建议都在它那里
+    val organize by organizeViewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -216,6 +224,10 @@ fun ChatScreen(
         onStopOrDispose { viewModel.setVisible(false) }
     }
     BackHandler(enabled = state.searchOpen) { viewModel.closeSearch() }
+    BackHandler(enabled = organize.selecting && !organize.panelOpen) { organizeViewModel.exitSelection() }
+    LaunchedEffect(organizeViewModel) {
+        organizeViewModel.messages.collect { launch { snackbar.showSnackbar(it) } }
+    }
 
     // 是否"跟随底部":只在一次滚动(手势或动画)结束时按当时的位置更新。不能在新数据到了之后再看位置:
     // reverseLayout 里新条目插在下标 0,LazyColumn 按 key 锚住原来的底部条目,新条目落在视口下面,那时位置已经"不在底部"
@@ -318,7 +330,9 @@ fun ChatScreen(
         modifier = Modifier.nestedScroll(chromeBars.connection),
         contentWindowInsets = NestedScreenInsets,
         topBar = {
-            if (state.searchOpen) {
+            if (organize.selecting) {
+                OrganizeSelectionBar(organize.selected.size, onOrganize = organizeViewModel::openPanel, onExit = organizeViewModel::exitSelection)
+            } else if (state.searchOpen) {
                 SearchBar(query = query, onQuery = viewModel::setSearchQuery, onClose = viewModel::closeSearch)
             } else {
                 TopAppBar(
@@ -371,7 +385,7 @@ fun ChatScreen(
                         else -> LazyColumn(
                             state = listState,
                             reverseLayout = true,
-                            contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + (if (state.searchOpen) bottomInset else bottomSpace)),
+                            contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + (if (state.searchOpen || organize.selecting) bottomInset else bottomSpace)),
                             modifier = Modifier.fillMaxSize().testTag("chat_list"),
                         ) {
                             items(items, key = { it.key }, contentType = { it::class.simpleName }) { item ->
@@ -381,6 +395,8 @@ fun ChatScreen(
                                     searchMode = showingResults,
                                     viewModel = viewModel,
                                     onActions = { actionTarget = it },
+                                    selection = if (organize.selecting) organize.selectedIds else null,
+                                    onToggle = organizeViewModel::toggle,
                                 )
                             }
                             if (!showingResults) {
@@ -421,8 +437,8 @@ fun ChatScreen(
                     }
                 }
             }
-            // 输入框浮在消息上面(背后透明),和底部导航一起滑出屏幕
-            if (!state.searchOpen) {
+            // 输入框浮在消息上面(背后透明),和底部导航一起滑出屏幕;多选时不显示
+            if (!state.searchOpen && !organize.selecting) {
                 Column(
                     Modifier
                         .align(Alignment.BottomCenter)
@@ -453,8 +469,11 @@ fun ChatScreen(
             onDownload = { m.node?.let(viewModel::download) },
             onLocateInDrive = { m.node?.let(viewModel::locateInDrive) },
             onDelete = { deleteTarget = m },
+            onSelect = { organizeViewModel.startSelection(m) },
+            onOrganize = { organizeViewModel.organize(m) },
         )
     }
+    if (organize.panelOpen) OrganizePanel(organizeViewModel)
     deleteTarget?.let { m ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
@@ -524,6 +543,9 @@ private fun ChatRow(
     searchMode: Boolean,
     viewModel: ChatViewModel,
     onActions: (ChatMessage) -> Unit,
+    /** 多选中:选中的 id;不在多选为 null(点按、长按都是勾选 / 取消) */
+    selection: Set<String>? = null,
+    onToggle: (ChatMessage) -> Unit = {},
 ) {
     when (item) {
         is ChatItem.DayHeader -> Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -539,9 +561,9 @@ private fun ChatRow(
             val source = ChatLogic.sourceLabel(m.source)
             Column {
                 MessageShell(
-                    highlighted = m.id == highlightId,
-                    onClick = node?.let { n -> { viewModel.preview(n) } },
-                    onLongClick = { onActions(m) },
+                    highlighted = m.id == highlightId || selection?.contains(m.id) == true,
+                    onClick = if (selection != null) ({ onToggle(m) }) else node?.let { n -> { viewModel.preview(n) } },
+                    onLongClick = if (selection != null) ({ onToggle(m) }) else ({ onActions(m) }),
                     testTag = "chat_msg_${m.id}",
                 ) {
                     when {
@@ -563,8 +585,9 @@ private fun ChatRow(
                     MediaGrid(
                         messages = item.messages,
                         highlightId = highlightId,
-                        onOpen = { m -> m.node?.let(viewModel::preview) },
-                        onLongPress = onActions,
+                        onOpen = { m -> if (selection != null) onToggle(m) else m.node?.let(viewModel::preview) },
+                        onLongPress = if (selection != null) onToggle else onActions,
+                        selectedIds = selection.orEmpty(),
                     )
                 }
                 Box(modifier = Modifier.padding(horizontal = 12.dp)) {
@@ -796,6 +819,8 @@ private fun MessageActionSheet(
     onDownload: () -> Unit,
     onLocateInDrive: () -> Unit,
     onDelete: () -> Unit,
+    onSelect: () -> Unit = {},
+    onOrganize: () -> Unit = {},
 ) {
     // 一次展开到底:操作多(文件页 9 项),半展开时下面几项(删除、详情)要拖上来才看得到
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -827,6 +852,11 @@ private fun MessageActionSheet(
             SheetItem(Icons.Outlined.OpenInNew, stringResource(R.string.chat_action_open)) { pick(onOpen) }
             if (!node.isFolder) SheetItem(Icons.Outlined.Download, stringResource(R.string.chat_action_download)) { pick(onDownload) }
             if (!node.isFolder && node.parentId != null) SheetItem(Icons.Outlined.FolderOpen, stringResource(R.string.chat_action_locate)) { pick(onLocateInDrive) }
+        }
+        // 整理:原消息保留,转成便签 / 追加 / 设提醒 / 剪藏,或者多选几条一起整理
+        if (!message.isGoneFile) {
+            SheetItem(Icons.Outlined.AutoAwesome, stringResource(R.string.chat_action_organize)) { pick(onOrganize) }
+            SheetItem(Icons.Outlined.Checklist, stringResource(R.string.chat_action_select)) { pick(onSelect) }
         }
         SheetItem(Icons.Outlined.Delete, stringResource(R.string.chat_action_delete), destructive = true) { pick(onDelete) }
         Spacer(Modifier.height(16.dp).navigationBarsPadding())

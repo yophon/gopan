@@ -40,10 +40,12 @@ import xyz.yophon.gopan.core.data.SearchTime
 
 /**
  * 搜索筛选(doc/30):搜索框下面一排小标签,点开选;横着能滑。
- * 「只在某个文件夹里」从文件夹点搜索进来时才有,点 × 搜全部。内容标签不显示排序(内容搜索只按修改时间)。
+ * 「只在某个文件夹里」从文件夹点搜索进来时才有,点 × 搜全部。排序只对文件名结果有用,只在「全部」「文件名」显示。
+ * 「消息」「便签」只认时间筛选:类型、大小没设时不显示,设了照样显示(能看到、能清掉)。
  */
 @Composable
 fun SearchFilterBar(filters: SearchFilters, tab: SearchTab, onChange: (SearchFilters) -> Unit, modifier: Modifier = Modifier) {
+    val messagesTab = tab == SearchTab.CHAT || tab == SearchTab.NOTES
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -62,7 +64,7 @@ fun SearchFilterBar(filters: SearchFilters, tab: SearchTab, onChange: (SearchFil
                 modifier = Modifier.testTag("search_scope"),
             )
         }
-        KindChip(filters, tab, onChange)
+        if (!messagesTab || filters.kinds.isNotEmpty()) KindChip(filters, tab, onChange)
         ChoiceChip(
             label = if (filters.time == SearchTime.ANY) stringResource(R.string.search_filter_time) else stringResource(timeLabel(filters.time)),
             selected = filters.time != SearchTime.ANY,
@@ -72,16 +74,18 @@ fun SearchFilterBar(filters: SearchFilters, tab: SearchTab, onChange: (SearchFil
             onPick = { onChange(filters.copy(time = it)) },
             tag = "search_filter_time",
         )
-        ChoiceChip(
-            label = if (filters.size == SearchSize.ANY) stringResource(R.string.search_filter_size) else stringResource(sizeLabel(filters.size)),
-            selected = filters.size != SearchSize.ANY,
-            options = SearchSize.entries,
-            current = filters.size,
-            optionLabel = { sizeLabel(it) },
-            onPick = { onChange(filters.copy(size = it)) },
-            tag = "search_filter_size",
-        )
-        if (tab == SearchTab.NAME) {
+        if (!messagesTab || filters.size != SearchSize.ANY) {
+            ChoiceChip(
+                label = if (filters.size == SearchSize.ANY) stringResource(R.string.search_filter_size) else stringResource(sizeLabel(filters.size)),
+                selected = filters.size != SearchSize.ANY,
+                options = SearchSize.entries,
+                current = filters.size,
+                optionLabel = { sizeLabel(it) },
+                onPick = { onChange(filters.copy(size = it)) },
+                tag = "search_filter_size",
+            )
+        }
+        if (tab == SearchTab.NAME || tab == SearchTab.ALL) {
             ChoiceChip(
                 label = stringResource(sortLabel(filters.sort)),
                 selected = filters.sort != SearchSort.UPDATED,

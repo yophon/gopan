@@ -45,4 +45,11 @@ type Resolver struct {
 	// 图片识字、定时任务(doc/37)
 	AIVision    *service.AIVision
 	AISchedules *service.AISchedules
+	// 自动规则(doc/49)
+	AutoRules *service.AutoRules
+	// 分账号能力与站点总开关、管理记录(doc/52)
+	Policy *service.Policy
+	Audit  *service.Audit
+	// 文件描述(doc/51)
+	Descriptions *service.NodeDescriptions
 }

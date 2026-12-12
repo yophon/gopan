@@ -1,136 +1,61 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { FolderOpened } from '@element-plus/icons-vue'
 
-import { getErrorCode, request } from '@/api/client'
-import { errorText } from '@/api/errors'
-import { AiVisionMineDocument, SearchContentDocument } from '@/api/gen/graphql'
-import { searchHint } from '@/assistant/vision'
-import type { SearchFilter } from '@/api/gen/graphql'
-import type { SearchContentQuery } from '@/api/gen/graphql'
+import type { ContentEntry } from '@/composables/unifiedSearch'
 import { formatTime } from '@/utils/format'
-import { splitHighlights } from '@/utils/highlight'
 import { openPreview } from '@/composables/preview'
 import NodeIcon from '@/components/nodes/NodeIcon.vue'
+import HighlightText from '@/components/search/HighlightText.vue'
 
-/** 搜索页的「内容」标签:按文件里的文字找,结果带命中片段与高亮,PDF 点开直接到命中页(doc/20)。 */
+/**
+ * 按内容搜到的文件:命中片段与高亮,PDF 点开直接到命中页(doc/20)。
+ * 搜索、翻页、失败都在统一搜索里(doc/47),这里只管显示;limit 给了只露前几条(「全部」里),
+ * 点开预览时左右翻的还是全部已加载的结果。
+ */
 
-type Hit = SearchContentQuery['searchContent']['items'][number]
-
-const props = defineProps<{ q: string; filter?: SearchFilter | null }>()
+const props = defineProps<{ entries: ContentEntry[]; limit?: number }>()
 const router = useRouter()
 
-// 图片识字(doc/37 三):自己打开了才说一句进度;取不到就当没开
-const { data: visionData } = useQuery({ queryKey: ['aiVisionMine'], queryFn: () => request(AiVisionMineDocument), staleTime: 60_000, retry: false })
-const visionHint = computed(() => searchHint(visionData.value?.aiVisionMine))
-
-const hits = ref<Hit[]>([])
-const nextCursor = ref<string | null>(null)
-const loading = ref(false)
-const notice = ref<string | null>(null)
-
-async function fetchPage(cursor: string | null) {
-  if (!props.q) {
-    hits.value = []
-    nextCursor.value = null
-    return
-  }
-  loading.value = true
-  notice.value = null
-  try {
-    const res = await request(SearchContentDocument, { q: props.q, cursor, filter: props.filter ?? null })
-    hits.value = cursor ? [...hits.value, ...res.searchContent.items] : [...res.searchContent.items]
-    nextCursor.value = res.searchContent.nextCursor ?? null
-  } catch (err) {
-    hits.value = []
-    nextCursor.value = null
-    const code = getErrorCode(err)
-    notice.value =
-      code === 'QUERY_TOO_SHORT'
-        ? '按内容搜索至少要两个汉字或三个字母'
-        : code === 'CONTENT_SEARCH_DISABLED'
-          ? '本站没有开启内容搜索'
-          : errorText(err, '搜索失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-watch([() => props.q, () => JSON.stringify(props.filter ?? null)], () => void fetchPage(null), { immediate: true })
+const shown = computed(() => (props.limit ? props.entries.slice(0, props.limit) : props.entries))
 
 function open(i: number) {
   const pages: Record<string, number> = {}
-  for (const h of hits.value) if (h.page) pages[h.node.id] = h.page
+  for (const e of props.entries) if (e.hit.page) pages[e.hit.node.id] = e.hit.page
   openPreview(
-    hits.value.map((h) => h.node.id),
+    props.entries.map((e) => e.hit.node.id),
     i,
     pages,
   )
 }
 
-function locate(h: Hit) {
-  void router.push(h.node.parentId ? `/drive/${h.node.parentId}` : '/drive')
+function locate(e: ContentEntry) {
+  void router.push(e.hit.node.parentId ? `/drive/${e.hit.node.parentId}` : '/drive')
 }
 </script>
 
 <template>
-  <div class="content-results">
-    <p v-if="notice" class="notice">{{ notice }}</p>
-    <div v-else-if="loading && hits.length === 0" v-loading="true" class="placeholder" />
-    <el-empty v-else-if="hits.length === 0" description="没有文件的内容包含这个关键词" :image-size="80">
-      <template #default>
-        <p class="hint">
-          支持 PDF、Word / Excel / PowerPoint、OpenDocument、文本与代码;<template v-if="visionHint">图片和扫描件里的字靠{{ visionHint }}。</template
-          ><template v-else>扫描件里的字搜不到。</template>
-        </p>
-      </template>
-    </el-empty>
-
-    <ul v-else class="hits">
-      <li v-for="(h, i) in hits" :key="h.node.id" class="hit" @click="open(i)">
-        <NodeIcon :node="h.node" :size="32" class="hit-icon" />
-        <div class="hit-main">
-          <div class="hit-title">
-            <span class="hit-name" :title="h.node.name">{{ h.node.name }}</span>
-            <el-tag v-if="h.page" size="small" type="info">第 {{ h.page }} 页</el-tag>
-          </div>
-          <p class="snippet">
-            <template v-for="(s, k) in splitHighlights(h.snippet, h.highlights)" :key="k">
-              <mark v-if="s.hit">{{ s.text }}</mark>
-              <template v-else>{{ s.text }}</template>
-            </template>
-          </p>
-          <span class="hit-meta">
-            {{ formatTime(h.node.updatedAt) }}
-            <el-button link size="small" :icon="FolderOpened" @click.stop="locate(h)">所在目录</el-button>
-          </span>
+  <ul class="hits">
+    <li v-for="(e, i) in shown" :key="e.hit.node.id" class="hit" @click="open(i)">
+      <NodeIcon :node="e.hit.node" :size="32" class="hit-icon" />
+      <div class="hit-main">
+        <div class="hit-title">
+          <span class="hit-name" :title="e.hit.node.name">{{ e.hit.node.name }}</span>
+          <el-tag v-if="e.hit.page" size="small" type="info">第 {{ e.hit.page }} 页</el-tag>
         </div>
-      </li>
-    </ul>
-
-    <div v-if="nextCursor" class="load-more">
-      <el-button :loading="loading" @click="fetchPage(nextCursor)">加载更多</el-button>
-    </div>
-    <p v-if="visionHint && hits.length" class="hint vision-hint">{{ visionHint }}</p>
-  </div>
+        <p v-if="e.noteLike" class="snippet muted">像是一张便签,点开看</p>
+        <p v-else class="snippet"><HighlightText :text="e.hit.snippet" :ranges="e.hit.highlights" /></p>
+        <span class="hit-meta">
+          {{ formatTime(e.hit.node.updatedAt) }}
+          <el-button link size="small" :icon="FolderOpened" @click.stop="locate(e)">所在目录</el-button>
+        </span>
+      </div>
+    </li>
+  </ul>
 </template>
 
 <style scoped>
-.notice,
-.hint {
-  margin: 0;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-.notice {
-  padding: 24px 0;
-  text-align: center;
-}
-.placeholder {
-  min-height: 160px;
-}
 .hits {
   list-style: none;
   margin: 0;
@@ -142,6 +67,9 @@ function locate(h: Hit) {
   padding: 12px 8px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   cursor: pointer;
+}
+.hit:last-child {
+  border-bottom: none;
 }
 .hit:hover {
   background: var(--el-fill-color-light);
@@ -176,11 +104,8 @@ function locate(h: Hit) {
   word-break: break-all;
   white-space: pre-line;
 }
-.snippet mark {
-  padding: 0 1px;
-  border-radius: 2px;
-  background: var(--el-color-warning-light-7);
-  color: inherit;
+.snippet.muted {
+  color: var(--el-text-color-secondary);
 }
 .hit-meta {
   display: flex;
@@ -188,14 +113,5 @@ function locate(h: Hit) {
   gap: 8px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
-}
-.vision-hint {
-  padding: 8px 0 0;
-  font-size: 12px;
-}
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding: 16px;
 }
 </style>

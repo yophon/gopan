@@ -358,7 +358,7 @@ func TestNodeInfoReadTextAndGetWithBlob(t *testing.T) {
 		if _, err := obj.PutStream(ctx, tmp, bytes.NewReader(content), "application/octet-stream"); err != nil {
 			t.Fatal(err)
 		}
-		n, err := uploads.CommitStreamed(ctx, owner, nil, name, shaHex(content), int64(len(content)), tmp)
+		n, err := uploads.CommitStreamed(ctx, owner, nil, name, name, shaHex(content), int64(len(content)), tmp)
 		if err != nil {
 			t.Fatal(err)
 		}

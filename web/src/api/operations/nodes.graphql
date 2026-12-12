@@ -188,6 +188,10 @@ query SearchNodes($q: String!, $cursor: String, $filter: SearchFilter) {
         kind
         thumbUrl
       }
+      # 只有曾用名命中时才有(doc/45):最近那个命中的曾用名
+      formerName
+      # 只有描述命中时才有(doc/51):描述里命中的那一段
+      descriptionHit
     }
     nextCursor
     total
@@ -285,6 +289,15 @@ query FileVersions($nodeId: ID!) {
     }
     keep
     keepDays
+  }
+}
+
+# 名称历史(doc/45):只在详情抽屉里点开才查,走登录通道,不给访客
+query NodeNameHistory($nodeId: ID!) {
+  nodeNameHistory(nodeId: $nodeId) {
+    name
+    at
+    kind
   }
 }
 

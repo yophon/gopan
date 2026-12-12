@@ -263,7 +263,8 @@ private fun TrashDialogs(state: TrashUiState, viewModel: TrashViewModel) {
             },
             onDismiss = viewModel::dismissDialog,
         )
-        is TrashDialog.Details -> NodeDetailsSheet(node = dialog.node, onDismiss = viewModel::dismissDialog)
+        // 回收站里的也是自己的,服务端照样给名称历史
+        is TrashDialog.Details -> NodeDetailsSheet(node = dialog.node, onDismiss = viewModel::dismissDialog, nameHistory = true)
         is TrashDialog.ConfirmPurge -> ConfirmDialog(
             title = stringResource(R.string.trash_purge_title),
             text = dialog.singleName?.let { stringResource(R.string.trash_purge_confirm_one, it) }

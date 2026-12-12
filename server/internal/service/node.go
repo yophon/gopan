@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -890,33 +891,70 @@ func (s *Nodes) cleanName(ctx context.Context, owner uuid.UUID, parentID *uuid.U
 
 // cleanNameTaken 同 cleanName,额外避开 taken 中的名字(批量操作里同批尚未落库的名)。
 func (s *Nodes) cleanNameTaken(ctx context.Context, owner uuid.UUID, parentID *uuid.UUID, name string, taken map[string]bool) (string, error) {
+	return pickFreeName(name, func(candidate string) (bool, error) {
+		if taken[candidate] {
+			return true, nil
+		}
+		return s.q.SiblingNameExists(ctx, store.SiblingNameExistsParams{OwnerID: owner, ParentID: parentID, Name: candidate})
+	})
+}
+
+// pickFreeName 校验名字,被占了就依次试「名字 (1).扩展名」…「名字 (100).扩展名」;exists 判断一个名字有没有被占。
+func pickFreeName(name string, exists func(candidate string) (bool, error)) (string, error) {
 	name = strings.TrimSpace(name)
 	if err := validateName(name); err != nil {
 		return "", err
 	}
 	candidate := name
 	for i := 1; i <= 100; i++ {
-		exists := taken[candidate]
-		if !exists {
-			var err error
-			exists, err = s.q.SiblingNameExists(ctx, store.SiblingNameExistsParams{
-				OwnerID: owner, ParentID: parentID, Name: candidate,
-			})
-			if err != nil {
-				return "", err
-			}
+		taken, err := exists(candidate)
+		if err != nil {
+			return "", err
 		}
-		if !exists {
+		if !taken {
 			return candidate, nil
 		}
-		ext := filepath.Ext(name)
-		candidate = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), i, ext)
+		candidate = numberedName(name, i)
 	}
 	return "", errf("NAME_CONFLICT", "同名文件过多")
 }
 
+// 名字最长多少字节(validateName、数据库约束同一个数)
+const maxNameBytes = 255
+
+// numberedName 撞名时自动改成的名字「名字 (n).扩展名」。
+func numberedName(name string, n int) string {
+	return suffixedName(name, fmt.Sprintf(" (%d)", n))
+}
+
+// suffixedName 在扩展名前插一段(「 (1)」「 (还原 1211-150405)」),整个名字超过 255 字节时截短主名:
+// 按字符截,不截坏多字节字符;扩展名保留。扩展名长得离谱(超过一半)时不当扩展名,整个名字一起截、后缀放最后。
+func suffixedName(name, suffix string) string {
+	ext := filepath.Ext(name)
+	base, tail := strings.TrimSuffix(name, ext), suffix+ext
+	if len(tail) > maxNameBytes/2 {
+		base, tail = name, suffix
+	}
+	if room := maxNameBytes - len(tail); len(base) > room {
+		base = truncateUTF8(base, room)
+	}
+	return base + tail
+}
+
+// truncateUTF8 截到不超过 max 字节,不截坏多字节字符。
+func truncateUTF8(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	cut := max
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
+}
+
 func validateName(name string) error {
-	if name == "" || len(name) > 255 {
+	if name == "" || len(name) > maxNameBytes {
 		return errf("INVALID_INPUT", "名称不能为空且不超过 255 字节")
 	}
 	if strings.ContainsAny(name, "/\x00") || name == "." || name == ".." {
@@ -926,8 +964,7 @@ func validateName(name string) error {
 }
 
 func timestampedName(name string) string {
-	ext := filepath.Ext(name)
-	return fmt.Sprintf("%s (还原 %s)%s", strings.TrimSuffix(name, ext), time.Now().Format("0102-150405"), ext)
+	return suffixedName(name, " (还原 "+time.Now().Format("0102-150405")+")")
 }
 
 func isUniqueViolation(err error) bool {
@@ -947,15 +984,16 @@ const (
 )
 
 type cursorPayload struct {
-	V    int       `json:"v"`           // 版本,现为 2
-	O    string    `json:"o"`           // NAME / SIZE / UPDATED_AT / SEARCH / TRASH
-	D    bool      `json:"d"`           // 方向
-	Kind string    `json:"k,omitempty"` // children:folders-first 的 kind 键
-	Name string    `json:"n,omitempty"` // NAME 键
-	Size *int64    `json:"s,omitempty"` // SIZE 键,nil = 该行无 blob(文件夹)
-	T    int64     `json:"t,omitempty"` // 时间键 unixnano(UPDATED_AT / SEARCH / TRASH)
+	V    int       `json:"v"`             // 版本,现为 2
+	O    string    `json:"o"`             // NAME / SIZE / UPDATED_AT / SEARCH / TRASH
+	D    bool      `json:"d"`             // 方向
+	Kind string    `json:"k,omitempty"`   // children:folders-first 的 kind 键
+	Name string    `json:"n,omitempty"`   // NAME 键
+	Size *int64    `json:"s,omitempty"`   // SIZE 键,nil = 该行无 blob(文件夹)
+	T    int64     `json:"t,omitempty"`   // 时间键 unixnano(UPDATED_AT / SEARCH / TRASH)
 	Off  int       `json:"off,omitempty"` // 偏移翻页(SEARCH_FILTERED)
-	ID   uuid.UUID `json:"id"`          // 平局决胜
+	R    int       `json:"r,omitempty"`   // 分组键(SEARCH_OWN:0 现在的名字命中,1 只有曾用名命中)
+	ID   uuid.UUID `json:"id"`            // 平局决胜
 }
 
 // decodeCursor 解析游标并校验与本次请求的排序一致;不一致或解析失败按首页处理

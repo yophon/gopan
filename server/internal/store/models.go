@@ -9,6 +9,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccountAudit struct {
+	ID         int64
+	At         pgtype.Timestamptz
+	ActorID    *uuid.UUID
+	ActorName  string
+	Via        string
+	Action     string
+	TargetKind string
+	TargetID   *uuid.UUID
+	TargetName string
+	Changes    []byte
+	Summary    string
+	Ip         string
+}
+
 type Activity struct {
 	ID         int64
 	OwnerID    uuid.UUID
@@ -197,6 +212,55 @@ type AssistantAccess struct {
 	UpdatedAt pgtype.Timestamptz
 }
 
+type AutoRule struct {
+	ID                 uuid.UUID
+	OwnerID            uuid.UUID
+	Name               string
+	Enabled            bool
+	FolderID           *uuid.UUID
+	Extensions         []string
+	NamePattern        string
+	RenameTemplate     string
+	ArchiveFolderID    *uuid.UUID
+	ArchiveByType      bool
+	AiProviderID       *uuid.UUID
+	AiModel            string
+	AiPrompt           string
+	EnabledAt          pgtype.Timestamptz
+	ScannedUntil       pgtype.Timestamptz
+	LastRunAt          pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	DescribeProviderID *uuid.UUID
+	DescribeModel      string
+}
+
+type AutoRuleRun struct {
+	ID               uuid.UUID
+	RuleID           uuid.UUID
+	OwnerID          uuid.UUID
+	NodeID           uuid.UUID
+	ActivityID       int64
+	ActorKind        string
+	Status           string
+	Attempts         int32
+	OriginalName     string
+	FinalName        string
+	FromPath         string
+	ToPath           string
+	BatchID          *uuid.UUID
+	Error            string
+	AiConversationID *uuid.UUID
+	AiRunID          *uuid.UUID
+	AiError          string
+	AiAt             pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+	FinishedAt       pgtype.Timestamptz
+	RenameNote       string
+	DescribeStatus   *string
+	DescribeNote     string
+}
+
 type Blob struct {
 	ID        uuid.UUID
 	Sha256    string
@@ -375,6 +439,20 @@ type FileRequestVisitor struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type IDLogin struct {
+	State     string
+	Verifier  string
+	Nonce     string
+	ReturnTo  string
+	ExpiresAt pgtype.Timestamptz
+}
+
+type IDSession struct {
+	FamilyID  uuid.UUID
+	Tokens    []byte
+	ExpiresAt pgtype.Timestamptz
+}
+
 type InstanceState struct {
 	Key       string
 	Value     []byte
@@ -507,6 +585,24 @@ type Node struct {
 	StatsStale   bool
 	StarredAt    pgtype.Timestamptz
 	OpenedAt     pgtype.Timestamptz
+}
+
+type NodeDescription struct {
+	NodeID    uuid.UUID
+	OwnerID   uuid.UUID
+	Text      string
+	Source    string
+	AiModel   *string
+	UpdatedAt pgtype.Timestamptz
+}
+
+type NodeName struct {
+	ID     int64
+	NodeID uuid.UUID
+	Name   string
+	Kind   string
+	At     pgtype.Timestamptz
+	Xact   pgtype.Uint64
 }
 
 type NodeVersion struct {
@@ -694,6 +790,7 @@ type TransferSession struct {
 	CreatedAt      pgtype.Timestamptz
 	ExpiresAt      pgtype.Timestamptz
 	Actor          []byte
+	UploadName     *string
 }
 
 type UploadSession struct {
@@ -717,6 +814,7 @@ type UploadSession struct {
 	Actor           []byte
 	ReplaceExisting bool
 	ShareID         *uuid.UUID
+	UploadName      *string
 }
 
 type User struct {
@@ -729,6 +827,14 @@ type User struct {
 	CreatedAt    pgtype.Timestamptz
 	DisabledAt   pgtype.Timestamptz
 	ChatFolderID *uuid.UUID
+}
+
+type UserCapability struct {
+	UserID       uuid.UUID
+	Capability   string
+	AdminAllowed bool
+	SelfEnabled  bool
+	UpdatedAt    pgtype.Timestamptz
 }
 
 type UserJob struct {

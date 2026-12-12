@@ -49,6 +49,8 @@ type Pool struct {
 	desknote *service.DeskNoteReminders
 	// 图片识字(doc/37 三):文字提取写完「不支持」(图片)或「空」(扫描件)时问它要不要排上
 	vision func(ctx context.Context, blob uuid.UUID)
+	// 自动规则(doc/49):新上传的文件按规则整理
+	autoRules *service.AutoRules
 }
 
 func New(pool *pgxpool.Pool, obj *objstore.Store, nodes *service.Nodes, trashTTL time.Duration, ffmpeg, ffprobe, gotenberg string) *Pool {
@@ -80,6 +82,9 @@ func (w *Pool) SetDeskNoteReminders(d *service.DeskNoteReminders) { w.desknote =
 
 // SetVisionHook 图片识字的「随传随排」(doc/37 三);识字自己的循环在 service.AIVision.Run 里,不占 worker。
 func (w *Pool) SetVisionHook(f func(ctx context.Context, blob uuid.UUID)) { w.vision = f }
+
+// SetAutoRules 自动规则(doc/49):每 5 秒扫一次新上传的并整理,每天清一次执行记录。要在 Run 之前设。
+func (w *Pool) SetAutoRules(r *service.AutoRules) { w.autoRules = r }
 
 func (w *Pool) SetVersions(v *service.Versions) {
 	w.versions = v
@@ -149,6 +154,10 @@ func (w *Pool) Run(ctx context.Context, n int) {
 	}
 	if w.versions != nil {
 		go w.periodic(ctx, time.Hour, "version-cleanup", w.cleanupVersions)
+	}
+	if w.autoRules != nil {
+		go w.periodic(ctx, 5*time.Second, "auto-rules", w.autoRules.Tick)
+		go w.periodic(ctx, 24*time.Hour, "auto-rule-cleanup", w.autoRules.Cleanup)
 	}
 	<-ctx.Done()
 }

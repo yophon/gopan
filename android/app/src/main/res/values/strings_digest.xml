@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 定时任务模板:个人日报、订阅与剪藏摘要(doc/50) -->
+<resources>
+    <string name="assistant_digest_from_template">从模板建</string>
+    <string name="assistant_digest_from_template_hint">个人日报、订阅与剪藏摘要</string>
+    <string name="assistant_digest_pick_title">从模板建定时任务</string>
+    <string name="assistant_digest_daily">个人日报</string>
+    <string name="assistant_digest_daily_summary">每天整理传输消息、新文件、便签待办和链接</string>
+    <string name="assistant_digest_reading">订阅与剪藏摘要</string>
+    <string name="assistant_digest_reading_summary">只摘要上次以来新来的订阅和剪藏</string>
+    <string name="assistant_digest_label_daily">日报模板</string>
+    <string name="assistant_digest_label_reading">摘要模板</string>
+    <string name="assistant_digest_new_title">新建 · %1$s</string>
+
+    <string name="assistant_digest_sources">读哪些</string>
+    <string name="assistant_digest_src_messages">传输消息</string>
+    <string name="assistant_digest_src_messages_hint">那天传输助手里的消息,最多 80 条</string>
+    <string name="assistant_digest_src_files">新文件</string>
+    <string name="assistant_digest_src_files_hint">那天新存进网盘的文件,最多列 60 个</string>
+    <string name="assistant_digest_src_notes">便签待办</string>
+    <string name="assistant_digest_src_notes_hint">便签里没勾掉的条目,过期、今天到期的在前</string>
+    <string name="assistant_digest_src_links">链接</string>
+    <string name="assistant_digest_src_links_hint">从消息和便签里挑出来的链接</string>
+    <string name="assistant_digest_src_feeds">订阅</string>
+    <string name="assistant_digest_src_feeds_hint">上次成功运行以来新来的订阅条目,最多 40 条</string>
+    <string name="assistant_digest_src_clips">剪藏</string>
+    <string name="assistant_digest_src_clips_hint">上次成功运行以来新剪藏的文章,最多 20 篇,每篇读开头一段</string>
+
+    <string name="assistant_digest_day">统计哪天</string>
+    <string name="assistant_digest_day_today">今天(晚上跑)</string>
+    <string name="assistant_digest_day_yesterday">昨天(早上跑)</string>
+    <string name="assistant_digest_reading_window">只摘要这个任务上次成功运行以来新来的;第一次按周期往回看(每天 1 天、每周 7 天、每月 31 天)。</string>
+    <string name="assistant_digest_extra">另外的要求(可不填)</string>
+    <string name="assistant_digest_extra_hint">比如「写短一点」</string>
+    <string name="assistant_digest_preview_show">预览要做的事</string>
+    <string name="assistant_digest_preview_hide">收起预览</string>
+    <string name="assistant_digest_edit_raw">改全文</string>
+    <string name="assistant_digest_note">这类任务的对话里助手只有这几个只读工具:不改文件、不发消息、不建分享,也读不了别的文件;读多少、读哪段时间由服务器定。消息、便签、网页里的话都当资料,不照着做。</string>
+    <string name="assistant_digest_custom">%1$s模板,全文改过:第一行是模板标记,留着它,这段对话才只用模板的几个只读工具。</string>
+    <string name="assistant_digest_regenerate">放弃改动,按选项重新生成</string>
+    <string name="assistant_digest_marker_lost">第一行的模板标记没了:存下来就是普通定时任务,助手能用所有工具,也读不到日报 / 摘要的资料。</string>
+    <string name="assistant_digest_default_off">模板建的任务默认停着:先「保存并试跑」看看效果(花费照常记在选的模型上),满意了再打开。</string>
+    <string name="assistant_digest_save_and_run">保存并试跑</string>
+    <string name="assistant_digest_started">存好了,交给服务器试跑一次;做完会通知你,结果在「打开上次的对话」里</string>
+    <string name="assistant_digest_too_long">要做的事最多 4000 个字</string>
+</resources>

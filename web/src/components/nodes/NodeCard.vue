@@ -57,6 +57,8 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
       <div class="name" :title="node.name">
         <el-icon v-if="node.starred" class="star" aria-label="已收藏"><StarFilled /></el-icon>{{ node.name }}
       </div>
+      <!-- 名字下面多一行(搜索的「曾用名」);不传就什么都没有 -->
+      <slot name="name-extra" />
       <div v-if="props.secondary" class="meta">{{ props.secondary }}</div>
       <div v-else class="meta">
         <span>{{ meta }}</span>

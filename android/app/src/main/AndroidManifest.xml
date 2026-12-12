@@ -83,8 +83,9 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- 系统分享菜单的「问助手」(doc/37 四):相册、别的 App 分享图片(最多 4 张)或一段文字,打开助手页、
-             图附在输入框上、文字填进输入框,不自动发。指向 MainActivity,它按组件名认出这个入口(AskAssistantInbox) -->
+        <!-- 系统分享菜单的「问助手」(doc/37 四、十一):相册、别的 App 分享图片、任意文件(可以多个混着)或一段文字,
+             打开助手页:图(最多 4 张)附在输入框上,别的文件先传进传输助手再带给助手,文字填进输入框,不自动发。
+             指向 MainActivity,它按组件名认出这个入口(AskAssistantInbox) -->
         <activity-alias
             android:name=".AskAssistantTarget"
             android:exported="true"
@@ -94,17 +95,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
+                <data android:mimeType="*/*" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity-alias>
 

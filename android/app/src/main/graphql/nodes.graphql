@@ -85,6 +85,15 @@ query Node($id: ID!) {
   }
 }
 
+# 名称历史(doc/45):只在自己网盘的详情里点开才查,不进 NodeItem、不进列表缓存
+query NodeNameHistory($nodeId: ID!) {
+  nodeNameHistory(nodeId: $nodeId) {
+    name
+    at
+    kind
+  }
+}
+
 mutation CreateFolder($parentId: ID, $name: String!) {
   createFolder(parentId: $parentId, name: $name) {
     ...NodeItem
@@ -125,10 +134,14 @@ mutation CopyNodes($ids: [ID!]!, $targetParentId: ID) {
 }
 
 # filter(doc/30):类型、修改时间、大小、只搜某个文件夹、排序;带了 filter 关键词可以为空
+# formerName:只有曾用名(上传原名、叫过的名字)命中时才有,是最近那个命中的名字;只命中曾用名的排在后面
+# descriptionHit:现在的名字没命中、私有描述(doc/51)命中时,描述里命中的那一段
 query SearchNodes($q: String!, $cursor: String, $filter: SearchFilter) {
   searchNodes(q: $q, cursor: $cursor, filter: $filter) {
     items {
       ...NodeItem
+      formerName
+      descriptionHit
     }
     nextCursor
     total

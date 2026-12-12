@@ -77,6 +77,7 @@ object ActivityLogic {
         ActorKind.FEED -> "订阅"
         ActorKind.CLIP -> "剪藏"
         ActorKind.SYSTEM -> "系统"
+        ActorKind.RULE -> "自动规则"
     }
 
     /** 名字本身就说明了来源的:设备名(「Edge · Windows」「安卓 App · Pixel 8」)、任务名(离线下载 / 解压)、系统清理 */

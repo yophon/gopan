@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -682,23 +681,9 @@ func uploaderFolder(ctx context.Context, q *store.Queries, owner, parent uuid.UU
 
 // freeName 同 Nodes.cleanName,但走事务里的查询。
 func freeName(ctx context.Context, q *store.Queries, owner uuid.UUID, parent *uuid.UUID, name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if err := validateName(name); err != nil {
-		return "", err
-	}
-	ext := filepath.Ext(name)
-	candidate := name
-	for i := 1; i <= 100; i++ {
-		exists, err := q.SiblingNameExists(ctx, store.SiblingNameExistsParams{OwnerID: owner, ParentID: parent, Name: candidate})
-		if err != nil {
-			return "", err
-		}
-		if !exists {
-			return candidate, nil
-		}
-		candidate = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), i, ext)
-	}
-	return "", errf("NAME_CONFLICT", "同名文件过多")
+	return pickFreeName(name, func(candidate string) (bool, error) {
+		return q.SiblingNameExists(ctx, store.SiblingNameExistsParams{OwnerID: owner, ParentID: parent, Name: candidate})
+	})
 }
 
 // cleanUploaderName 访客自填的名字:去掉首尾空白与控制字符,限长。

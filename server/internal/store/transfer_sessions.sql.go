@@ -21,7 +21,7 @@ WHERE id = (
     FOR UPDATE SKIP LOCKED
     LIMIT 1
 )
-RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor
+RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor, upload_name
 `
 
 func (q *Queries) ClaimFinalizingTransfer(ctx context.Context) (TransferSession, error) {
@@ -47,6 +47,7 @@ func (q *Queries) ClaimFinalizingTransfer(ctx context.Context) (TransferSession,
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Actor,
+		&i.UploadName,
 	)
 	return i, err
 }
@@ -66,10 +67,10 @@ func (q *Queries) CountActiveTransferSessions(ctx context.Context, ownerID uuid.
 const createTransferSession = `-- name: CreateTransferSession :one
 INSERT INTO transfer_sessions (
     id, owner_id, target_parent, target_name, size, mime, expected_sha256,
-    object_key, transport, minio_upload_id, part_size, idempotency_key, expires_at
+    object_key, transport, minio_upload_id, part_size, idempotency_key, expires_at, upload_name
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor, upload_name
 `
 
 type CreateTransferSessionParams struct {
@@ -86,6 +87,7 @@ type CreateTransferSessionParams struct {
 	PartSize       int32
 	IdempotencyKey *string
 	ExpiresAt      pgtype.Timestamptz
+	UploadName     *string
 }
 
 func (q *Queries) CreateTransferSession(ctx context.Context, arg CreateTransferSessionParams) (TransferSession, error) {
@@ -103,6 +105,7 @@ func (q *Queries) CreateTransferSession(ctx context.Context, arg CreateTransferS
 		arg.PartSize,
 		arg.IdempotencyKey,
 		arg.ExpiresAt,
+		arg.UploadName,
 	)
 	var i TransferSession
 	err := row.Scan(
@@ -125,12 +128,13 @@ func (q *Queries) CreateTransferSession(ctx context.Context, arg CreateTransferS
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Actor,
+		&i.UploadName,
 	)
 	return i, err
 }
 
 const getTransferSession = `-- name: GetTransferSession :one
-SELECT id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor FROM transfer_sessions WHERE id = $1 AND owner_id = $2
+SELECT id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor, upload_name FROM transfer_sessions WHERE id = $1 AND owner_id = $2
 `
 
 type GetTransferSessionParams struct {
@@ -161,12 +165,13 @@ func (q *Queries) GetTransferSession(ctx context.Context, arg GetTransferSession
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Actor,
+		&i.UploadName,
 	)
 	return i, err
 }
 
 const getTransferSessionByIdempotencyKey = `-- name: GetTransferSessionByIdempotencyKey :one
-SELECT id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor FROM transfer_sessions
+SELECT id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor, upload_name FROM transfer_sessions
 WHERE owner_id = $1 AND idempotency_key = $2
 `
 
@@ -198,12 +203,13 @@ func (q *Queries) GetTransferSessionByIdempotencyKey(ctx context.Context, arg Ge
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Actor,
+		&i.UploadName,
 	)
 	return i, err
 }
 
 const listExpiredTransferSessions = `-- name: ListExpiredTransferSessions :many
-SELECT id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor FROM transfer_sessions
+SELECT id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor, upload_name FROM transfer_sessions
 WHERE status IN ('uploading','completing','finalizing','processing') AND expires_at < now()
 LIMIT 100
 `
@@ -237,6 +243,7 @@ func (q *Queries) ListExpiredTransferSessions(ctx context.Context) ([]TransferSe
 			&i.CreatedAt,
 			&i.ExpiresAt,
 			&i.Actor,
+			&i.UploadName,
 		); err != nil {
 			return nil, err
 		}
@@ -267,7 +274,7 @@ func (q *Queries) MarkTransferAborted(ctx context.Context, arg MarkTransferAbort
 const markTransferCompleting = `-- name: MarkTransferCompleting :one
 UPDATE transfer_sessions SET status = 'completing', fail_reason = NULL
 WHERE id = $1 AND owner_id = $2 AND status = 'uploading'
-RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor
+RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor, upload_name
 `
 
 type MarkTransferCompletingParams struct {
@@ -298,6 +305,7 @@ func (q *Queries) MarkTransferCompleting(ctx context.Context, arg MarkTransferCo
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Actor,
+		&i.UploadName,
 	)
 	return i, err
 }
@@ -320,7 +328,7 @@ func (q *Queries) MarkTransferFailed(ctx context.Context, arg MarkTransferFailed
 const markTransferFinalizing = `-- name: MarkTransferFinalizing :one
 UPDATE transfer_sessions SET status = 'finalizing', fail_reason = NULL
 WHERE id = $1 AND owner_id = $2 AND status IN ('uploading','completing')
-RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor
+RETURNING id, owner_id, target_parent, target_name, size, mime, expected_sha256, computed_sha256, object_key, transport, minio_upload_id, part_size, status, fail_reason, node_id, idempotency_key, created_at, expires_at, actor, upload_name
 `
 
 type MarkTransferFinalizingParams struct {
@@ -351,6 +359,7 @@ func (q *Queries) MarkTransferFinalizing(ctx context.Context, arg MarkTransferFi
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Actor,
+		&i.UploadName,
 	)
 	return i, err
 }

@@ -19,12 +19,14 @@ import {
   Memo,
   Notebook,
   Monitor,
+  Operation,
   Scissor,
   Search,
   Setting,
   Share,
   Star,
   SwitchButton,
+  User,
 } from '@element-plus/icons-vue'
 
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -108,7 +110,7 @@ const quotaPercent = computed(() => {
   if (!me.value || me.value.quotaBytes <= 0) return 0
   return Math.min(100, Math.round((me.value.usedBytes / me.value.quotaBytes) * 100))
 })
-// ---------- 账户菜单:外观、登录设备、接入凭证、改密码、退出 ----------
+// ---------- 账户菜单:外观、我的账号、登录设备、接入凭证、改密码、退出 ----------
 
 const { mode: themeMode, setMode: setThemeMode } = useThemeMode()
 const themeOptions: { label: string; value: ThemeMode }[] = [
@@ -125,6 +127,11 @@ function accountAction(action: () => void) {
 
 function goDevices() {
   void router.push('/devices')
+  emit('navigate')
+}
+
+function goAccount() {
+  void router.push('/account')
   emit('navigate')
 }
 
@@ -163,7 +170,7 @@ const quotaStatus = computed(() => {
       ref="searchRef"
       v-model="searchInput"
       class="search-input"
-      placeholder="搜索文件"
+      placeholder="搜索文件、消息、便签"
       :prefix-icon="Search"
       clearable
       @keyup.enter="onSearch"
@@ -202,6 +209,10 @@ const quotaStatus = computed(() => {
       <el-menu-item index="/clips">
         <el-icon><Scissor /></el-icon>
         <span>剪藏</span>
+      </el-menu-item>
+      <el-menu-item index="/rules">
+        <el-icon><Operation /></el-icon>
+        <span>自动规则</span>
       </el-menu-item>
       <el-menu-item index="/activity">
         <el-icon><Memo /></el-icon>
@@ -267,6 +278,9 @@ const quotaStatus = computed(() => {
             @change="(v: string | number | boolean) => setThemeMode(v as ThemeMode)"
           />
         </div>
+        <button type="button" class="account-item" @click="accountAction(goAccount)">
+          <el-icon><User /></el-icon>我的账号
+        </button>
         <button type="button" class="account-item" @click="accountAction(goDevices)">
           <el-icon><Monitor /></el-icon>登录设备
         </button>

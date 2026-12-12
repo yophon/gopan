@@ -71,6 +71,9 @@ abstract class DataBindsModule {
     abstract fun bindFileRequestsRepository(impl: xyz.yophon.gopan.core.data.collect.ApolloFileRequestsRepository): xyz.yophon.gopan.core.data.collect.FileRequestsRepository
 
     @Binds
+    abstract fun bindAutoRulesRepository(impl: xyz.yophon.gopan.core.data.automation.ApolloAutoRulesRepository): xyz.yophon.gopan.core.data.automation.AutoRulesRepository
+
+    @Binds
     abstract fun bindSecurityRepository(impl: xyz.yophon.gopan.core.data.security.ApolloSecurityRepository): xyz.yophon.gopan.core.data.security.SecurityRepository
 
     @Binds

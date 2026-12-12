@@ -195,6 +195,20 @@ object AssistantLogic {
         return lines.joinToString("\n")
     }
 
+    /**
+     * 「问助手」带过来的文件(doc/37 十一)接在「你在看什么」后面,与网页 state.ts 的 describeContext 同一个说法;
+     * 没带文件时原样返回 [context]
+     */
+    fun withAttached(context: String, attached: List<Selected>): String {
+        if (attached.isEmpty()) return context
+        val lines = mutableListOf<String>()
+        if (context.isNotEmpty()) lines += context
+        lines += "用户带过来 ${attached.size} 项(刚传进传输助手的文件夹,「这几个」指的是它们):"
+        attached.take(50).forEach { lines += "- ${it.name}(${if (it.folder) "文件夹" else "文件"},id ${it.id})" }
+        if (attached.size > 50) lines += "……还有 ${attached.size - 50} 项"
+        return lines.joinToString("\n")
+    }
+
     /** 面板底下那一行:「/旅行 · 选中 3 项」 */
     fun contextLabel(path: String, count: Int): String {
         val where = if (path == "/") "我的文件" else path

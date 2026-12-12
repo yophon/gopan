@@ -67,6 +67,8 @@ fun FolderPickerDialog(
     error: String?,
     onPick: (Crumb) -> Unit,
     onDismiss: () -> Unit,
+    /** 换掉按 [mode] 给的标题(自动规则选盯着的 / 归档到的文件夹,doc/49) */
+    title: String? = null,
     viewModel: FolderPickerViewModel = hiltViewModel(key = "folder-picker"),
 ) {
     LaunchedEffect(token) { viewModel.open(token, excludeIds) }
@@ -88,7 +90,7 @@ fun FolderPickerDialog(
                     colors = pinnedHeaderTopBarColors(),
                     title = {
                         Text(
-                            stringResource(
+                            title ?: stringResource(
                                 when (mode) {
                                     PickerMode.MOVE -> R.string.drive_picker_move_title
                                     PickerMode.COPY -> R.string.drive_picker_copy_title

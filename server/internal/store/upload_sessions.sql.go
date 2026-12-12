@@ -13,7 +13,7 @@ import (
 )
 
 const claimCompletingUpload = `-- name: ClaimCompletingUpload :one
-SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id FROM upload_sessions
+SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name FROM upload_sessions
 WHERE status = 'completing' AND object_key IS NOT NULL AND expires_at > now()
 ORDER BY created_at
 LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -43,6 +43,7 @@ func (q *Queries) ClaimCompletingUpload(ctx context.Context) (UploadSession, err
 		&i.Actor,
 		&i.ReplaceExisting,
 		&i.ShareID,
+		&i.UploadName,
 	)
 	return i, err
 }
@@ -70,9 +71,9 @@ func (q *Queries) CountActiveSessions(ctx context.Context, ownerID uuid.UUID) (i
 }
 
 const createUploadSession = `-- name: CreateUploadSession :one
-INSERT INTO upload_sessions (id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, expires_at, object_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id
+INSERT INTO upload_sessions (id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, expires_at, object_key, upload_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name
 `
 
 type CreateUploadSessionParams struct {
@@ -86,8 +87,10 @@ type CreateUploadSessionParams struct {
 	PartSize      int32
 	ExpiresAt     pgtype.Timestamptz
 	ObjectKey     *string
+	UploadName    *string
 }
 
+// upload_name:上传原名(自动改名之前),定稿时写进名称历史(doc/45)
 func (q *Queries) CreateUploadSession(ctx context.Context, arg CreateUploadSessionParams) (UploadSession, error) {
 	row := q.db.QueryRow(ctx, createUploadSession,
 		arg.ID,
@@ -100,6 +103,7 @@ func (q *Queries) CreateUploadSession(ctx context.Context, arg CreateUploadSessi
 		arg.PartSize,
 		arg.ExpiresAt,
 		arg.ObjectKey,
+		arg.UploadName,
 	)
 	var i UploadSession
 	err := row.Scan(
@@ -123,6 +127,7 @@ func (q *Queries) CreateUploadSession(ctx context.Context, arg CreateUploadSessi
 		&i.Actor,
 		&i.ReplaceExisting,
 		&i.ShareID,
+		&i.UploadName,
 	)
 	return i, err
 }
@@ -159,7 +164,7 @@ func (q *Queries) FinishUploadSession(ctx context.Context, arg FinishUploadSessi
 }
 
 const getUploadSession = `-- name: GetUploadSession :one
-SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id FROM upload_sessions WHERE id = $1 AND owner_id = $2
+SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name FROM upload_sessions WHERE id = $1 AND owner_id = $2
 `
 
 type GetUploadSessionParams struct {
@@ -191,12 +196,13 @@ func (q *Queries) GetUploadSession(ctx context.Context, arg GetUploadSessionPara
 		&i.Actor,
 		&i.ReplaceExisting,
 		&i.ShareID,
+		&i.UploadName,
 	)
 	return i, err
 }
 
 const getUploadSessionForUpdate = `-- name: GetUploadSessionForUpdate :one
-SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id FROM upload_sessions WHERE id = $1 AND owner_id = $2 FOR UPDATE
+SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name FROM upload_sessions WHERE id = $1 AND owner_id = $2 FOR UPDATE
 `
 
 type GetUploadSessionForUpdateParams struct {
@@ -228,12 +234,13 @@ func (q *Queries) GetUploadSessionForUpdate(ctx context.Context, arg GetUploadSe
 		&i.Actor,
 		&i.ReplaceExisting,
 		&i.ShareID,
+		&i.UploadName,
 	)
 	return i, err
 }
 
 const listExpiredSessions = `-- name: ListExpiredSessions :many
-SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id FROM upload_sessions
+SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name FROM upload_sessions
 WHERE (status IN ('uploading', 'completing') OR object_key IS NOT NULL) AND expires_at < now()
 LIMIT 100
 `
@@ -268,6 +275,7 @@ func (q *Queries) ListExpiredSessions(ctx context.Context) ([]UploadSession, err
 			&i.Actor,
 			&i.ReplaceExisting,
 			&i.ShareID,
+			&i.UploadName,
 		); err != nil {
 			return nil, err
 		}
@@ -334,7 +342,7 @@ func (q *Queries) SetUploadSessionStatus(ctx context.Context, arg SetUploadSessi
 }
 
 const tryLockUploadSession = `-- name: TryLockUploadSession :one
-SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id FROM upload_sessions WHERE id = $1 AND owner_id = $2 FOR UPDATE NOWAIT
+SELECT id, owner_id, sha256, size, target_parent, target_name, minio_upload_id, part_size, status, fail_reason, created_at, expires_at, object_key, node_id, fail_code, request_id, visitor_id, actor, replace_existing, share_id, upload_name FROM upload_sessions WHERE id = $1 AND owner_id = $2 FOR UPDATE NOWAIT
 `
 
 type TryLockUploadSessionParams struct {
@@ -366,6 +374,7 @@ func (q *Queries) TryLockUploadSession(ctx context.Context, arg TryLockUploadSes
 		&i.Actor,
 		&i.ReplaceExisting,
 		&i.ShareID,
+		&i.UploadName,
 	)
 	return i, err
 }

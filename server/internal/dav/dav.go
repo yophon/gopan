@@ -35,7 +35,15 @@ const maxWriteBytes = 5 << 30
 
 type ctxKey int
 
-const keyOwner ctxKey = iota
+const (
+	keyOwner ctxKey = iota
+	keyCopy         // 这次请求是 COPY:写出来的是副本,不是上传(名称历史记 initial,doc/45)
+)
+
+func isCopy(ctx context.Context) bool {
+	v, _ := ctx.Value(keyCopy).(bool)
+	return v
+}
 
 // Backend 实现 webdav.FileSystem,属主从请求上下文取(认证中间件注入)。
 type Backend struct {
@@ -89,6 +97,10 @@ func withBasicAuth(next http.Handler, ap *service.AppPasswords, trustedProxies [
 		ctx := context.WithValue(r.Context(), keyOwner, owner)
 		ctx = service.WithChatSource(ctx, service.ChatSourceWebDAV)
 		ctx = service.WithBatch(service.WithActor(ctx, actor)) // 一次 WebDAV 请求(MOVE = 移动 + 改名)算一批
+		if r.Method == "COPY" {
+			// x/net/webdav 的 COPY 是「新建目标文件再写入」,走的是和 PUT 一样的写入路径
+			ctx = context.WithValue(ctx, keyCopy, true)
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -460,7 +472,12 @@ func (f *writeFile) Close() error {
 		return f.putErr
 	}
 	sha := hex.EncodeToString(f.hasher.Sum(nil))
-	node, err := f.b.uploads.CommitStreamed(ctx, f.owner, f.parent, f.leaf, sha, f.putSize, f.tmpKey)
+	// WebDAV 写入不自动改名:路径里的名字就是上传原名;COPY 出来的副本不是上传,不标原名(起点记 initial,和 copyNodes 一样)
+	orig := f.leaf
+	if isCopy(ctx) {
+		orig = ""
+	}
+	node, err := f.b.uploads.CommitStreamed(ctx, f.owner, f.parent, f.leaf, orig, sha, f.putSize, f.tmpKey)
 	if err != nil {
 		return mapServiceErr(err)
 	}

@@ -56,6 +56,8 @@ models:
         resolver: true
       path:
         resolver: true
+      description:
+        resolver: true
   User:
     fields:
       unreadNotifications:

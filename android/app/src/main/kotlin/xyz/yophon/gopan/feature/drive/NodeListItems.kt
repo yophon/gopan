@@ -212,6 +212,8 @@ fun NodeRow(
     onThumbError: (() -> Unit)? = null,
     /** 第二行的强调色(回收站临期条目用);null 用默认的次要文字色 */
     secondaryColor: Color? = null,
+    /** 名字下面、第二行上面再加一行(搜索页的「曾用名」用);null 不加 */
+    belowName: (@Composable () -> Unit)? = null,
 ) {
     val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
     ListItem(
@@ -225,16 +227,19 @@ fun NodeRow(
             Text(node.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
         },
         supportingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (node.starred) StarMark(Modifier.padding(end = 4.dp))
-                if (LocalOfflineMarks.current.has(node.id)) OfflineMark(Modifier.padding(end = 4.dp))
-                Text(
-                    secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column {
+                belowName?.invoke()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (node.starred) StarMark(Modifier.padding(end = 4.dp))
+                    if (LocalOfflineMarks.current.has(node.id)) OfflineMark(Modifier.padding(end = 4.dp))
+                    Text(
+                        secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         trailingContent = when {

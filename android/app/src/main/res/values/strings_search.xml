@@ -13,12 +13,48 @@
     <string name="search_tab_content">内容</string>
     <string name="search_hint_content">搜索文件内容</string>
     <string name="search_content_idle">输入关键词,按文件里的文字找</string>
-    <string name="search_content_formats">支持 PDF、Word / Excel / PowerPoint、OpenDocument、文本与代码;扫描件里的字搜不到。</string>
+    <string name="search_content_formats">支持 PDF、Word / Excel / PowerPoint、OpenDocument、文本与代码;开了图片识字后,截图、照片、扫描件里的字也搜得到。</string>
     <string name="search_content_empty">没有文件的内容包含这个关键词</string>
     <string name="search_content_too_short">按内容搜索至少要两个汉字或三个字母</string>
     <string name="search_content_disabled">本站没有开启内容搜索</string>
     <string name="search_content_page">第 %1$d 页</string>
     <string name="search_hit_more">更多操作</string>
+    <string name="search_hit_ocr">图中文字</string>
+    <string name="search_hit_note_like">像是一张便签,点开看</string>
+
+    <!-- 统一搜索:「全部」分组、传输助手、DeskNote 便签 -->
+    <string name="search_tab_all">全部</string>
+    <string name="search_tab_chat">消息</string>
+    <string name="search_tab_notes">便签</string>
+    <string name="search_hint_all">搜索文件、内容、消息和便签</string>
+    <string name="search_hint_chat">搜索传输助手的消息</string>
+    <string name="search_hint_notes">搜索便签</string>
+    <string name="search_all_idle">输入关键词,一次搜文件名、文件内容、传输助手和便签</string>
+    <string name="search_group_name">文件名</string>
+    <string name="search_group_content">文件内容</string>
+    <string name="search_group_chat">传输助手</string>
+    <string name="search_group_notes">便签</string>
+    <string name="search_group_see_all">查看全部</string>
+    <string name="search_group_loading">正在搜索…</string>
+    <string name="search_group_empty">没有找到</string>
+    <string name="search_count_more">%1$d+</string>
+    <string name="search_messages_filtered_title">消息和便签不按类型、大小、文件夹筛选</string>
+    <string name="search_messages_filtered">类型、大小、文件夹筛选只对文件有效,传输助手和便签这次没有搜。</string>
+    <string name="search_chat_idle">输入关键词,搜传输助手里的文字和文件名</string>
+    <string name="search_chat_empty">传输助手里没有包含这个关键词的消息</string>
+    <string name="search_chat_capped">只显示最近 %1$d 条命中</string>
+    <string name="search_chat_file_gone">文件已不存在</string>
+    <string name="search_notes_idle">输入关键词,搜便签的标题和每一条</string>
+    <string name="search_notes_empty">没有便签包含这个关键词</string>
+    <string name="search_notes_missing">还没有便签文件夹</string>
+    <string name="search_notes_missing_desc">桌面端 DeskNote 把便签同步上来以后,就能在这里搜到。</string>
+    <string name="search_note_untitled">无标题便签</string>
+    <string name="search_note_more">还有 %1$d 条命中</string>
+    <string name="search_context_title">消息上下文</string>
+    <string name="search_context_open_chat">去传输助手</string>
+    <string name="search_context_open">打开</string>
+    <string name="search_context_copy">复制</string>
+    <string name="search_copied">已复制</string>
     <!-- 搜索筛选(doc/30) -->
     <string name="search_filter_type">类型</string>
     <string name="search_filter_types_many">%1$s 等 %2$d 类</string>
@@ -50,4 +86,9 @@
     <string name="search_scope_clear">搜全部</string>
     <string name="search_filter_clear">清除筛选</string>
     <string name="search_empty_filtered">没有符合条件的文件</string>
+
+    <!-- 只按曾用名(上传原名、叫过的名字)搜到的文件:名字下面写出命中的那个(doc/45) -->
+    <string name="search_former_name">曾用名:%1$s</string>
+    <!-- 只按私有描述(doc/51)搜到的文件,名字下面那一行 -->
+    <string name="search_description_hit">描述:%1$s</string>
 </resources>

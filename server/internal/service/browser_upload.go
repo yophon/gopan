@@ -247,6 +247,13 @@ func (s *Uploads) finalizeBrowserUpload(ctx context.Context, tx pgx.Tx, sess sto
 			return nil, errf("NOT_A_FOLDER", "目标文件夹不可用")
 		}
 	}
+	// 名字是开会话时挑的:同一个文件夹同时传好几个同名文件,开会话时它们挑到的是同一个名字。
+	// 用户行已经锁住(同一个人的定稿排队走),这里再看一眼,被占了就从上传原名重新挑(「替换」上传照旧不改名)
+	if !guest && !sess.ReplaceExisting {
+		if name, err = repickName(ctx, q, sess.OwnerID, parent, name, sessionUploadName(sess)); err != nil {
+			return nil, err
+		}
+	}
 	// Upsert locks the shared hash row before publication. Only verified bytes
 	// can reach this step; an existing verified object is never overwritten.
 	blob, err := q.UpsertBlob(ctx, store.UpsertBlobParams{ID: uuid.Must(uuid.NewV7()), Sha256: sum, Size: size, Mime: mimeByName(sess.TargetName)})
@@ -261,14 +268,17 @@ func (s *Uploads) finalizeBrowserUpload(ctx context.Context, tx pgx.Tx, sess sto
 	}
 	n, err := q.CreateNode(ctx, store.CreateNodeParams{ID: uuid.Must(uuid.NewV7()), OwnerID: sess.OwnerID, ParentID: parent, Name: name, Kind: "file", BlobID: &blob.ID})
 	if isUniqueViolation(err) {
-		if guest {
-			// 名字是锁住链接行之后挑的,还撞名只可能是属主同时在这个目录里建了同名文件:
-			// 不算终态失败,整笔回滚,下一轮重新挑名字
-			return nil, fmt.Errorf("collect upload %s: name %q taken concurrently", sess.ID, name)
+		if guest || !sess.ReplaceExisting {
+			// 名字是锁住链接行 / 用户行之后挑的,还撞名只可能是不锁用户行的写入(新建文件夹、WebDAV……)
+			// 同时在这个目录里建了同名的:不算终态失败,整笔回滚,下一轮重新挑名字
+			return nil, fmt.Errorf("upload %s: name %q taken concurrently", sess.ID, name)
 		}
 		return nil, errf("NAME_CONFLICT", "目标位置已有同名文件,请重新上传")
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := noteUploadName(ctx, q, n.ID, sessionUploadName(sess)); err != nil {
 		return nil, err
 	}
 	if !blob.Verified {

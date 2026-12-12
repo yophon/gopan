@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import xyz.yophon.gopan.R
-import xyz.yophon.gopan.core.auth.SessionStore
 import xyz.yophon.gopan.core.data.ScreenCache
 import xyz.yophon.gopan.core.data.ScreenKey
 import xyz.yophon.gopan.core.data.admin.AdminBackup
@@ -30,34 +29,13 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToLong
 
-/** 管理端的弹层 */
-sealed interface AdminDialog {
-    data object Create : AdminDialog
-
-    data class Actions(val user: AdminUser) : AdminDialog
-
-    data class Quota(val user: AdminUser) : AdminDialog
-
-    data class ConfirmDisable(val user: AdminUser) : AdminDialog
-
-    data class ConfirmReset(val user: AdminUser) : AdminDialog
-
-    /** 重置后的新密码:只显示这一次 */
-    data class NewPassword(val user: AdminUser, val password: String) : AdminDialog
-}
-
 @Immutable
 data class AdminUiState(
     val status: ListStatus = ListStatus.Loading,
     val refreshing: Boolean = false,
-    val users: List<AdminUser> = emptyList(),
     val overview: AdminOverview? = null,
     /** 备份状态(doc/42);服务端太老、或读失败时为 null,不影响页面其余部分 */
     val backup: AdminBackup? = null,
-    val dialog: AdminDialog? = null,
-    /** 对话框里的提交中 / 服务端错误 */
-    val submitting: Boolean = false,
-    val dialogError: String? = null,
     val retrying: Boolean = false,
 )
 
@@ -66,13 +44,12 @@ sealed interface AdminEffect {
 }
 
 /**
- * 管理端:概览(用户数、用量、物理存储、任务队列,失败任务可重排)、备份状态、用户列表、建号、调配额、禁用 / 启用、重置密码。
- * 与网页端「管理」页一致;自己不能禁用自己。
+ * 管理端「概览」:用户数、用量、物理存储、任务队列(失败任务可重排)、备份状态。
+ * 用户、用量、管理记录、站点开关在别的标签里(doc/52),各自一个 ViewModel。
  */
 @HiltViewModel
 class AdminViewModel @Inject constructor(
     private val repo: AdminRepository,
-    sessionStore: SessionStore,
     cache: ScreenCache,
 ) : ViewModel() {
 
@@ -82,13 +59,11 @@ class AdminViewModel @Inject constructor(
     private val _effects = Channel<AdminEffect>(Channel.BUFFERED)
     val effects: Flow<AdminEffect> = _effects.receiveAsFlow()
 
-    val selfId: String? = sessionStore.currentUser?.id
-
     init {
-        // 上次的概览与用户列表先画出来,再静默刷新
+        // 上次的概览先画出来,再静默刷新
         val cached = cache[CACHE_KEY]
-        if (cached != null) _state.update { it.copy(status = ListStatus.Content, users = cached.first, overview = cached.second) }
-        cache.mirror(viewModelScope, CACHE_KEY, _state) { s -> (s.users to s.overview).takeIf { s.status == ListStatus.Content } }
+        if (cached != null) _state.update { it.copy(status = ListStatus.Content, overview = cached) }
+        cache.mirror(viewModelScope, CACHE_KEY, _state) { s -> s.overview.takeIf { s.status == ListStatus.Content } }
         load(silent = cached != null)
     }
 
@@ -104,15 +79,12 @@ class AdminViewModel @Inject constructor(
         viewModelScope.launch {
             gopanResult {
                 coroutineScope {
-                    val users = async { repo.users() }
                     val overview = async { repo.overview() }
                     val backup = async { backupOrNull() }
-                    Triple(users.await(), overview.await(), backup.await())
+                    overview.await() to backup.await()
                 }
-            }.onSuccess { (users, overview, backup) ->
-                _state.update {
-                    it.copy(status = ListStatus.Content, users = sortUsers(users), overview = overview, backup = backup, refreshing = false)
-                }
+            }.onSuccess { (overview, backup) ->
+                _state.update { it.copy(status = ListStatus.Content, overview = overview, backup = backup, refreshing = false) }
             }.onFailure { e ->
                 if (_state.value.status == ListStatus.Content) {
                     _state.update { it.copy(refreshing = false) }
@@ -133,57 +105,6 @@ class AdminViewModel @Inject constructor(
         null
     }
 
-    fun show(dialog: AdminDialog) = _state.update { it.copy(dialog = dialog, dialogError = null) }
-
-    fun dismiss() = _state.update { if (it.submitting) it else it.copy(dialog = null, dialogError = null) }
-
-    fun clearDialogError() = _state.update { it.copy(dialogError = null) }
-
-    // ---- 建号 ----
-
-    fun createUser(username: String, password: String, quotaGb: String) {
-        val name = username.trim()
-        val gb = parseGb(quotaGb)
-        val error = when {
-            name.length !in 2..32 -> "用户名 2~32 个字符"
-            password.length < 8 -> "密码至少 8 位"
-            gb == null -> "配额请输入大于 0 的数字(GB)"
-            else -> null
-        }
-        if (error != null) {
-            _state.update { it.copy(dialogError = error) }
-            return
-        }
-        submit(UiText.Res(R.string.admin_msg_created, name)) { repo.createUser(name, password, gbToBytes(gb!!)) }
-    }
-
-    // ---- 配额 ----
-
-    fun setQuota(user: AdminUser, quotaGb: String) {
-        val gb = parseGb(quotaGb) ?: return _state.update { it.copy(dialogError = "配额请输入大于 0 的数字(GB)") }
-        submit(UiText.Res(R.string.admin_msg_quota)) { repo.setQuota(user.id, gbToBytes(gb)) }
-    }
-
-    // ---- 禁用 / 启用 ----
-
-    fun toggleDisabled(user: AdminUser) {
-        if (user.id == selfId) return
-        val text = if (user.disabled) UiText.Res(R.string.admin_msg_enabled, user.username) else UiText.Res(R.string.admin_msg_disabled, user.username)
-        submit(text) { repo.setDisabled(user.id, !user.disabled) }
-    }
-
-    // ---- 重置密码 ----
-
-    fun resetPassword(user: AdminUser) {
-        if (_state.value.submitting) return
-        _state.update { it.copy(submitting = true, dialogError = null) }
-        viewModelScope.launch {
-            gopanResult { repo.resetPassword(user.id) }
-                .onSuccess { pwd -> _state.update { it.copy(submitting = false, dialog = AdminDialog.NewPassword(user, pwd)) } }
-                .onFailure { e -> _state.update { it.copy(submitting = false, dialogError = e.message ?: "重置失败") } }
-        }
-    }
-
     // ---- 失败任务重排 ----
 
     fun retryFailedTasks() {
@@ -200,21 +121,6 @@ class AdminViewModel @Inject constructor(
         }
     }
 
-    /** 跑一个修改:成功关弹层、提示、静默刷新;失败把错误贴在弹层里 */
-    private fun submit(success: UiText, block: suspend () -> Any) {
-        if (_state.value.submitting) return
-        _state.update { it.copy(submitting = true, dialogError = null) }
-        viewModelScope.launch {
-            gopanResult { block() }
-                .onSuccess {
-                    _state.update { it.copy(submitting = false, dialog = null) }
-                    say(success)
-                    load(silent = true)
-                }
-                .onFailure { e -> _state.update { it.copy(submitting = false, dialogError = e.message ?: "操作失败") } }
-        }
-    }
-
     private fun say(text: UiText) {
         _effects.trySend(AdminEffect.Message(text))
     }
@@ -222,8 +128,7 @@ class AdminViewModel @Inject constructor(
     companion object {
         const val GB = 1L shl 30
 
-        /** 用户列表(已排序)+ 概览 */
-        val CACHE_KEY = ScreenKey<Pair<List<AdminUser>, AdminOverview?>>("admin")
+        val CACHE_KEY = ScreenKey<AdminOverview>("admin-overview")
 
         /** 「3」「2.5」→ GB 数;空、非数字、≤ 0 返回 null */
         fun parseGb(text: String): Double? = text.trim().toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() }
@@ -239,5 +144,13 @@ class AdminViewModel @Inject constructor(
         /** 管理员在前,再按用户名 */
         fun sortUsers(users: List<AdminUser>): List<AdminUser> =
             users.sortedWith(compareByDescending<AdminUser> { it.isAdmin }.thenBy { it.username.lowercase() })
+
+        /** 建号的本地校验;合法返回 null */
+        fun createError(username: String, password: String, quotaGb: String): String? = when {
+            username.trim().length !in 2..32 -> "用户名 2~32 个字符"
+            password.length < 8 -> "密码至少 8 位"
+            parseGb(quotaGb) == null -> "配额请输入大于 0 的数字(GB)"
+            else -> null
+        }
     }
 }

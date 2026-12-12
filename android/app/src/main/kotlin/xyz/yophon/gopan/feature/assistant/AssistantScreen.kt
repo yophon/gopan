@@ -38,7 +38,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EditNote
@@ -117,6 +119,7 @@ fun AssistantScreen(
 ) {
     val chat by viewModel.chat.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val attached by viewModel.attached.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var historyOpen by remember { mutableStateOf(false) }
     var input by rememberSaveable { mutableStateOf("") }
@@ -216,6 +219,8 @@ fun AssistantScreen(
                 pendingImages = ui.pendingImages,
                 onPickImages = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onRemoveImage = viewModel::removeImage,
+                attached = attached,
+                onRemoveAttached = viewModel::removeAttached,
                 onSend = {
                     if (viewModel.send(input)) input = ""
                 },
@@ -554,6 +559,40 @@ private fun ApprovalCard(a: AssistantApproval, onAnswer: (String) -> Unit) {
     }
 }
 
+/**
+ * 「问助手」带过来的文件(doc/37 十一):回形针标签「报告.pdf 等 3 项」,没传完时后面写着进度;
+ * × 不带它们(已经在传的照样传进传输助手)
+ */
+@Composable
+private fun AttachedChip(attached: AskAttachments, onRemove: () -> Unit) {
+    val status = when {
+        attached.files.any { it.step == AskFile.Step.READING } -> stringResource(R.string.assistant_attached_reading)
+        attached.busy -> stringResource(R.string.assistant_attached_uploading, attached.ready.size, attached.files.size)
+        else -> null
+    }
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+            .padding(start = 10.dp)
+            .testTag("assistant_attached"),
+    ) {
+        Icon(Icons.Outlined.AttachFile, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+        Text(
+            listOfNotNull(attached.label, status).joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp).weight(1f, fill = false),
+        )
+        IconButton(onClick = onRemove, modifier = Modifier.size(30.dp).testTag("assistant_attached_remove")) {
+            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.assistant_attached_remove), tint = tint, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
 /** 输入框:传输助手那样浮起的胶囊,发图、在服务器上跑、输入、发送都在里面 */
 @Composable
 private fun Composer(
@@ -569,6 +608,8 @@ private fun Composer(
     pendingImages: List<String>,
     onPickImages: () -> Unit,
     onRemoveImage: (Int) -> Unit,
+    attached: AskAttachments,
+    onRemoveAttached: () -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -581,7 +622,7 @@ private fun Composer(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
     ) {
         Column(Modifier.padding(4.dp)) {
-            if (pendingImages.isNotEmpty() || selectionCount > 0) {
+            if (pendingImages.isNotEmpty() || selectionCount > 0 || attached.files.isNotEmpty()) {
                 Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (selectionCount > 0) {
                         Text(
@@ -591,6 +632,7 @@ private fun Composer(
                             modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
                         )
                     }
+                    if (attached.files.isNotEmpty()) AttachedChip(attached, onRemove = onRemoveAttached)
                     if (pendingImages.isNotEmpty()) ChatImageRow(pendingImages, size = 56, onRemove = onRemoveImage)
                 }
             }

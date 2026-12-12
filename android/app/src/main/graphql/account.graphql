@@ -1,0 +1,234 @@
+# 账号、权限、用量与管理记录(doc/52)。my* 是本人的;admin* 服务端要求管理员。
+
+fragment CapabilityFields on CapabilityState {
+  key
+  label
+  siteEnabled
+  accountAllowed
+  selfEnabled
+  effective
+  reason
+}
+
+fragment AccountUsageFields on AccountUsage {
+  quotaBytes
+  usedBytes
+  fileCount
+  folderCount
+  trashCount
+  trashBytes
+  shareCount
+  linkCount
+  aiDays
+  aiRequests
+  aiInputTokens
+  aiOutputTokens
+  aiCost {
+    amount
+    currency
+  }
+  aiTokensToday
+  aiByPurpose {
+    ...AiPurposeUsageFields
+  }
+}
+
+fragment AiPurposeUsageFields on AiPurposeUsage {
+  purpose
+  requests
+  inputTokens
+  outputTokens
+  cost {
+    amount
+    currency
+  }
+}
+
+fragment AuditEntryFields on AuditEntry {
+  id
+  at
+  actorId
+  actorName
+  via
+  action
+  targetKind
+  targetId
+  targetName
+  changes
+  summary
+  ip
+}
+
+fragment AdminUserFields on AdminUser {
+  id
+  username
+  isAdmin
+  disabled
+  quotaBytes
+  usedBytes
+  aiTokensToday
+  createdAt
+  lastSeenAt
+  fileCount
+  activeSessions
+}
+
+# ---------- 本人 ----------
+
+query MyAccount {
+  myAccount {
+    username
+    isAdmin
+    createdAt
+    usage {
+      ...AccountUsageFields
+    }
+    capabilities {
+      ...CapabilityFields
+    }
+  }
+}
+
+query MyCapabilities {
+  myAccount {
+    capabilities {
+      ...CapabilityFields
+    }
+  }
+}
+
+query MyAuditLog($cursor: String, $limit: Int) {
+  myAuditLog(cursor: $cursor, limit: $limit) {
+    items {
+      ...AuditEntryFields
+    }
+    nextCursor
+  }
+}
+
+mutation SetMyCapability($key: Capability!, $enabled: Boolean!) {
+  setMyCapability(key: $key, enabled: $enabled) {
+    ...CapabilityFields
+  }
+}
+
+# ---------- 管理员 ----------
+
+query AdminSiteSettings {
+  adminSiteSettings {
+    autoRename
+    aiDescribe
+  }
+}
+
+mutation AdminSetSiteSettings($input: SiteSettingsInput!) {
+  adminSetSiteSettings(input: $input) {
+    autoRename
+    aiDescribe
+  }
+}
+
+query AdminUserList($filter: AdminUserFilter, $cursor: String, $limit: Int) {
+  adminUserList(filter: $filter, cursor: $cursor, limit: $limit) {
+    items {
+      ...AdminUserFields
+    }
+    total
+    nextCursor
+  }
+}
+
+query AdminUserDetail($id: ID!) {
+  adminUserDetail(id: $id) {
+    user {
+      ...AdminUserFields
+    }
+    usage {
+      ...AccountUsageFields
+    }
+    capabilities {
+      ...CapabilityFields
+    }
+    sessions {
+      familyId
+      userAgent
+      ip
+      createdAt
+      lastSeenAt
+      revokedAt
+      active
+    }
+    recentAudit {
+      ...AuditEntryFields
+    }
+    revokeAdminBlocked
+  }
+}
+
+query AdminUsage($days: Int) {
+  adminUsage(days: $days) {
+    userCount
+    disabledCount
+    adminCount
+    quotaBytes
+    usedBytes
+    blobBytes
+    fileCount
+    folderCount
+    aiDays
+    aiRequests
+    aiInputTokens
+    aiOutputTokens
+    aiCost {
+      amount
+      currency
+    }
+    aiByPurpose {
+      ...AiPurposeUsageFields
+    }
+    topStorage {
+      ...AdminUserFields
+    }
+    topAi {
+      user {
+        ...AdminUserFields
+      }
+      requests
+      inputTokens
+      outputTokens
+      cost {
+        amount
+        currency
+      }
+    }
+  }
+}
+
+query AdminAuditLog($filter: AuditFilter, $cursor: String, $limit: Int) {
+  adminAuditLog(filter: $filter, cursor: $cursor, limit: $limit) {
+    items {
+      ...AuditEntryFields
+    }
+    nextCursor
+  }
+}
+
+mutation AdminSetAdmin($userId: ID!, $admin: Boolean!) {
+  adminSetAdmin(userId: $userId, admin: $admin) {
+    ...AdminUserFields
+  }
+}
+
+mutation AdminSetCapability($userId: ID!, $key: Capability!, $allowed: Boolean!) {
+  adminSetCapability(userId: $userId, key: $key, allowed: $allowed) {
+    ...CapabilityFields
+  }
+}
+
+mutation AdminRevokeSession($userId: ID!, $familyId: ID!) {
+  adminRevokeSession(userId: $userId, familyId: $familyId)
+}
+
+mutation AdminRevokeAllSessions($userId: ID!) {
+  adminRevokeAllSessions(userId: $userId)
+}

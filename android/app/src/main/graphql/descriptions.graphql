@@ -1,0 +1,53 @@
+# 文件描述(doc/51):属主私有。只在详情里按需查,不进列表缓存。
+
+fragment NodeDescriptionFields on NodeDescription {
+  text
+  source
+  aiModel
+  updatedAt
+}
+
+# 没写过为 null
+query NodeDescription($id: ID!) {
+  node(id: $id) {
+    id
+    description {
+      ...NodeDescriptionFields
+    }
+  }
+}
+
+# text 去掉首尾空白后为空 = 清除;expectedUpdatedAt 对不上 CONFLICT(别处刚改过)
+mutation SetNodeDescription($nodeId: ID!, $text: String!, $aiModel: String, $expectedUpdatedAt: Time) {
+  setNodeDescription(nodeId: $nodeId, text: $text, aiModel: $aiModel, expectedUpdatedAt: $expectedUpdatedAt) {
+    id
+    description {
+      ...NodeDescriptionFields
+    }
+  }
+}
+
+mutation ClearNodeDescription($nodeId: ID!) {
+  clearNodeDescription(nodeId: $nodeId) {
+    id
+    description {
+      ...NodeDescriptionFields
+    }
+  }
+}
+
+# 只写草稿:不保存、不改名;能力没开 CAPABILITY_OFF
+mutation GenerateNodeDescription($nodeId: ID!, $providerId: ID!, $model: String!) {
+  generateNodeDescription(nodeId: $nodeId, providerId: $providerId, model: $model) {
+    text
+    providerId
+    model
+    basis
+    inputTokens
+    outputTokens
+    cost {
+      amount
+      currency
+    }
+  }
+}

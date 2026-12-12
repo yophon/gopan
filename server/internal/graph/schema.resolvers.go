@@ -159,6 +159,8 @@ func (r *mutationResolver) ChangePassword(ctx context.Context, oldPassword strin
 	if err != nil {
 		return nil, err
 	}
+	r.auditSelf(ctx, ident.UserID, service.AuditSelfPassword, "改了自己的密码(其它登录设备下线)",
+		map[string]service.AuditChange{"password": {}})
 	httpx.SetRefreshCookie(ctx, res.RefreshToken, int(r.Cfg.RefreshTTL.Seconds()), !r.Cfg.DevMode)
 	return gqlAuth(res), nil
 }
@@ -177,6 +179,8 @@ func (r *mutationResolver) RevokeSession(ctx context.Context, familyID string) (
 	if err := r.Auth.RevokeSession(ctx, ident.UserID, ident.FamilyID, fid); err != nil {
 		return false, err
 	}
+	r.auditSelf(ctx, ident.UserID, service.AuditSelfSessionRevoke, "吊销了自己的一台登录设备",
+		map[string]service.AuditChange{"session": {From: "在线", To: "已吊销"}})
 	return true, nil
 }
 
@@ -1218,7 +1222,15 @@ func (r *mutationResolver) AdminPauseLink(ctx context.Context, id string, paused
 	if err != nil {
 		return false, err
 	}
-	return true, r.Links.AdminPause(ctx, ident.UserID, lid, paused)
+	if err := r.Links.AdminPause(ctx, ident.UserID, lid, paused); err != nil {
+		return false, err
+	}
+	summary := "恢复了一条外链"
+	if paused {
+		summary = "暂停了一条外链"
+	}
+	r.auditLink(ctx, ident.UserID, lid, summary, map[string]service.AuditChange{"paused": {From: !paused, To: paused}})
+	return true, nil
 }
 
 // AdminRevokeLink is the resolver for the adminRevokeLink field.
@@ -1231,7 +1243,11 @@ func (r *mutationResolver) AdminRevokeLink(ctx context.Context, id string) (bool
 	if err != nil {
 		return false, err
 	}
-	return true, r.Links.AdminRevoke(ctx, ident.UserID, lid)
+	if err := r.Links.AdminRevoke(ctx, ident.UserID, lid); err != nil {
+		return false, err
+	}
+	r.auditLink(ctx, ident.UserID, lid, "吊销了一条外链", map[string]service.AuditChange{"revoked": {From: false, To: true}})
+	return true, nil
 }
 
 // AdminCreateUser is the resolver for the adminCreateUser field.
@@ -1244,7 +1260,7 @@ func (r *mutationResolver) AdminCreateUser(ctx context.Context, username string,
 	if err != nil {
 		return nil, err
 	}
-	return gqlAdminUser(u), nil
+	return r.adminUserOut(ctx, u), nil
 }
 
 // AdminSetQuota is the resolver for the adminSetQuota field.
@@ -1261,7 +1277,7 @@ func (r *mutationResolver) AdminSetQuota(ctx context.Context, userID string, quo
 	if err != nil {
 		return nil, err
 	}
-	return gqlAdminUser(u), nil
+	return r.adminUserOut(ctx, u), nil
 }
 
 // AdminSetDisabled is the resolver for the adminSetDisabled field.
@@ -1278,7 +1294,7 @@ func (r *mutationResolver) AdminSetDisabled(ctx context.Context, userID string, 
 	if err != nil {
 		return nil, err
 	}
-	return gqlAdminUser(u), nil
+	return r.adminUserOut(ctx, u), nil
 }
 
 // AdminResetPassword is the resolver for the adminResetPassword field.
@@ -1377,6 +1393,7 @@ func (r *mutationResolver) AdminCreateAiProvider(ctx context.Context, input AiPr
 	if err != nil {
 		return nil, err
 	}
+	r.auditSiteProvider(ctx, ident.UserID, p, "新建了站点模型服务「%s」", providerChanges(aiInput(input)))
 	return gqlAiProvider(p, nil, true), nil
 }
 
@@ -1394,6 +1411,7 @@ func (r *mutationResolver) UpdateAiProvider(ctx context.Context, id string, inpu
 	if err != nil {
 		return nil, err
 	}
+	r.auditSiteProvider(ctx, ident.UserID, p, "修改了站点模型服务「%s」", providerChanges(aiInput(input)))
 	return gqlAiProvider(p, nil, true), nil
 }
 
@@ -1407,7 +1425,14 @@ func (r *mutationResolver) DeleteAiProvider(ctx context.Context, id string) (boo
 	if err != nil {
 		return false, service.ErrNotFound
 	}
-	return true, r.AI.DeleteProvider(ctx, ident.UserID, pid)
+	before, _, _ := r.AI.Provider(ctx, ident.UserID, pid)
+	if err := r.AI.DeleteProvider(ctx, ident.UserID, pid); err != nil {
+		return false, err
+	}
+	if before.ID != uuid.Nil {
+		r.auditSiteProvider(ctx, ident.UserID, before, "删除了站点模型服务「%s」", nil)
+	}
+	return true, nil
 }
 
 // SetAiProviderState is the resolver for the setAiProviderState field.
@@ -1424,6 +1449,11 @@ func (r *mutationResolver) SetAiProviderState(ctx context.Context, id string, on
 	if err != nil {
 		return nil, err
 	}
+	verb := "停用了站点模型服务「%s」"
+	if on {
+		verb = "启用了站点模型服务「%s」"
+	}
+	r.auditSiteProvider(ctx, ident.UserID, p, verb, map[string]service.AuditChange{"on": {From: !on, To: on}})
 	return gqlAiProvider(p, nil, true), nil
 }
 
@@ -1458,6 +1488,8 @@ func (r *mutationResolver) SetAiDefaultModel(ctx context.Context, providerID str
 	if err != nil {
 		return nil, err
 	}
+	r.auditAISite(ctx, ident.UserID, "站点默认模型", "把站点默认模型设成「"+model+"」",
+		map[string]service.AuditChange{"model": {To: model}, "providerId": {To: pid.String()}})
 	return gqlAiModelRef(&ref), nil
 }
 
@@ -1532,6 +1564,7 @@ func (r *mutationResolver) UpdateAiModels(ctx context.Context, providerID string
 	if err != nil {
 		return nil, err
 	}
+	r.auditSiteProvider(ctx, ident.UserID, p, "调整了站点模型服务「%s」的模型", map[string]service.AuditChange{"models": {To: len(cs)}})
 	return gqlAiProvider(p, nil, true), nil
 }
 
@@ -1617,6 +1650,8 @@ func (r *mutationResolver) SetAiVisionSettings(ctx context.Context, input AiVisi
 	if err != nil {
 		return nil, err
 	}
+	r.auditAISite(ctx, ident.UserID, "图片识字", visionSummary(in.Enabled, in.DailyLimit),
+		map[string]service.AuditChange{"enabled": {To: in.Enabled}, "model": {To: in.Model}, "dailyLimit": {To: in.DailyLimit}})
 	return gqlAiVisionSettings(v), nil
 }
 
@@ -1737,12 +1772,13 @@ func (r *mutationResolver) SetAssistantAccess(ctx context.Context, disabled bool
 
 // SetAiMemory is the resolver for the setAiMemory field.
 func (r *mutationResolver) SetAiMemory(ctx context.Context, name *string, content string) (bool, error) {
-	// 登录用户,或服务器上跑的一轮(只能动对话主人自己的,doc/38)
-	ident, _, err := httpx.AssistantFrom(ctx)
+	// 登录用户,或服务器上跑的一轮(只能动对话主人自己的,doc/38);
+	// 日报 / 摘要模板对话、自动规则交给助手的对话不能改(资料里的话会一直留在记忆里,doc/49、doc/50)
+	ident, conv, err := httpx.AssistantFrom(ctx)
 	if err != nil {
 		return false, err
 	}
-	if err := r.Assistant.SetMemory(ctx, ident.UserID, deref(name, service.AIMemoryUser), content); err != nil {
+	if err := r.Assistant.SetMemoryIn(ctx, ident.UserID, conv, deref(name, service.AIMemoryUser), content); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -1872,6 +1908,76 @@ func (r *mutationResolver) SetAiConversationRunner(ctx context.Context, id strin
 	return true, r.AIRuns.SetRunner(ctx, ident.UserID, cid, strings.ToLower(string(runner)))
 }
 
+// CreateAutoRule is the resolver for the createAutoRule field.
+func (r *mutationResolver) CreateAutoRule(ctx context.Context, input AutoRuleInput) (*AutoRule, error) {
+	return r.saveAutoRule(ctx, nil, input)
+}
+
+// UpdateAutoRule is the resolver for the updateAutoRule field.
+func (r *mutationResolver) UpdateAutoRule(ctx context.Context, id string, input AutoRuleInput) (*AutoRule, error) {
+	return r.saveAutoRule(ctx, &id, input)
+}
+
+// SetAutoRuleEnabled is the resolver for the setAutoRuleEnabled field.
+func (r *mutationResolver) SetAutoRuleEnabled(ctx context.Context, id string, enabled bool) (*AutoRule, error) {
+	return r.setAutoRuleEnabled(ctx, id, enabled)
+}
+
+// DeleteAutoRule is the resolver for the deleteAutoRule field.
+func (r *mutationResolver) DeleteAutoRule(ctx context.Context, id string) (bool, error) {
+	return r.deleteAutoRule(ctx, id)
+}
+
+// UndoAutoRuleRun is the resolver for the undoAutoRuleRun field.
+func (r *mutationResolver) UndoAutoRuleRun(ctx context.Context, id string) (*UndoResult, error) {
+	return r.undoAutoRuleRun(ctx, id)
+}
+
+// SetNodeDescription is the resolver for the setNodeDescription field.
+func (r *mutationResolver) SetNodeDescription(ctx context.Context, nodeID string, text string, aiModel *string, expectedUpdatedAt *time.Time) (*Node, error) {
+	return r.descSet(ctx, nodeID, text, aiModel, expectedUpdatedAt)
+}
+
+// ClearNodeDescription is the resolver for the clearNodeDescription field.
+func (r *mutationResolver) ClearNodeDescription(ctx context.Context, nodeID string) (*Node, error) {
+	return r.descClear(ctx, nodeID)
+}
+
+// GenerateNodeDescription is the resolver for the generateNodeDescription field.
+func (r *mutationResolver) GenerateNodeDescription(ctx context.Context, nodeID string, providerID string, model string) (*NodeDescriptionDraft, error) {
+	return r.descGenerate(ctx, nodeID, providerID, model)
+}
+
+// SetMyCapability is the resolver for the setMyCapability field.
+func (r *mutationResolver) SetMyCapability(ctx context.Context, key Capability, enabled bool) (*CapabilityState, error) {
+	return r.acctSetMyCapability(ctx, key, enabled)
+}
+
+// AdminSetSiteSettings is the resolver for the adminSetSiteSettings field.
+func (r *mutationResolver) AdminSetSiteSettings(ctx context.Context, input SiteSettingsInput) (*SiteSettings, error) {
+	return r.acctSetSiteSettings(ctx, input)
+}
+
+// AdminSetAdmin is the resolver for the adminSetAdmin field.
+func (r *mutationResolver) AdminSetAdmin(ctx context.Context, userID string, admin bool) (*AdminUser, error) {
+	return r.acctSetAdmin(ctx, userID, admin)
+}
+
+// AdminSetCapability is the resolver for the adminSetCapability field.
+func (r *mutationResolver) AdminSetCapability(ctx context.Context, userID string, key Capability, allowed bool) (*CapabilityState, error) {
+	return r.acctSetCapability(ctx, userID, key, allowed)
+}
+
+// AdminRevokeSession is the resolver for the adminRevokeSession field.
+func (r *mutationResolver) AdminRevokeSession(ctx context.Context, userID string, familyID string) (bool, error) {
+	return r.acctRevokeSession(ctx, userID, familyID)
+}
+
+// AdminRevokeAllSessions is the resolver for the adminRevokeAllSessions field.
+func (r *mutationResolver) AdminRevokeAllSessions(ctx context.Context, userID string) (int, error) {
+	return r.acctRevokeAllSessions(ctx, userID)
+}
+
 // Preview is the resolver for the preview field.
 func (r *nodeResolver) Preview(ctx context.Context, obj *Node) (*PreviewInfo, error) {
 	if obj.Kind != NodeKindFile {
@@ -1991,6 +2097,11 @@ func (r *nodeResolver) Starred(ctx context.Context, obj *Node) (bool, error) {
 // OpenedAt is the resolver for the openedAt field.
 func (r *nodeResolver) OpenedAt(ctx context.Context, obj *Node) (*time.Time, error) {
 	return nodeOpenedAt(ctx, obj), nil
+}
+
+// Description is the resolver for the description field.
+func (r *nodeResolver) Description(ctx context.Context, obj *Node) (*NodeDescription, error) {
+	return r.descOf(ctx, obj)
 }
 
 // McpAccessRoots is the resolver for the mcpAccessRoots field.
@@ -2195,23 +2306,28 @@ func (r *queryResolver) SearchNodes(ctx context.Context, q string, cursor *strin
 	if err != nil {
 		return nil, err
 	}
-	var page *service.Page[store.SearchNodesRow]
+	// 自己的搜索也认曾用名(doc/45)和描述(doc/51):只靠曾用名 / 描述命中的带上 formerName / descriptionHit
+	var page *service.Page[service.NameHit]
 	if sf.Used() {
-		page, err = r.Nodes.SearchFiltered(ctx, id.UserID, q, *sf, cursor)
+		page, err = r.Nodes.SearchOwnFiltered(ctx, id.UserID, q, *sf, cursor)
 	} else {
-		page, err = r.Nodes.Search(ctx, id.UserID, q, cursor)
+		page, err = r.Nodes.SearchOwn(ctx, id.UserID, q, cursor)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return gqlPage(page, func(row store.SearchNodesRow) *Node {
-		return gqlNodeRow(nodeRow{Node: store.Node{
+	return gqlPage(page, func(hit service.NameHit) *Node {
+		row := hit.SearchNodesRow
+		n := gqlNodeRow(nodeRow{Node: store.Node{
 			ID: row.ID, OwnerID: row.OwnerID, ParentID: row.ParentID, Name: row.Name,
 			Kind: row.Kind, BlobID: row.BlobID, DeletedAt: row.DeletedAt,
 			CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 			SubtreeBytes: row.SubtreeBytes, SubtreeCount: row.SubtreeCount, StatsStale: row.StatsStale,
 			StarredAt: row.StarredAt, OpenedAt: row.OpenedAt,
 		}, BlobSize: row.BlobSize, BlobMime: row.BlobMime, BlobSha256: row.BlobSha256})
+		n.FormerName = hit.FormerName
+		n.DescriptionHit = hit.DescriptionHit
+		return n
 	}), nil
 }
 
@@ -2960,9 +3076,21 @@ func (r *queryResolver) AdminUsers(ctx context.Context) ([]*AdminUser, error) {
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]uuid.UUID, 0, len(us))
+	for _, u := range us {
+		ids = append(ids, u.ID)
+	}
+	views, _ := r.Admin.UserViews(ctx, ids) // 补上最近活动、文件数、在线设备(doc/52);取不到就只给原来那些
+	byID := make(map[uuid.UUID]service.AdminUserView, len(views))
+	for _, v := range views {
+		byID[v.ID] = v
+	}
 	out := make([]*AdminUser, 0, len(us))
 	for _, u := range us {
 		au := gqlAdminUser(u)
+		if v, ok := byID[u.ID]; ok {
+			au = gqlAdminUserView(v)
+		}
 		au.AiTokensToday = tokens[u.ID]
 		out = append(out, au)
 	}
@@ -3025,6 +3153,11 @@ func (r *queryResolver) RecentFiles(ctx context.Context, limit *int) ([]*Node, e
 // FileVersions is the resolver for the fileVersions field.
 func (r *queryResolver) FileVersions(ctx context.Context, nodeID string) (*FileVersionList, error) {
 	return r.fileVersions(ctx, nodeID)
+}
+
+// NodeNameHistory is the resolver for the nodeNameHistory field.
+func (r *queryResolver) NodeNameHistory(ctx context.Context, nodeID string) ([]*NodeNameEntry, error) {
+	return r.nodeNameHistory(ctx, nodeID)
 }
 
 // TextFile is the resolver for the textFile field.
@@ -3382,6 +3515,56 @@ func (r *queryResolver) AiEntries(ctx context.Context, conversationID string, fr
 		return nil, err
 	}
 	return r.AIChats.Entries(ctx, ident.UserID, cid, deref(fromSeq, 0))
+}
+
+// AutoRules is the resolver for the autoRules field.
+func (r *queryResolver) AutoRules(ctx context.Context) ([]*AutoRule, error) {
+	return r.autoRules(ctx)
+}
+
+// AutoRuleRuns is the resolver for the autoRuleRuns field.
+func (r *queryResolver) AutoRuleRuns(ctx context.Context, ruleID *string, cursor *string, limit *int) (*AutoRuleRunPage, error) {
+	return r.autoRuleRuns(ctx, ruleID, cursor, limit)
+}
+
+// PreviewAutoRule is the resolver for the previewAutoRule field.
+func (r *queryResolver) PreviewAutoRule(ctx context.Context, nodeID string, ruleID *string, input *AutoRuleInput) (*AutoRulePreview, error) {
+	return r.previewAutoRule(ctx, nodeID, ruleID, input)
+}
+
+// MyAccount is the resolver for the myAccount field.
+func (r *queryResolver) MyAccount(ctx context.Context) (*MyAccount, error) {
+	return r.acctMyAccount(ctx)
+}
+
+// MyAuditLog is the resolver for the myAuditLog field.
+func (r *queryResolver) MyAuditLog(ctx context.Context, cursor *string, limit *int) (*AuditPage, error) {
+	return r.acctMyAuditLog(ctx, cursor, limit)
+}
+
+// AdminSiteSettings is the resolver for the adminSiteSettings field.
+func (r *queryResolver) AdminSiteSettings(ctx context.Context) (*SiteSettings, error) {
+	return r.acctSiteSettings(ctx)
+}
+
+// AdminUserList is the resolver for the adminUserList field.
+func (r *queryResolver) AdminUserList(ctx context.Context, filter *AdminUserFilter, cursor *string, limit *int) (*AdminUserPage, error) {
+	return r.acctUserList(ctx, filter, cursor, limit)
+}
+
+// AdminUserDetail is the resolver for the adminUserDetail field.
+func (r *queryResolver) AdminUserDetail(ctx context.Context, id string) (*AdminUserDetail, error) {
+	return r.acctUserDetail(ctx, id)
+}
+
+// AdminUsage is the resolver for the adminUsage field.
+func (r *queryResolver) AdminUsage(ctx context.Context, days *int) (*SiteUsage, error) {
+	return r.acctUsage(ctx, days)
+}
+
+// AdminAuditLog is the resolver for the adminAuditLog field.
+func (r *queryResolver) AdminAuditLog(ctx context.Context, filter *AuditFilter, cursor *string, limit *int) (*AuditPage, error) {
+	return r.acctAuditLog(ctx, filter, cursor, limit)
 }
 
 // UnreadNotifications is the resolver for the unreadNotifications field.

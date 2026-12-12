@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  ACTOR_KINDS,
   actionVerb,
   activityPlace,
   activitySize,
+  actorKindLabel,
   actorName,
   actorParam,
   batchTitle,
@@ -82,6 +84,18 @@ describe('地址里的来源', () => {
   it('往返一致', () => {
     const a = { kind: 'AGENT' as const, ref: 'oauth:7' }
     expect(parseActorParam(actorParam(a))).toEqual({ actorKind: 'AGENT', actorRef: 'oauth:7' })
+  })
+  it('自动规则(doc/49)也能按来源筛:rule:<规则 id>', () => {
+    expect(ACTOR_KINDS).toContain('RULE')
+    expect(actorKindLabel.RULE).toBe('自动规则')
+    const r = { kind: 'RULE' as const, ref: '0193-rule' }
+    expect(actorParam(r)).toBe('rule:0193-rule')
+    expect(parseActorParam('rule:0193-rule')).toEqual({ actorKind: 'RULE', actorRef: '0193-rule' })
+    expect(actorName({ kind: 'RULE', ref: 'x', label: '' })).toBe('自动规则')
+    expect(actorName({ kind: 'RULE', ref: 'x', label: '截图归档' })).toBe('截图归档')
+  })
+  it('每种来源都有名字', () => {
+    for (const k of ACTOR_KINDS) expect(actorKindLabel[k]).toBeTruthy()
   })
 })
 

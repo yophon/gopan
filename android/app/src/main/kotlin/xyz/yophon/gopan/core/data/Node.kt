@@ -75,6 +75,16 @@ data class NodePage(
     val items: List<Node>,
     val nextCursor: String?,
     val total: Int,
+    /**
+     * 只有 searchNodes 有:节点 id → 命中的曾用名(现在的名字没命中、上传原名或叫过的名字命中时才有)。
+     * 不放进 [Node]:Node 会随列表缓存写进 Room,曾用名只在这次搜索结果里用。
+     */
+    val formerNames: Map<String, String> = emptyMap(),
+    /**
+     * 只有 searchNodes 有:节点 id → 私有描述(doc/51)里命中的那一段(现在的名字没命中、描述命中时才有)。
+     * 同 [formerNames],不进 Room。
+     */
+    val descriptionHits: Map<String, String> = emptyMap(),
 ) {
     companion object {
         val EMPTY = NodePage(emptyList(), null, 0)

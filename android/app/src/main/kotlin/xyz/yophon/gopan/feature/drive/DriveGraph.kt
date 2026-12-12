@@ -3,6 +3,7 @@ package xyz.yophon.gopan.feature.drive
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
@@ -65,6 +66,16 @@ fun NavGraphBuilder.driveGraph(navController: NavController, onOpenPreview: (nod
                 onOpenFolder = { id -> entry.ifResumed { navController.navigate(Routes.Folder(id)) } },
                 onOpenRoot = { entry.ifResumed { navController.navigateToCrumb(Crumb(null, "")) } },
                 onOpenPreview = { id -> entry.ifResumed { onOpenPreview(id) } },
+                // 统一搜索的消息上下文「去传输助手」:和点底部 tab 一样切过去,文件 tab 的返回栈(搜索页)留着
+                onOpenChat = {
+                    entry.ifResumed {
+                        navController.navigate(Routes.ChatTab) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                },
             )
         }
     }

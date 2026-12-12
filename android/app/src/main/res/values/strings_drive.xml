@@ -93,6 +93,25 @@
     <string name="drive_details_updated">修改时间</string>
     <string name="drive_details_deleted">删除时间</string>
     <string name="drive_size_approx">约 %1$s</string>
+    <string name="drive_details_names">名称历史</string>
+    <string name="drive_details_names_value">上传名、改名记录</string>
+
+    <!-- 名称历史:详情里点进去,从新到旧列出用过的名字 -->
+    <string name="names_title">名称历史</string>
+    <string name="names_role_current">当前名称</string>
+    <string name="names_role_uploaded">上传时的名称</string>
+    <string name="names_role_earliest">最早记录的名称</string>
+    <string name="names_role_former">曾用名</string>
+    <string name="names_uploaded_at">上传于 %1$s</string>
+    <string name="names_renamed_at">改名于 %1$s</string>
+    <string name="names_summary_upload_renamed">上传后改过 %1$d 次名</string>
+    <string name="names_summary_upload_kept">上传后没改过名</string>
+    <string name="names_summary_renamed">记录到 %1$d 次改名</string>
+    <string name="names_summary_no_renames">没有改名记录</string>
+    <string name="names_empty">没有名称记录</string>
+    <string name="names_unsupported">服务器版本较旧,还看不了名称历史</string>
+    <string name="names_copy">复制名称</string>
+    <string name="names_copied">已复制</string>
 
     <string name="drive_type_folder">文件夹</string>
     <string name="drive_type_image">图片</string>
@@ -135,4 +154,36 @@
     <string name="drive_a11y_selected">已选中</string>
     <string name="drive_a11y_not_selected">未选中</string>
     <string name="drive_pref_save_failed">偏好保存失败</string>
+    <!-- 文件描述(doc/51):属主私有 -->
+    <string name="desc_title">描述</string>
+    <string name="desc_empty">还没有描述。写几句它是什么、给谁的,以后按描述也能搜到</string>
+    <string name="desc_updated">%1$s 更新</string>
+    <string name="desc_expand">展开</string>
+    <string name="desc_collapse">收起</string>
+    <string name="desc_write">写描述</string>
+    <string name="desc_edit">编辑</string>
+    <string name="desc_ai">AI 起草</string>
+    <string name="desc_clear">清除</string>
+    <string name="desc_clear_title">清除描述?</string>
+    <string name="desc_clear_text">这段描述会被删掉,按描述也就搜不到这个文件了。文件本身不受影响。</string>
+    <string name="desc_editor_title">编辑描述</string>
+    <string name="desc_private_hint">只有你自己看得到;分享出去、Agent、管理员都看不到</string>
+    <string name="desc_placeholder">比如:2026 年报销的发票,已交财务</string>
+    <string name="desc_counter">%1$d / %2$d</string>
+    <string name="desc_from_ai">内容出自 AI 草稿(%1$s),保存后标「AI 起草」</string>
+    <string name="desc_save">保存</string>
+    <string name="desc_ai_title">AI 起草</string>
+    <string name="desc_ai_hint">读文档正文或图片识字的结果写一段草稿;只是草稿,不会自动保存,也不会改名。按所选模型计费</string>
+    <string name="desc_pick_model">选模型</string>
+    <string name="desc_no_model">没有能用的模型</string>
+    <string name="desc_generate">起草</string>
+    <string name="desc_regenerate">重新起草</string>
+    <string name="desc_draft_label">草稿(可以改)</string>
+    <string name="desc_use_draft">用这段</string>
+    <string name="desc_discard_draft">不要了</string>
+    <string name="desc_merge_title">已经有内容了</string>
+    <string name="desc_merge_text">编辑框里已有描述。草稿要替换掉它,还是接在后面?都要再点保存才会存。</string>
+    <string name="desc_merge_replace">替换</string>
+    <string name="desc_merge_append">接在后面</string>
+    <string name="desc_merge_cancel">放弃草稿</string>
 </resources>
