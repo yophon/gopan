@@ -42,32 +42,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.OfflinePin
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SwapVert
@@ -79,6 +66,7 @@ import xyz.yophon.gopan.core.ui.isExpandedWidth
 import xyz.yophon.gopan.feature.preview.PreviewPane
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -120,8 +108,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import xyz.yophon.gopan.R
-import xyz.yophon.gopan.core.prefs.DriveSort
-import xyz.yophon.gopan.core.prefs.DriveSortOrder
 import xyz.yophon.gopan.core.prefs.DriveViewMode
 import xyz.yophon.gopan.core.ui.components.AfterDelay
 import xyz.yophon.gopan.core.ui.components.EmptyState
@@ -140,7 +126,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.testTag
 import java.time.Instant
-import androidx.compose.material.icons.outlined.Link
 import xyz.yophon.gopan.feature.links.CopyLinkViewModel
 import androidx.compose.material.icons.outlined.NoteAdd
 import xyz.yophon.gopan.core.ui.nav.LocalOpenTextEditor
@@ -254,7 +239,7 @@ fun DriveScreen(
             contentWindowInsets = NestedScreenInsets,
             topBar = {
                 if (state.selectionMode) {
-                    SelectionTopBar(
+                    SelectionBar(
                         state,
                         viewModel,
                         onAskAssistant = {
@@ -306,6 +291,10 @@ fun DriveScreen(
                 viewModel = viewModel,
                 onOpenQuick = onOpenQuick,
                 onOpenOffline = onOpenOffline,
+                onCreate = {
+                    fetchViewModel.checkEnabled()
+                    viewModel.openFabMenu()
+                },
                 bottomPadding = padding.calculateBottomPadding(),
                 modifier = (
                     if (state.isRoot && !state.selectionMode) {
@@ -474,7 +463,12 @@ private fun DriveTopBar(
                         Icon(Icons.AutoMirrored.Outlined.ViewList, contentDescription = stringResource(R.string.drive_action_view_list))
                     }
                 }
-                SortMenu(sort = state.sort, onSelect = viewModel::selectSort)
+                ListOptionsMenu(
+                    sort = state.sort,
+                    density = state.density,
+                    onSelectSort = viewModel::selectSort,
+                    onSelectDensity = viewModel::selectDensity,
+                )
                 OverflowMenu(onOpenTrash = onOpenTrash, onOpenTransfers = onOpenTransfers, onRefresh = viewModel::refresh)
             },
         )
@@ -487,160 +481,6 @@ private fun DriveTopBar(
         }
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SelectionTopBar(state: DriveUiState, viewModel: DriveViewModel, onAskAssistant: () -> Unit, onCopyLinks: (() -> Unit)?) {
-    val hasSelection = state.selection.isNotEmpty()
-    TopAppBar(
-        windowInsets = TopBarInsets,
-        title = { Text(stringResource(R.string.drive_selected_count, state.selection.size)) },
-        navigationIcon = {
-            IconButton(onClick = viewModel::clearSelection) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.drive_exit_selection))
-            }
-        },
-        actions = {
-            IconButton(onClick = viewModel::selectAll, enabled = !state.allSelected) {
-                Icon(Icons.Outlined.SelectAll, contentDescription = stringResource(R.string.drive_select_all))
-            }
-            IconButton(onClick = viewModel::downloadSelected, enabled = hasSelection) {
-                Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.drive_action_download))
-            }
-            IconButton(onClick = viewModel::moveSelected, enabled = hasSelection) {
-                Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = stringResource(R.string.drive_action_move))
-            }
-            IconButton(onClick = viewModel::deleteSelected, enabled = hasSelection) {
-                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.drive_action_delete))
-            }
-            SelectionMoreMenu(state, viewModel, onAskAssistant, onCopyLinks)
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    )
-}
-
-@Composable
-private fun SelectionMoreMenu(state: DriveUiState, viewModel: DriveViewModel, onAskAssistant: () -> Unit, onCopyLinks: (() -> Unit)?) {
-    var expanded by remember { mutableStateOf(false) }
-    val hasSelection = state.selection.isNotEmpty()
-    Box {
-        IconButton(onClick = { expanded = true }, enabled = hasSelection) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.drive_action_more))
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.assistant_ask)) },
-                onClick = {
-                    expanded = false
-                    onAskAssistant()
-                },
-                leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
-            )
-            // 选了一项是重命名,选了多项是批量重命名(doc/27)
-            val many = state.selection.size > 1
-            DropdownMenuItem(
-                text = { Text(stringResource(if (many) R.string.drive_batch_rename else R.string.drive_action_rename)) },
-                onClick = {
-                    expanded = false
-                    if (many) viewModel.batchRenameSelected() else viewModel.renameSelected()
-                },
-                leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, contentDescription = null) },
-            )
-            val allStarred = state.selectedNodes.isNotEmpty() && state.selectedNodes.all { it.starred }
-            DropdownMenuItem(
-                text = { Text(stringResource(if (allStarred) R.string.drive_action_unstar else R.string.drive_action_star)) },
-                onClick = {
-                    expanded = false
-                    viewModel.toggleStar(state.selectedNodes)
-                },
-                leadingIcon = { Icon(if (allStarred) Icons.Outlined.Star else Icons.Outlined.StarOutline, contentDescription = null) },
-            )
-            // 离线可用(doc/26):都加过了就是「取消离线可用」
-            val offlinePinned = LocalOfflineMarks.current.pinned
-            val allOffline = state.selectedNodes.isNotEmpty() && state.selectedNodes.all { it.id in offlinePinned }
-            DropdownMenuItem(
-                text = { Text(stringResource(if (allOffline) R.string.offline_action_unpin else R.string.offline_action_pin)) },
-                onClick = {
-                    expanded = false
-                    viewModel.offlineSelected(offlinePinned)
-                },
-                leadingIcon = { Icon(if (allOffline) Icons.Filled.OfflinePin else Icons.Outlined.OfflinePin, contentDescription = null) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.drive_action_copy)) },
-                onClick = {
-                    expanded = false
-                    viewModel.copySelected()
-                },
-                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.drive_action_pack)) },
-                onClick = {
-                    expanded = false
-                    viewModel.packSelected()
-                },
-                leadingIcon = { Icon(Icons.Outlined.FolderZip, contentDescription = null) },
-            )
-            if (onCopyLinks != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.drive_action_copy_link)) },
-                    enabled = state.selectedNodes.any { !it.isFolder },
-                    onClick = {
-                        expanded = false
-                        onCopyLinks()
-                    },
-                    leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SortMenu(sort: DriveSort, onSelect: (DriveSortOrder) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.drive_action_sort))
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            Text(
-                stringResource(R.string.drive_sort_title),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            SORT_OPTIONS.forEach { (order, label) ->
-                val active = sort.order == order
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        expanded = false
-                        onSelect(order)
-                    },
-                    leadingIcon = {
-                        if (active) {
-                            Icon(
-                                if (sort.desc) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        } else {
-                            Spacer(Modifier.size(24.dp))
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
-
-private val SORT_OPTIONS = listOf(
-    DriveSortOrder.NAME to R.string.drive_sort_name,
-    DriveSortOrder.SIZE to R.string.drive_sort_size,
-    DriveSortOrder.UPDATED_AT to R.string.drive_sort_updated,
-)
 
 @Composable
 private fun OverflowMenu(onOpenTrash: () -> Unit, onOpenTransfers: () -> Unit, onRefresh: () -> Unit) {
@@ -687,6 +527,7 @@ private fun DriveContent(
     onOpenQuick: (recent: Boolean) -> Unit,
     onOpenOffline: (Routes.OfflineFolder) -> Unit,
     modifier: Modifier = Modifier,
+    onCreate: () -> Unit = {},
     bottomPadding: Dp = 0.dp,
 ) {
     PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = viewModel::refresh, modifier = modifier) {
@@ -714,8 +555,14 @@ private fun DriveContent(
                         state.items.isEmpty() -> FullPage {
                             EmptyState(
                                 title = stringResource(R.string.drive_empty_title),
-                                description = stringResource(R.string.drive_empty_desc),
                                 icon = Icons.Outlined.FolderOpen,
+                                action = {
+                                    FilledTonalButton(onClick = onCreate, modifier = Modifier.testTag("drive_empty_create")) {
+                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(R.string.drive_empty_action))
+                                    }
+                                },
                             )
                         }
                         state.viewMode == DriveViewMode.LIST -> NodeList(state, viewModel, bottomPadding, onOpenQuick)
@@ -791,6 +638,7 @@ private fun NodeList(state: DriveUiState, viewModel: DriveViewModel, bottomPaddi
                 modifier = Modifier.animateItem(),
                 node = node,
                 secondary = nodeSecondaryText(node),
+                density = state.density,
                 selectionMode = state.selectionMode,
                 selected = node.id in state.selection,
                 onClick = { viewModel.onItemClick(node) },
@@ -841,6 +689,7 @@ private fun QuickEntry(icon: ImageVector, label: String, tag: String, modifier: 
 @Composable
 private fun NodeGrid(state: DriveUiState, viewModel: DriveViewModel, bottomPadding: Dp, onOpenQuick: (Boolean) -> Unit) {
     val gridState = rememberLazyGridState()
+    val spec = DensitySpec.of(state.density)
     LaunchedEffect(state.scrollToTopToken) { if (state.scrollToTopToken > 0) gridState.scrollToItem(0) }
     OnTabReselect(Routes.DriveTab, enabled = state.isRoot) { gridState.animateScrollToItem(0) }
     StickToTop(
@@ -855,12 +704,12 @@ private fun NodeGrid(state: DriveUiState, viewModel: DriveViewModel, bottomPaddi
         onLoadMore = viewModel::loadMore,
     )
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 140.dp),
+        columns = GridCells.Adaptive(minSize = spec.gridMinCell),
         state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = bottomPadding + FAB_CLEARANCE),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(spec.gridGap),
+        verticalArrangement = Arrangement.spacedBy(spec.gridGap),
     ) {
         if (state.isRoot && !state.selectionMode) {
             item(key = "quick", contentType = "quick", span = { GridItemSpan(maxLineSpan) }) {

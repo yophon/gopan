@@ -24,6 +24,9 @@ enum class Palette { GOPAN, CLASSIC, DYNAMIC }
 
 enum class DriveViewMode { LIST, GRID }
 
+/** 文件列表的密度:紧凑 / 标准 / 宽松(行高、图标、字号成套变化,见 feature.drive.DensitySpec) */
+enum class DriveDensity { COMPACT, STANDARD, COMFORTABLE }
+
 /** 与 GraphQL 的 NodeOrder 同名,功能线自己映射,偏好层不依赖生成代码 */
 enum class DriveSortOrder { NAME, SIZE, UPDATED_AT }
 
@@ -55,6 +58,7 @@ data class UserPreferences(
     val palette: Palette = Palette.GOPAN,
     val driveViewMode: DriveViewMode = DriveViewMode.LIST,
     val driveSort: DriveSort = DriveSort(),
+    val driveDensity: DriveDensity = DriveDensity.STANDARD,
     val transfer: TransferPrefs = TransferPrefs(),
 )
 
@@ -90,6 +94,10 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setDriveViewMode(mode: DriveViewMode) {
         dataStore.edit { it[Keys.driveViewMode] = mode.name }
+    }
+
+    suspend fun setDriveDensity(density: DriveDensity) {
+        dataStore.edit { it[Keys.driveDensity] = density.name }
     }
 
     suspend fun setDriveSort(sort: DriveSort) {
@@ -161,6 +169,7 @@ class UserPreferencesRepository @Inject constructor(
         val downloadTreeLabel = stringPreferencesKey("download_tree_label")
         val chatDraft = stringPreferencesKey("chat_draft")
         val driveViewMode = stringPreferencesKey("drive_view_mode")
+        val driveDensity = stringPreferencesKey("drive_density")
         val driveSortOrder = stringPreferencesKey("drive_sort_order")
         val driveSortDesc = booleanPreferencesKey("drive_sort_desc")
         val assistantMode = stringPreferencesKey("assistant_mode")
@@ -171,6 +180,7 @@ class UserPreferencesRepository @Inject constructor(
         theme = enumOrDefault(this[Keys.theme], ThemeMode.SYSTEM),
         palette = enumOrDefault(this[Keys.palette], Palette.GOPAN),
         driveViewMode = enumOrDefault(this[Keys.driveViewMode], DriveViewMode.LIST),
+        driveDensity = enumOrDefault(this[Keys.driveDensity], DriveDensity.STANDARD),
         driveSort = DriveSort(
             order = enumOrDefault(this[Keys.driveSortOrder], DriveSortOrder.NAME),
             desc = this[Keys.driveSortDesc] ?: false,

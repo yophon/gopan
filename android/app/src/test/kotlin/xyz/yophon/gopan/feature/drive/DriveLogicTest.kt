@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import xyz.yophon.gopan.core.data.NodeKind
 import xyz.yophon.gopan.core.data.PreviewKind
+import xyz.yophon.gopan.core.prefs.DriveDensity
 import xyz.yophon.gopan.core.prefs.DriveSort
 import xyz.yophon.gopan.core.prefs.DriveSortOrder
 import xyz.yophon.gopan.core.prefs.DriveViewMode
@@ -27,6 +28,31 @@ class DriveLogicTest {
     fun `view mode toggles between list and grid`() {
         assertThat(DrivePrefsReducer.toggleViewMode(DriveViewMode.LIST)).isEqualTo(DriveViewMode.GRID)
         assertThat(DrivePrefsReducer.toggleViewMode(DriveViewMode.GRID)).isEqualTo(DriveViewMode.LIST)
+    }
+
+    @Test
+    fun `density specs grow together from compact to comfortable`() {
+        val (c, s, w) = listOf(DriveDensity.COMPACT, DriveDensity.STANDARD, DriveDensity.COMFORTABLE).map(DensitySpec::of)
+        assertThat(s).isEqualTo(DensitySpec.Standard)
+        // 行高、方块、图标、圆角、网格格子一起变大,不是只调一项
+        for ((small, big) in listOf(c to s, s to w)) {
+            assertThat(big.rowMinHeight).isGreaterThan(small.rowMinHeight)
+            assertThat(big.visualSize).isGreaterThan(small.visualSize)
+            assertThat(big.iconSize).isGreaterThan(small.iconSize)
+            assertThat(big.visualCorner).isGreaterThan(small.visualCorner)
+            assertThat(big.gridMinCell).isGreaterThan(small.gridMinCell)
+        }
+        assertThat(c.largeName).isFalse()
+        assertThat(s.largeName).isTrue()
+    }
+
+    @Test
+    fun `every density keeps a 48dp touch target and fits its visual`() {
+        DriveDensity.entries.map(DensitySpec::of).forEach { spec ->
+            assertThat(spec.rowMinHeight.value).isAtLeast(48f)
+            assertThat((spec.visualSize + spec.verticalPadding * 2).value).isAtMost(spec.rowMinHeight.value)
+            assertThat(spec.iconSize).isLessThan(spec.visualSize)
+        }
     }
 
     @Test

@@ -14,6 +14,7 @@ import org.junit.Test
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.network.GopanErrors
 import xyz.yophon.gopan.core.network.GopanException
+import xyz.yophon.gopan.core.prefs.DriveDensity
 import xyz.yophon.gopan.core.prefs.DriveSort
 import xyz.yophon.gopan.core.prefs.DriveSortOrder
 import xyz.yophon.gopan.core.prefs.DriveViewMode
@@ -356,6 +357,46 @@ class DriveViewModelTest {
         advanceUntilIdle()
         assertThat(vm.state.value.viewMode).isEqualTo(DriveViewMode.GRID)
         assertThat(repo.firstPageCalls).isEqualTo(3)
+    }
+
+    @Test
+    fun `density is remembered and changing it does not reload the list`() = runTest {
+        repo.listings[null] = listOf(page(file("a")))
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertThat(vm.state.value.density).isEqualTo(DriveDensity.STANDARD)
+        assertThat(repo.firstPageCalls).isEqualTo(1)
+
+        vm.selectDensity(DriveDensity.COMPACT)
+        advanceUntilIdle()
+        assertThat(vm.state.value.density).isEqualTo(DriveDensity.COMPACT)
+        assertThat(prefs.preferences.first().driveDensity).isEqualTo(DriveDensity.COMPACT)
+        assertThat(repo.firstPageCalls).isEqualTo(1)
+
+        // 新的文件页(进子文件夹、重开 App)沿用记住的密度
+        val again = viewModel()
+        advanceUntilIdle()
+        assertThat(again.state.value.density).isEqualTo(DriveDensity.COMPACT)
+    }
+
+    @Test
+    fun `share from the selection bar only works for exactly one item`() = runTest {
+        val a = file("a")
+        val b = file("b")
+        repo.listings[null] = listOf(page(a, b))
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onItemLongClick(a)
+        vm.onItemClick(b)
+        vm.shareSelected()
+        assertThat(vm.dialog.value).isNull()
+        assertThat(vm.state.value.selectionMode).isTrue()
+
+        vm.onItemClick(b)
+        vm.shareSelected()
+        assertThat((vm.dialog.value as NodeDialog.Share).node.id).isEqualTo("a")
+        assertThat(vm.state.value.selectionMode).isFalse()
     }
 
     @Test

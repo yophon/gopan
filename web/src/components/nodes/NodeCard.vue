@@ -5,23 +5,27 @@ import { Check, MoreFilled, StarFilled } from '@element-plus/icons-vue'
 import { useLongPress } from '@/composables/longPress'
 import { formatTime } from '@/utils/format'
 import NodeIcon from './NodeIcon.vue'
-import { sizeText } from './nodeDisplay'
+import { DENSITY_METRICS, parseDensity, sizeText, tileIconSize, typeLabel, type Density } from './nodeDisplay'
 import type { NodeListItem } from './types'
 
 /**
- * 手机上的单个节点卡片(列表/网格两种形态)。
+ * 手机上的单个节点(列表 / 网格两种形态)。列表是一行一条、细线分隔,不是一张张卡片叠着。
  * 触屏语义:轻点 = 进目录/预览(多选态下改为勾选),长按 = 出操作菜单。
  * 鼠标右键仍由桌面表格的 contextmenu 负责,这里只处理触屏。
  */
-const props = defineProps<{
-  node: NodeListItem
-  mode: 'list' | 'grid'
-  selectionMode: boolean
-  selected: boolean
-  downloading?: boolean
-  /** 覆盖第二行文案(回收站要显示删除时间、分享要显示有效期) */
-  secondary?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    node: NodeListItem
+    mode: 'list' | 'grid'
+    selectionMode: boolean
+    selected: boolean
+    downloading?: boolean
+    /** 覆盖第二行文案(回收站要显示删除时间、分享要显示有效期) */
+    secondary?: string
+    density?: Density
+  }>(),
+  { downloading: false, secondary: undefined, density: 'standard' },
+)
 
 const emit = defineEmits<{
   (e: 'open', node: NodeListItem): void
@@ -34,18 +38,23 @@ const { pressed, handlers } = useLongPress({
   onTap: () => (props.selectionMode ? emit('toggle', props.node) : emit('open', props.node)),
 })
 
+const level = computed(() => parseDensity(props.density))
 const meta = computed(() => sizeText(props.node))
 const time = computed(() => formatTime(props.node.updatedAt))
-const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
+const showType = computed(() => DENSITY_METRICS[level.value].subline)
+const iconSize = computed(() =>
+  props.mode === 'grid' ? tileIconSize(level.value, props.node.kind === 'FOLDER') : DENSITY_METRICS[level.value].cardIcon,
+)
 </script>
 
 <template>
   <div
     class="node-card"
-    :class="[`mode-${mode}`, { selected, pressed }]"
+    :class="[`mode-${mode}`, `density-${level}`, { selected, pressed, selecting: selectionMode }]"
+    :aria-selected="selectionMode ? selected : undefined"
     v-bind="handlers"
   >
-    <span v-if="selectionMode" class="check" :class="{ on: selected }">
+    <span v-if="selectionMode" class="check" :class="{ on: selected }" aria-hidden="true">
       <el-icon v-if="selected"><Check /></el-icon>
     </span>
 
@@ -61,6 +70,7 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
       <slot name="name-extra" />
       <div v-if="props.secondary" class="meta">{{ props.secondary }}</div>
       <div v-else class="meta">
+        <template v-if="showType"><span>{{ typeLabel(node) }}</span><span class="dot">·</span></template>
         <span>{{ meta }}</span>
         <!-- 网格太窄,只写大小 -->
         <template v-if="mode === 'list'">
@@ -88,22 +98,37 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
 .node-card {
   position: relative;
   display: flex;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch-target, 44px);
+  padding: var(--nb-card-pad, 10px) 0 var(--nb-card-pad, 10px) 4px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
   background: var(--el-bg-color);
   /* iOS 长按会弹系统"拷贝/查询"气泡,必须关掉;user-select 防选中文字 */
   -webkit-touch-callout: none;
   user-select: none;
   touch-action: pan-y;
+  transition: background-color 0.12s;
+}
+.node-card.density-compact {
+  gap: 10px;
 }
 .node-card.pressed {
-  background: var(--el-fill-color-light);
+  background: var(--gp-panel);
 }
 .node-card.selected {
-  border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
+  background: var(--gp-panel-2);
+}
+/* 选中:左边一道信号橙细条,和桌面列表同一个记号 */
+.node-card.mode-list.selected::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--gp-accent);
 }
 .info {
   flex: 1;
@@ -113,7 +138,13 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
   color: var(--el-text-color-primary);
+}
+.density-compact .name {
+  font-size: 14px;
 }
 .star {
   margin-right: 4px;
@@ -122,42 +153,48 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
 }
 .meta {
   margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .dot {
   margin: 0 4px;
 }
+/* 列表:勾选圈占自己的位置,在图标左边,不压住图标 */
 .check {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: 1;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--el-border-color);
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--el-border-color-darker);
   border-radius: 50%;
   background: var(--el-bg-color);
   color: var(--gp-on-primary);
-  font-size: 12px;
+  font-size: 13px;
 }
 .check.on {
   border-color: var(--el-color-primary);
   background: var(--el-color-primary);
 }
 .more {
+  flex: none;
   align-self: center;
-  width: var(--touch-target);
-  height: var(--touch-target);
+  width: var(--touch-target, 44px);
+  height: var(--touch-target, 44px);
+  margin: calc(-1 * var(--nb-card-pad, 10px)) 0;
   font-size: 18px;
+  color: var(--gp-ink-3);
 }
 .downloading {
   position: absolute;
   right: 12px;
-  bottom: 6px;
+  bottom: 4px;
   font-size: 12px;
   color: var(--el-color-primary);
 }
@@ -166,8 +203,10 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
 .node-card.mode-grid {
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
-  padding: 6px 6px 10px;
+  gap: 6px;
+  padding: 4px 4px 8px;
+  border-bottom: none;
+  border-radius: 10px;
 }
 .visual {
   display: flex;
@@ -178,19 +217,13 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
   background: var(--gp-panel);
   overflow: hidden;
 }
+.node-card.mode-grid.selected .visual {
+  box-shadow: 0 0 0 2px var(--gp-accent);
+}
 .visual :deep(.node-thumb) {
   width: 100% !important;
   height: 100% !important;
   border-radius: 0;
-}
-.visual :deep(.node-icon) {
-  width: 40px !important;
-  height: 40px !important;
-  font-size: 34px !important;
-}
-.visual :deep(.node-folder) {
-  width: 64px !important;
-  height: 56px !important;
 }
 .node-card.mode-grid .info {
   padding: 0 4px;
@@ -203,21 +236,24 @@ const iconSize = computed(() => (props.mode === 'grid' ? 120 : 40))
   white-space: normal;
   word-break: break-all;
   font-size: 13px;
-  line-height: 1.35;
 }
 .node-card.mode-grid .more {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
   width: 28px;
   height: 28px;
   min-height: 0;
+  margin: 0;
   border-radius: 50%;
   background: color-mix(in srgb, var(--el-bg-color) 85%, transparent);
+  color: var(--gp-ink-2);
   font-size: 15px;
 }
 .node-card.mode-grid .check {
-  top: 12px;
-  left: 12px;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
 }
 </style>

@@ -1,6 +1,7 @@
 package xyz.yophon.gopan.feature.drive
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -9,11 +10,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,8 +41,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,6 +78,7 @@ import coil3.request.crossfade
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.data.Node
 import xyz.yophon.gopan.core.offline.OfflineMarks
+import xyz.yophon.gopan.core.prefs.DriveDensity
 import xyz.yophon.gopan.core.ui.components.FolderGlyph
 import xyz.yophon.gopan.core.ui.format.formatBytes
 import xyz.yophon.gopan.core.ui.format.formatRelativeTime
@@ -135,6 +138,7 @@ fun FileCategory.tint(): Color {
  * 缓存 key 用 id + updatedAt:预签名 URL 15 分钟一换,不能拿 URL 当 key。
  * 离线回退缓存时没有 URL(预签名地址不落盘),只从磁盘缓存按 key 读,读不到就显示图标,不发网络请求。
  * [onThumbError]:在线加载失败时回调(多半是列表放久了、预签名过期),由页面决定要不要静默刷新列表。
+ * [tile]:类型图标下面垫的底色(裁成同样的圆角),让图标和缩略图在列表里是同样大小的方块;文件夹不垫。
  */
 @Composable
 fun NodeVisual(
@@ -143,10 +147,12 @@ fun NodeVisual(
     iconSize: Dp = 28.dp,
     shape: Shape = RoundedCornerShape(8.dp),
     onThumbError: (() -> Unit)? = null,
+    tile: Color = Color.Transparent,
 ) {
     val category = fileCategory(node)
     var thumbShown by remember(node.imageCacheKey) { mutableStateOf(false) }
-    Box(modifier = modifier.clip(shape), contentAlignment = Alignment.Center) {
+    val background = if (category == FileCategory.FOLDER) Color.Transparent else tile
+    Box(modifier = modifier.clip(shape).background(background), contentAlignment = Alignment.Center) {
         if (!thumbShown) {
             if (category == FileCategory.FOLDER) {
                 // 文件夹:实心两片,与网页版、发布页的文件夹记号一致
@@ -198,6 +204,11 @@ fun nodeSecondaryText(node: Node): String {
     return "$time · $size"
 }
 
+/**
+ * 列表的一行:图标 / 缩略图方块 + 名字(单行,过长时省略中间、留住扩展名)+ 次要信息(大小 · 时间),行尾「更多」或勾选框。
+ * [density] 决定行高、方块大小与字号(见 [DensitySpec]);行尾的「更多」与勾选框占同样 48dp 宽,进出多选时一行不跳。
+ * 选中:整行垫一层暖灰(secondaryContainer)+ 勾选,颜色渐变过去。
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NodeRow(
@@ -214,48 +225,77 @@ fun NodeRow(
     secondaryColor: Color? = null,
     /** 名字下面、第二行上面再加一行(搜索页的「曾用名」用);null 不加 */
     belowName: (@Composable () -> Unit)? = null,
+    density: DriveDensity = DriveDensity.STANDARD,
 ) {
-    val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
-    ListItem(
+    val spec = DensitySpec.of(density)
+    val container by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        label = "nodeRowContainer",
+    )
+    val hasTrailing = selectionMode || onMore != null
+    Row(
         modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = spec.rowMinHeight)
+            .background(container)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .selectionSemantics(selectionMode, selected)
-            .testTag("node:${node.name}"),
-        colors = ListItemDefaults.colors(containerColor = container),
-        leadingContent = { NodeVisual(node, modifier = Modifier.size(44.dp), onThumbError = onThumbError) },
-        headlineContent = {
-            Text(node.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-        },
-        supportingContent = {
-            Column {
-                belowName?.invoke()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (node.starred) StarMark(Modifier.padding(end = 4.dp))
-                    if (LocalOfflineMarks.current.has(node.id)) OfflineMark(Modifier.padding(end = 4.dp))
-                    Text(
-                        secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            .testTag("node:${node.name}")
+            .padding(
+                start = spec.horizontalPadding,
+                end = if (hasTrailing) 4.dp else spec.horizontalPadding,
+                top = spec.verticalPadding,
+                bottom = spec.verticalPadding,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NodeVisual(
+            node,
+            modifier = Modifier.size(spec.visualSize),
+            iconSize = spec.iconSize,
+            shape = RoundedCornerShape(spec.visualCorner),
+            onThumbError = onThumbError,
+            tile = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+        Spacer(Modifier.width(spec.gap))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                node.name,
+                maxLines = 1,
+                // 只有一行:省略中间,「…报告.pdf」的扩展名还看得见
+                overflow = TextOverflow.MiddleEllipsis,
+                style = if (spec.largeName) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            belowName?.invoke()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (node.starred) StarMark(Modifier.padding(end = 4.dp), size = 12.dp)
+                if (LocalOfflineMarks.current.has(node.id)) OfflineMark(Modifier.padding(end = 4.dp), size = 12.dp)
+                Text(
+                    secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-        },
-        trailingContent = when {
-            selectionMode -> {
-                { Checkbox(checked = selected, onCheckedChange = { onClick() }) }
-            }
-            onMore != null -> {
-                {
+        }
+        if (hasTrailing) {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (selectionMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onClick() })
+                } else if (onMore != null) {
                     IconButton(onClick = onMore) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.drive_action_more))
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.drive_action_more),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
-            else -> null
-        },
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -282,7 +322,8 @@ fun NodeCard(
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         ),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        // 没选中时也留一道同宽的透明边,选中只换颜色,格子不跳
+        border = BorderStroke(2.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
     ) {
         Box(
             modifier = Modifier
@@ -290,7 +331,7 @@ fun NodeCard(
                 .aspectRatio(1f)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
-            NodeVisual(node, modifier = Modifier.fillMaxSize(), iconSize = 48.dp, shape = RectangleShape, onThumbError = onThumbError)
+            NodeVisual(node, modifier = Modifier.fillMaxSize(), iconSize = 44.dp, shape = RectangleShape, onThumbError = onThumbError)
             Row(Modifier.align(Alignment.BottomStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (node.starred) StarMark(size = 18.dp)
                 if (LocalOfflineMarks.current.has(node.id)) OfflineMark(size = 18.dp, onImage = true)
@@ -329,6 +370,7 @@ fun NodeCard(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }

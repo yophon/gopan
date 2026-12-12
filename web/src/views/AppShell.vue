@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useMediaQuery } from '@vueuse/core'
-import { Bell, MagicStick } from '@element-plus/icons-vue'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
+import { Back, Bell, MagicStick, Search } from '@element-plus/icons-vue'
 
 import { request } from '@/api/client'
 import { MeDocument } from '@/api/gen/graphql'
@@ -15,11 +15,13 @@ import { shellPanel, withoutQuery } from '@/utils/notifications'
 import UploadDrawer from '@/components/UploadDrawer.vue'
 import SideNav from '@/components/SideNav.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
+import GlobalSearchBar from '@/components/search/GlobalSearchBar.vue'
 import MiniPlayer from '@/components/player/MiniPlayer.vue'
 import { previewState } from '@/composables/preview'
 import { desktopWindow } from '@/desktop/bridge'
 import { assistantOpen, toggleAssistant } from '@/assistant/state'
 import { quickNoteOpen, useQuickNoteShortcut } from '@/composables/quickNote'
+import { isSearchShortcut } from '@/utils/globalSearch'
 
 // 弹窗 / 抽屉第一次打开时才加载(连同它们用到的表格、表单、标签页这些组件),之后一直挂着,关的动画照常。
 // 上传抽屉要轮询后台任务、迷你播放条持有全站唯一的 <audio>,这两个照旧常驻
@@ -59,6 +61,35 @@ useQuickNoteShortcut(() => !embed.value)
 const navOpen = ref(false)
 // 兜底:任何来源的跳转(不只是菜单)都把抽屉收起来
 watch(() => route.fullPath, () => (navOpen.value = false))
+
+// ---------- 统一搜索(主区顶栏) ----------
+// 桌面一直摆着;手机点放大镜在顶栏里展开(在搜索页默认展开),收起回到原来的顶栏
+
+const searchBar = ref<{ focus: () => void } | null>(null)
+const mobileSearchOpen = ref(false)
+watch(
+  () => route.path,
+  (path) => (mobileSearchOpen.value = path === '/search'),
+  { immediate: true },
+)
+
+async function openSearch() {
+  if (isMobile.value) mobileSearchOpen.value = true
+  await nextTick()
+  searchBar.value?.focus()
+}
+
+function closeMobileSearch() {
+  mobileSearchOpen.value = false
+}
+
+// 按 / 或 Ctrl+K 跳到搜索框(正在打字时 / 不抢;有弹窗开着时都不抢)
+useEventListener(window, 'keydown', (e: KeyboardEvent) => {
+  if (embed.value || !isSearchShortcut(e)) return
+  if (document.querySelector('.el-overlay:not([style*="display: none"])')) return
+  e.preventDefault()
+  void openSearch()
+})
 
 // ---------- 账户 ----------
 
@@ -134,31 +165,70 @@ async function onLogout() {
         @open-dav="davDialogVisible = true"
         @open-mcp="mcpDialogVisible = true"
         @open-pwd="pwdDialogVisible = true"
-        @open-notifications="openNotifications"
         @logout="onLogout"
       />
     </el-aside>
 
     <el-container class="body" :class="{ 'with-assistant': assistantOpen && roomForAssistant && !isMobile && !embed }" direction="vertical">
-      <header v-if="isMobile && !embed" class="topbar">
-        <el-button text class="topbar-btn" title="打开导航" aria-label="打开导航" @click="navOpen = true">
-          <!-- 三道杠;Element 的 Menu 图标是四个方块,像「应用」不像「菜单」 -->
-          <svg class="menu-glyph" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M3 5.5h14M3 10h14M3 14.5h14" />
-          </svg>
-        </el-button>
-        <span class="topbar-title"><BrandLogo /></span>
-        <el-button text class="topbar-btn" :icon="MagicStick" title="助手" aria-label="助手" @click="toggleAssistant()" />
-        <el-badge :value="unread" :max="99" :hidden="unread === 0" class="topbar-badge">
+      <!-- 桌面顶栏:左边统一搜索,右边助手、通知;一条栏把全站入口收齐,不另占一行 -->
+      <header v-if="!isMobile && !embed" class="appbar">
+        <GlobalSearchBar ref="searchBar" />
+        <span class="appbar-spacer" />
+        <el-button
+          text
+          class="appbar-btn"
+          :class="{ on: assistantOpen }"
+          :icon="MagicStick"
+          title="助手"
+          aria-label="助手"
+          :aria-pressed="assistantOpen"
+          @click="toggleAssistant()"
+        />
+        <el-badge :value="unread" :max="99" :hidden="unread === 0" class="appbar-badge">
           <el-button
             text
-            class="topbar-btn"
+            class="appbar-btn"
             :icon="Bell"
             :title="unread ? `通知(${unread} 条未读)` : '通知'"
-            aria-label="通知"
+            :aria-label="unread ? `通知,${unread} 条未读` : '通知'"
             @click="openNotifications"
           />
         </el-badge>
+      </header>
+      <header v-if="isMobile && !embed" class="topbar" :class="{ searching: mobileSearchOpen }">
+        <template v-if="mobileSearchOpen">
+          <el-button text class="topbar-btn" :icon="Back" title="收起搜索" aria-label="收起搜索" @click="closeMobileSearch" />
+          <GlobalSearchBar ref="searchBar" @escape="closeMobileSearch" />
+        </template>
+        <template v-else>
+          <el-button text class="topbar-btn" title="打开导航" aria-label="打开导航" @click="navOpen = true">
+            <!-- 三道杠;Element 的 Menu 图标是四个方块,像「应用」不像「菜单」 -->
+            <svg class="menu-glyph" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3 5.5h14M3 10h14M3 14.5h14" />
+            </svg>
+          </el-button>
+          <span class="topbar-title"><BrandLogo /></span>
+          <el-button text class="topbar-btn" :icon="Search" title="搜索" aria-label="搜索" @click="openSearch" />
+          <el-button
+            text
+            class="topbar-btn"
+            :class="{ on: assistantOpen }"
+            :icon="MagicStick"
+            title="助手"
+            aria-label="助手"
+            @click="toggleAssistant()"
+          />
+          <el-badge :value="unread" :max="99" :hidden="unread === 0" class="topbar-badge">
+            <el-button
+              text
+              class="topbar-btn"
+              :icon="Bell"
+              :title="unread ? `通知(${unread} 条未读)` : '通知'"
+              :aria-label="unread ? `通知,${unread} 条未读` : '通知'"
+              @click="openNotifications"
+            />
+          </el-badge>
+        </template>
       </header>
       <el-main class="main" :class="{ embed }">
         <router-view />
@@ -178,7 +248,6 @@ async function onLogout() {
         @open-dav="davDialogVisible = true"
         @open-mcp="mcpDialogVisible = true"
         @open-pwd="pwdDialogVisible = true"
-        @open-notifications="openNotifications"
         @logout="onLogout"
       />
     </el-drawer>
@@ -200,7 +269,7 @@ async function onLogout() {
   height: 100%;
 }
 .aside {
-  border-right: 1px solid var(--el-border-color-light);
+  border-right: 1px solid var(--gp-line);
   background: var(--el-fill-color-extra-light);
 }
 .body {
@@ -210,18 +279,70 @@ async function onLogout() {
 .body.with-assistant {
   margin-right: 420px;
 }
+/* ---------- 桌面顶栏:48px,和侧栏品牌行对齐 ---------- */
+.appbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid var(--gp-line);
+  background: var(--el-bg-color);
+}
+.appbar-spacer {
+  flex: 1;
+  min-width: 8px;
+}
+.appbar-btn {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--gp-ink-2);
+  font-size: 18px;
+}
+.appbar-btn:hover {
+  color: var(--gp-ink);
+}
+.appbar-btn.on,
+.topbar-btn.on {
+  background: var(--gp-panel-2);
+  color: var(--gp-ink);
+}
+.appbar-btn:focus-visible,
+.topbar-btn:focus-visible {
+  outline: 2px solid var(--gp-ink);
+  outline-offset: 1px;
+}
+.appbar-badge :deep(.el-badge__content) {
+  font-weight: 400;
+}
+/* 角标收在按钮右上角里面,两位数也不顶出窗口 */
+.appbar-badge :deep(.el-badge__content.is-fixed) {
+  top: 6px;
+  right: 6px;
+  transform: translate(50%, -50%);
+}
 .topbar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   height: calc(48px + var(--sat));
   padding: var(--sat) 8px 0;
-  border-bottom: 1px solid var(--el-border-color-light);
+  border-bottom: 1px solid var(--gp-line);
   background: var(--el-bg-color);
+}
+.topbar.searching {
+  gap: 2px;
+  padding-right: 10px;
 }
 .topbar-btn {
   width: var(--touch-target);
   height: var(--touch-target);
+  margin: 0;
   font-size: 20px;
 }
 .menu-glyph {
@@ -244,14 +365,14 @@ async function onLogout() {
   transform: translateY(-50%);
 }
 .main {
-  padding: 16px 24px;
+  padding: 12px 20px 16px;
   overflow: auto;
 }
 
-/* 手机:内边距收到 12px,底部留安全区,内容区不横向溢出 */
+/* 手机:内边距收紧,底部留安全区,内容区不横向溢出 */
 @media (max-width: 767px) {
   .main {
-    padding: 12px 12px calc(12px + var(--sab));
+    padding: 10px 12px calc(12px + var(--sab));
     overflow-x: hidden;
   }
 }

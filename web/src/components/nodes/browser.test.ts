@@ -1,8 +1,68 @@
 import { describe, expect, it } from 'vitest'
 
-import { applySelectClick, baseNameRange, clampMenu, nextSort, parseSortPref, stepSelection } from './browser'
+import {
+  applySelectClick,
+  baseNameRange,
+  boxFromPoints,
+  boxesIntersect,
+  clampMenu,
+  edgeScrollStep,
+  marqueeSelection,
+  marqueeStarted,
+  nextSort,
+  parseSortPref,
+  sameIds,
+  stepSelection,
+} from './browser'
 
 const order = ['a', 'b', 'c', 'd', 'e']
+
+describe('框选', () => {
+  // 五行,每行 40 高,从 y=0 往下排
+  const rows = order.map((id, i) => ({ id, box: { left: 0, top: i * 40, right: 600, bottom: i * 40 + 40 } }))
+
+  it('往哪个方向拖都是同一个矩形', () => {
+    expect(boxFromPoints(10, 90, 50, 20)).toEqual({ left: 10, top: 20, right: 50, bottom: 90 })
+  })
+
+  it('只贴边不算相交', () => {
+    const a = { left: 0, top: 0, right: 10, bottom: 10 }
+    expect(boxesIntersect(a, { left: 10, top: 0, right: 20, bottom: 10 })).toBe(false)
+    expect(boxesIntersect(a, { left: 9, top: 9, right: 20, bottom: 20 })).toBe(true)
+  })
+
+  it('拖不到 4px 还是点击', () => {
+    expect(marqueeStarted(2, 2)).toBe(false)
+    expect(marqueeStarted(3, 3)).toBe(true)
+    expect(marqueeStarted(0, -4)).toBe(true)
+  })
+
+  it('框住的行按列表顺序选上,原来的选中丢掉', () => {
+    expect(marqueeSelection(order, rows, boxFromPoints(300, 130, 20, 50), ['e'], false)).toEqual(['b', 'c', 'd'])
+  })
+
+  it('Ctrl 加选:并到开始拖之前的选中上', () => {
+    expect(marqueeSelection(order, rows, boxFromPoints(20, 5, 30, 30), ['e'], true)).toEqual(['a', 'e'])
+  })
+
+  it('什么都没框住:非加选就是空', () => {
+    expect(marqueeSelection(order, rows, boxFromPoints(700, 0, 800, 100), ['a'], false)).toEqual([])
+  })
+
+  it('sameIds 比较顺序和内容', () => {
+    expect(sameIds(['a', 'b'], ['a', 'b'])).toBe(true)
+    expect(sameIds(['a', 'b'], ['b', 'a'])).toBe(false)
+    expect(sameIds([], [])).toBe(true)
+  })
+
+  it('贴着滚动区上下边缘自动滚,越近越快', () => {
+    expect(edgeScrollStep(300, 0, 600)).toBe(0)
+    expect(edgeScrollStep(2, 0, 600)).toBeLessThan(0)
+    expect(edgeScrollStep(598, 0, 600)).toBeGreaterThan(0)
+    expect(Math.abs(edgeScrollStep(0, 0, 600))).toBeGreaterThan(Math.abs(edgeScrollStep(30, 0, 600)))
+    expect(edgeScrollStep(-50, 0, 600)).toBe(-18)
+  })
+})
 
 describe('applySelectClick', () => {
   it('普通单击只选这一条', () => {

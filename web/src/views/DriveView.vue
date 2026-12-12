@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, reactive, ref, watch, watchEffect, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
+  ArrowRight,
   ArrowDown,
   Check,
   Close,
@@ -20,7 +21,9 @@ import {
   InfoFilled,
   Link,
   List,
+  MagicStick,
   Monitor,
+  MoreFilled,
   Operation,
   VideoPlay,
   Paperclip,
@@ -51,7 +54,7 @@ import type { ChildrenQuery } from '@/api/gen/graphql'
 import { enqueueFiles } from '@/uploader/manager'
 import { openPreview } from '@/composables/preview'
 import { useBreakpoints } from '@/composables/breakpoints'
-import { useUiStore } from '@/stores/ui'
+import { densityLabels, parseDensity, parseViewMode, useUiStore, type Density } from '@/stores/ui'
 import ContextMenu, { type MenuEntry } from '@/components/ContextMenu.vue'
 import { useFetchEnabled } from '@/composables/jobs'
 import { useExtract } from '@/composables/extract'
@@ -74,7 +77,9 @@ import NodeActionSheet from '@/components/nodes/NodeActionSheet.vue'
 import { baseNameRange, DRAG_MIME, nextSort, parseSortPref, stepSelection, type SortKey, type SortPref } from '@/components/nodes/browser'
 import type { NodeListItem, SheetItem } from '@/components/nodes/types'
 import { MAX_DROP_FILES, walkEntry, type Collected } from '@/uploader/dropTree'
-import { setAssistantContext } from '@/assistant/state'
+import { assistantOpen, setAssistantContext } from '@/assistant/state'
+import { askAssistant } from '@/assistant/inbox'
+import { canPinDetail, collapseCrumbs, detailEmptyText, detailLayout, overflowEntries } from '@/utils/driveChrome'
 
 type ChildItem = ChildrenQuery['children']['items'][number]
 
@@ -163,6 +168,8 @@ const { data: crumbs } = useQuery({
 })
 
 const folderName = computed(() => crumbs.value?.at(-1)?.name ?? '我的文件')
+/** 层级深时中间几级折进「…」,标题一行放得下 */
+const crumbParts = computed(() => collapseCrumbs(crumbs.value ?? []))
 
 // ---------- 选中 ----------
 // 桌面:单击 / Ctrl / Shift(NodeBrowser 里算好);手机:多选模式下轻点勾选。两边共用这一份 id 列表。
@@ -689,8 +696,61 @@ function onLinkSheetSelect(key: string) {
 
 const detail = ref<{ visible: boolean; id: string | null }>({ visible: false, id: null })
 
+// 宽屏可以把详情固定在右边,跟着选中项走;窄了、助手也贴在右边放不下时,退回抽屉
+const wideForPane = useMediaQuery('(min-width: 1280px)')
+const roomWithAssistant = useMediaQuery('(min-width: 1700px)')
+const pinInput = computed(() => ({
+  mobile: isMobile.value,
+  wide: wideForPane.value,
+  assistantOpen: assistantOpen.value,
+  roomWithAssistant: roomWithAssistant.value,
+}))
+const canPin = computed(() => canPinDetail(pinInput.value))
+const detailMode = computed(() => detailLayout({ ...pinInput.value, pinned: ui.detailPinned }))
+
 function openDetail(node: { id: string }) {
+  if (detailMode.value === 'pane') {
+    // 固定栏显示的就是选中项
+    if (single.value?.id !== node.id) selectedIds.value = [node.id]
+    return
+  }
   detail.value = { visible: true, id: node.id }
+}
+
+/** 抽屉里点「固定到右侧」:收起抽屉,右侧栏接着显示这一项 */
+function pinDetail() {
+  const id = detail.value.id
+  detail.value = { ...detail.value, visible: false }
+  ui.detailPinned = true
+  if (id && single.value?.id !== id) selectedIds.value = [id]
+}
+
+/** 工具栏的「详情」按钮:放得下就开关右侧栏,放不下就用抽屉看选中的那一项 */
+function toggleDetail() {
+  if (canPin.value) {
+    ui.detailPinned = !ui.detailPinned
+    return
+  }
+  if (single.value) openDetail(single.value)
+  else ElMessage.info(selection.value.length ? '一次只能看一项的详情' : '先选中一个文件或文件夹')
+}
+
+/** 问助手(doc/37 四):把选中的带过去,打开助手面板,不自动发 */
+function askAbout(nodes: NodeListItem[]) {
+  if (!nodes.length) return
+  askAssistant({ files: nodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind === 'FOLDER' ? 'folder' : 'file' })) })
+}
+
+function setDensity(d: Density) {
+  ui.density = d
+}
+const densityOptions = Object.entries(densityLabels) as [Density, string][]
+
+/** 手机工具栏的「显示方式」下拉:view:list / view:grid / density:xxx */
+function onViewCommand(cmd: string) {
+  const [kind, value] = cmd.split(':')
+  if (kind === 'view') ui.viewMode = parseViewMode(value)
+  else if (kind === 'density') setDensity(parseDensity(value))
 }
 
 /** 自动规则(doc/49):只看盯着这个文件夹的;还没有就直接新建 */
@@ -767,9 +827,7 @@ function onMenu(node: NodeListItem | null, x: number, y: number) {
   menu.value = { visible: true, x, y, node }
 }
 
-const menuItems = computed<MenuEntry[]>(() => {
-  if (!menu.value.node) {
-    return [
+const blankEntries = computed<MenuEntry[]>(() => [
       { key: 'upload', label: '上传文件', icon: Upload },
       { key: 'uploadDir', label: '上传文件夹', icon: FolderOpened },
       { key: 'mkdir', label: '新建文件夹', icon: FolderAdd },
@@ -779,10 +837,13 @@ const menuItems = computed<MenuEntry[]>(() => {
       { key: 'd1', divider: true },
       ...(items.value.length ? [{ key: 'selectAll', label: '全选', icon: Check, hint: 'Ctrl+A' }] : []),
       { key: 'refresh', label: '刷新', icon: Refresh },
-    ]
-  }
+])
+
+/** 对选中项能做的事:右键菜单整份用,工具栏的「更多」用去掉直接露出来的那部分 */
+const selectionEntries = computed<MenuEntry[]>(() => {
   const sel = selection.value
   const one = single.value
+  if (!sel.length) return []
   const files = fileTargets(sel)
   const entries: MenuEntry[] = []
   if (one) entries.push({ key: 'open', label: one.kind === 'FOLDER' ? '打开' : '预览', icon: one.kind === 'FOLDER' ? FolderOpened : View, hint: 'Enter' })
@@ -811,9 +872,13 @@ const menuItems = computed<MenuEntry[]>(() => {
   else if (sel.length > 1) entries.push({ key: 'batchRename', label: '批量重命名', icon: EditPen, hint: 'F2' })
   entries.push({ key: 'move', label: '移动到…', icon: Rank }, { key: 'copy', label: '复制到…', icon: CopyDocument })
   if (one) entries.push({ key: 'detail', label: '详情与历史', icon: InfoFilled })
+  entries.push({ key: 'ask', label: '问助手', icon: MagicStick })
   entries.push({ key: 'd2', divider: true }, { key: 'delete', label: sel.length > 1 ? `删除 ${sel.length} 项` : '删除', icon: Delete, danger: true, hint: 'Del' })
   return entries
 })
+
+const menuItems = computed<MenuEntry[]>(() => (menu.value.node ? selectionEntries.value : blankEntries.value))
+const moreEntries = computed(() => overflowEntries(selectionEntries.value))
 
 function onMenuSelect(key: string) {
   if (key.startsWith('link:')) {
@@ -884,6 +949,8 @@ function onMenuSelect(key: string) {
     case 'detail':
       if (one) openDetail(one)
       return
+    case 'ask':
+      return askAbout(sel)
     case 'delete':
       return onDelete(selectedIds.value)
   }
@@ -990,6 +1057,7 @@ const sheetItems = computed<SheetItem[]>(() => {
     { key: 'copy', label: '复制', icon: CopyDocument },
     { key: 'select', label: '选择', icon: Check },
     { key: 'detail', label: '详情与历史', icon: InfoFilled },
+    { key: 'ask', label: '问助手', icon: MagicStick },
     { key: 'delete', label: '删除', icon: Delete, danger: true },
   ]
 })
@@ -1030,45 +1098,98 @@ function onSheetSelect(key: string) {
       return
     case 'detail':
       return openDetail(node)
+    case 'ask':
+      return askAbout([node])
     case 'delete':
       return onDelete([node.id])
+  }
+}
+
+// ---------- 手机多选底栏的「更多」 ----------
+
+const selMoreVisible = ref(false)
+const selMoreItems = computed<SheetItem[]>(() => {
+  const sel = selection.value
+  const starred = stars.allStarred(sel)
+  return [
+    { key: 'rename', label: single.value ? '重命名' : '批量重命名', icon: EditPen, disabled: !sel.length },
+    { key: 'copy', label: '复制到…', icon: CopyDocument, disabled: !sel.length },
+    { key: 'star', label: starred ? '取消收藏' : '收藏', icon: starred ? Star : StarFilled, disabled: !sel.length },
+    ...(linksEnabled.value ? [{ key: 'link', label: '复制直链', icon: Paperclip, disabled: !fileTargets(sel).length }] : []),
+    { key: 'detail', label: '详情与历史', icon: InfoFilled, disabled: !single.value },
+    { key: 'ask', label: '问助手', icon: MagicStick, disabled: !sel.length },
+  ]
+})
+
+function onSelMoreSelect(key: string) {
+  const sel = selection.value
+  switch (key) {
+    case 'rename':
+      return single.value ? void onRename(single.value) : openBatchRename()
+    case 'copy':
+      return openCopy(selectedIds.value)
+    case 'star':
+      return void stars.toggle(sel)
+    case 'link':
+      return openLinkSheet(sel)
+    case 'detail':
+      if (single.value) openDetail(single.value)
+      return
+    case 'ask':
+      return askAbout(sel)
   }
 }
 </script>
 
 <template>
-  <div class="drive" :class="{ 'has-selection-bar': showSelectionBar }">
-    <nav class="crumbs" aria-label="位置">
-      <router-link
-        to="/drive"
-        class="crumb"
-        :class="{ current: !folderId, 'drop-target': crumbDrop === 'root' }"
-        @dragover="onCrumbDragOver(null, $event)"
-        @dragleave="crumbDrop = null"
-        @drop="onCrumbDrop(null, '我的文件', $event)"
-      >
-        我的文件
-      </router-link>
-      <template v-for="(crumb, i) in crumbs ?? []" :key="crumb.id">
-        <span class="crumb-sep">/</span>
+  <div class="drive" :class="{ 'has-selection-bar': showSelectionBar, desktop: !isMobile }">
+    <!-- 标题:面包屑。当前目录墨黑,上级暖灰;上级能接住拖过来的东西;层级深时中间折进「…」 -->
+    <header class="drive-head">
+      <nav class="crumbs" aria-label="位置">
         <router-link
-          :to="`/drive/${crumb.id}`"
+          to="/drive"
           class="crumb"
-          :class="{ current: i === (crumbs?.length ?? 0) - 1, 'drop-target': crumbDrop === crumb.id }"
-          @dragover="onCrumbDragOver(crumb.id, $event)"
+          :class="{ current: !folderId, 'drop-target': crumbDrop === 'root' }"
+          @dragover="onCrumbDragOver(null, $event)"
           @dragleave="crumbDrop = null"
-          @drop="onCrumbDrop(crumb.id, crumb.name, $event)"
+          @drop="onCrumbDrop(null, '我的文件', $event)"
         >
-          {{ crumb.name }}
+          我的文件
         </router-link>
-      </template>
-    </nav>
+        <template v-if="crumbParts.hidden.length">
+          <el-icon class="crumb-sep" aria-hidden="true"><ArrowRight /></el-icon>
+          <el-dropdown trigger="click" @command="(id: string) => router.push(`/drive/${id}`)">
+            <button type="button" class="crumb crumb-more" title="更多上级文件夹" aria-label="更多上级文件夹">…</button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-for="c in crumbParts.hidden" :key="c.id" :command="c.id" :icon="Folder">{{ c.name }}</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </template>
+        <template v-for="(crumb, i) in crumbParts.shown" :key="crumb.id">
+          <el-icon class="crumb-sep" aria-hidden="true"><ArrowRight /></el-icon>
+          <router-link
+            :to="`/drive/${crumb.id}`"
+            class="crumb"
+            :class="{ current: i === crumbParts.shown.length - 1, 'drop-target': crumbDrop === crumb.id }"
+            :title="crumb.name"
+            @dragover="onCrumbDragOver(crumb.id, $event)"
+            @dragleave="crumbDrop = null"
+            @drop="onCrumbDrop(crumb.id, crumb.name, $event)"
+          >
+            {{ crumb.name }}
+          </router-link>
+        </template>
+      </nav>
+      <span v-if="!initialLoading" class="folder-meta">{{ items.length }}{{ childrenQuery.hasNextPage.value ? '+' : '' }} 项</span>
+    </header>
 
-    <!-- 桌面工具栏:平时是新建类操作;选中了东西就换成对选中项的操作 -->
-    <div v-if="!isMobile" class="toolbar">
-      <template v-if="selection.length === 0">
+    <!-- 桌面工具栏:平时是新建类操作;选中了东西就换成对选中项的操作。高度固定,单选多选按钮不增不减,不跳 -->
+    <div v-if="!isMobile" class="toolbar" :class="{ selecting: selection.length > 0 }" role="toolbar" aria-label="文件操作">
+      <div v-if="selection.length === 0" class="tb-group">
         <el-dropdown split-button type="primary" trigger="click" @click="onPickFiles" @command="(c: string) => (c === 'dir' ? onPickDir() : onPickFiles())">
-          <el-icon class="el-icon--left"><Upload /></el-icon>上传
+          <el-icon class="tb-icon"><Upload /></el-icon><span class="tb-label">上传</span>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="files" :icon="Upload">上传文件</el-dropdown-item>
@@ -1077,7 +1198,7 @@ function onSheetSelect(key: string) {
           </template>
         </el-dropdown>
         <el-dropdown split-button trigger="click" @click="onCreateFolder" @command="(c: string) => (c === 'text' ? onCreateTextFile() : onCreateFolder())">
-          <el-icon class="el-icon--left"><FolderAdd /></el-icon>新建文件夹
+          <el-icon class="tb-icon"><FolderAdd /></el-icon><span class="tb-label">新建文件夹</span>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="folder" :icon="FolderAdd">新建文件夹</el-dropdown-item>
@@ -1085,27 +1206,49 @@ function onSheetSelect(key: string) {
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <el-button v-if="fetchEnabled" :icon="Link" @click="fetchDialogVisible = true">离线下载</el-button>
-      </template>
-      <template v-else>
-        <span class="sel-count">
-          <el-button link :icon="Close" title="取消选择(Esc)" aria-label="取消选择" @click="clearSelection" />
-          已选 {{ selection.length }} 项
-        </span>
-        <el-button :icon="Download" @click="onDownload(selection)">{{ single && single.kind === 'FILE' ? '下载' : '打包下载' }}</el-button>
-        <el-button v-if="single" :icon="Share" @click="openShare(single)">分享</el-button>
-        <el-button :icon="stars.allStarred(selection) ? Star : StarFilled" @click="stars.toggle(selection)">
-          {{ stars.allStarred(selection) ? '取消收藏' : '收藏' }}
+        <el-button v-if="fetchEnabled" :icon="Link" title="离线下载" aria-label="离线下载" @click="fetchDialogVisible = true">
+          <span class="tb-label">离线下载</span>
         </el-button>
-        <el-button :icon="Rank" @click="openMove(selectedIds)">移动</el-button>
-        <el-button :icon="CopyDocument" @click="openCopy(selectedIds)">复制</el-button>
-        <el-button v-if="single" :icon="EditPen" @click="onRename(single)">重命名</el-button>
-        <el-button v-else-if="selection.length > 1" :icon="EditPen" @click="openBatchRename">批量重命名</el-button>
-        <el-button :icon="Delete" class="danger-btn" @click="onDelete(selectedIds)">删除</el-button>
-      </template>
+      </div>
+      <div v-else class="tb-group">
+        <el-button text class="sel-clear" :icon="Close" title="取消选择(Esc)" aria-label="取消选择" @click="clearSelection" />
+        <span class="sel-count" aria-live="polite">已选 <b>{{ selection.length }}</b> 项</span>
+        <el-button :icon="Download" :title="downloadLabel(selection)" :aria-label="downloadLabel(selection)" @click="onDownload(selection)">
+          <span class="tb-label">下载</span>
+        </el-button>
+        <el-button :icon="Share" :disabled="!single" :title="single ? '分享' : '一次只能分享一项'" aria-label="分享" @click="single && openShare(single)">
+          <span class="tb-label">分享</span>
+        </el-button>
+        <el-button :icon="Rank" title="移动到…" aria-label="移动到" @click="openMove(selectedIds)">
+          <span class="tb-label">移动</span>
+        </el-button>
+        <el-button :icon="Delete" class="danger-btn" title="删除(Del)" aria-label="删除" @click="onDelete(selectedIds)">
+          <span class="tb-label">删除</span>
+        </el-button>
+        <el-dropdown trigger="click" popper-class="tb-more-popper" @command="onMenuSelect">
+          <el-button :icon="MoreFilled" title="更多操作" aria-label="更多操作" />
+          <template #dropdown>
+            <el-dropdown-menu>
+              <template v-for="(e, i) in moreEntries" :key="e.key">
+                <el-dropdown-item
+                  v-if="!e.divider"
+                  :command="e.key"
+                  :icon="e.icon as Component"
+                  :divided="!!moreEntries[i - 1]?.divider"
+                  :class="{ 'is-danger': e.danger }"
+                >
+                  <span class="more-label">{{ e.label }}</span>
+                  <kbd v-if="e.hint" class="more-hint">{{ e.hint }}</kbd>
+                </el-dropdown-item>
+              </template>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
       <span class="toolbar-spacer" />
+      <div class="tb-group tb-view">
       <el-dropdown trigger="click" @command="(k: SortKey) => onSort(k)">
-        <el-button text class="sort-btn">
+        <el-button text class="sort-btn" title="排序" aria-label="排序">
           {{ { NAME: '按名称', SIZE: '按大小', UPDATED_AT: '按修改时间' }[sort.key] }}
           <el-icon class="el-icon--right"><ArrowDown /></el-icon>
         </el-button>
@@ -1117,10 +1260,34 @@ function onSheetSelect(key: string) {
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+      <el-dropdown trigger="click" @command="setDensity">
+        <el-button text class="sort-btn" title="列表疏密" aria-label="列表疏密">
+          {{ densityLabels[ui.density] }}
+          <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="[d, label] in densityOptions" :key="d" :command="d">
+              <span class="more-label">{{ label }}</span>
+              <el-icon v-if="ui.density === d" class="dd-check"><Check /></el-icon>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <el-button-group class="view-toggle">
         <el-button :type="ui.viewMode === 'list' ? 'primary' : undefined" :icon="List" title="列表" aria-label="列表" @click="ui.viewMode = 'list'" />
         <el-button :type="ui.viewMode === 'grid' ? 'primary' : undefined" :icon="Grid" title="网格" aria-label="网格" @click="ui.viewMode = 'grid'" />
       </el-button-group>
+      <el-button
+        class="detail-toggle"
+        :class="{ on: detailMode === 'pane' }"
+        :icon="InfoFilled"
+        :title="canPin ? (ui.detailPinned ? '收起右侧详情' : '在右侧显示详情') : '详情与历史'"
+        :aria-label="canPin ? (ui.detailPinned ? '收起右侧详情' : '在右侧显示详情') : '详情与历史'"
+        :aria-pressed="detailMode === 'pane'"
+        @click="toggleDetail"
+      />
+      </div>
     </div>
 
     <!-- 手机工具栏:四个入口,重命名/移动等交给长按菜单与多选底栏 -->
@@ -1129,12 +1296,22 @@ function onSheetSelect(key: string) {
       <el-button type="primary" :icon="Upload" @click="onPickFiles">上传</el-button>
       <el-button :icon="FolderAdd" title="新建" @click="newSheetVisible = true">新建</el-button>
       <el-button v-if="fetchEnabled" :icon="Link" title="离线下载" aria-label="离线下载" @click="fetchDialogVisible = true" />
-      <el-button
-        :icon="ui.viewMode === 'grid' ? List : Grid"
-        :title="ui.viewMode === 'grid' ? '切换为列表' : '切换为网格'"
-        :aria-label="ui.viewMode === 'grid' ? '切换为列表' : '切换为网格'"
-        @click="ui.toggleViewMode()"
-      />
+      <el-dropdown trigger="click" @command="onViewCommand">
+        <el-button :icon="ui.viewMode === 'grid' ? Grid : List" title="显示方式" aria-label="显示方式" />
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="view:list" :icon="List">
+              <span class="more-label">列表</span><el-icon v-if="ui.viewMode === 'list'" class="dd-check"><Check /></el-icon>
+            </el-dropdown-item>
+            <el-dropdown-item command="view:grid" :icon="Grid">
+              <span class="more-label">网格</span><el-icon v-if="ui.viewMode === 'grid'" class="dd-check"><Check /></el-icon>
+            </el-dropdown-item>
+            <el-dropdown-item v-for="([d, label], i) in densityOptions" :key="d" :command="`density:${d}`" :divided="i === 0">
+              <span class="more-label">{{ label }}</span><el-icon v-if="ui.density === d" class="dd-check"><Check /></el-icon>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
       <el-button
         :icon="Check"
         :type="ui.selectionMode ? 'primary' : undefined"
@@ -1144,61 +1321,90 @@ function onSheetSelect(key: string) {
       />
     </div>
 
-    <NodeBrowser
-      v-if="!isMobile"
-      v-model:selected-ids="selectedIds"
-      :items="items"
-      :view="ui.viewMode"
-      :loading="initialLoading"
-      :sort="sort"
-      movable
-      @open="onOpen"
-      @menu="onMenu"
-      @download="(n) => onDownload([n])"
-      @share="openShare"
-      @sort="onSort"
-      @move="(ids, target) => moveByDrag(ids, target, items.find((n) => n.id === target)?.name ?? '')"
-      @drop-files="onDropFilesOnFolder"
-    >
-      <template #empty>
-        <el-icon :size="44" class="empty-icon"><Folder /></el-icon>
-        <span>{{ folderId ? '这个文件夹是空的' : '还没有文件' }}</span>
-        <span class="empty-hint">把文件或文件夹拖进来,或者</span>
-        <el-button type="primary" :icon="Upload" @click="onPickFiles">上传文件</el-button>
-      </template>
-    </NodeBrowser>
+    <div class="drive-body">
+      <div v-if="!isMobile" class="drive-list">
+        <NodeBrowser
+          v-model:selected-ids="selectedIds"
+          :items="items"
+          :view="ui.viewMode"
+          :density="ui.density"
+          :loading="initialLoading"
+          :sort="sort"
+          movable
+          @open="onOpen"
+          @menu="onMenu"
+          @download="(n) => onDownload([n])"
+          @share="openShare"
+          @sort="onSort"
+          @move="(ids, target) => moveByDrag(ids, target, items.find((n) => n.id === target)?.name ?? '')"
+          @drop-files="onDropFilesOnFolder"
+        >
+          <template #empty>
+            <el-icon :size="40" class="empty-icon"><Folder /></el-icon>
+            <span class="empty-title">{{ folderId ? '这个文件夹是空的' : '还没有文件' }}</span>
+            <span class="empty-hint">把文件或文件夹拖到这里,或者</span>
+            <el-button type="primary" :icon="Upload" @click="onPickFiles">上传文件</el-button>
+          </template>
+        </NodeBrowser>
+      </div>
 
-    <NodeCardList
-      v-else
-      :items="items"
-      :mode="ui.viewMode"
-      :selection-mode="ui.selectionMode"
-      :selected-ids="selectedIds"
-      :downloading-id="downloadingId"
-      :loading="initialLoading"
-      @open="onOpen"
-      @menu="openSheet"
-      @toggle="toggleSelect"
-    />
+      <NodeCardList
+        v-else
+        :items="items"
+        :mode="ui.viewMode"
+        :density="ui.density"
+        :selection-mode="ui.selectionMode"
+        :selected-ids="selectedIds"
+        :downloading-id="downloadingId"
+        :loading="initialLoading"
+        @open="onOpen"
+        @menu="openSheet"
+        @toggle="toggleSelect"
+      />
 
-    <!-- 手机多选底栏 -->
-    <div v-if="showSelectionBar" class="selection-bar">
-      <span class="selection-count">已选 {{ selection.length }}</span>
+      <!-- 宽屏固定在右侧的详情:跟着选中项走。助手打开、窗口变窄时只藏起来不卸载,正在写的描述不丢 -->
+      <NodeDetailDrawer
+        v-if="ui.detailPinned && !isMobile"
+        v-show="detailMode === 'pane'"
+        mode="pane"
+        class="drive-detail"
+        :model-value="true"
+        :node-id="single?.id ?? null"
+        :empty-text="detailEmptyText(selection.length)"
+        @update:model-value="(v: boolean) => !v && (ui.detailPinned = false)"
+        @unpin="ui.detailPinned = false"
+      />
+    </div>
+
+    <!-- 手机多选底栏:按钮固定五个(下载 / 分享 / 移动 / 删除 / 更多),选多选少都不换行不跳 -->
+    <div v-if="showSelectionBar" class="selection-bar" role="toolbar" aria-label="对选中项的操作">
+      <div class="selection-top">
+        <span class="selection-count">已选 <b>{{ selection.length }}</b> 项</span>
+        <el-button text size="small" :disabled="!items.length" @click="selectedIds = items.map((n) => n.id)">全选</el-button>
+        <el-button text size="small" @click="clearSelection">取消</el-button>
+      </div>
       <div class="selection-actions">
-        <el-button size="small" :icon="EditPen" :disabled="!selection.length" @click="single ? onRename(single) : openBatchRename()">重命名</el-button>
-        <el-button size="small" :icon="Rank" :disabled="!selection.length" @click="openMove(selectedIds)">移动</el-button>
-        <el-button size="small" :icon="CopyDocument" :disabled="!selection.length" @click="openCopy(selectedIds)">复制</el-button>
-        <el-button size="small" :icon="Share" :disabled="!single" @click="single && openShare(single)">分享</el-button>
-        <el-button v-if="linksEnabled" size="small" :icon="Paperclip" :disabled="!fileTargets(selection).length" @click="openLinkSheet(selection)">
-          直链
-        </el-button>
-        <el-button size="small" type="danger" :icon="Delete" :disabled="!selection.length" @click="onDelete(selectedIds)">删除</el-button>
-        <el-button size="small" @click="clearSelection">取消</el-button>
+        <button type="button" class="sel-act" :disabled="!selection.length" @click="onDownload(selection)">
+          <el-icon><Download /></el-icon><span>下载</span>
+        </button>
+        <button type="button" class="sel-act" :disabled="!single" @click="single && openShare(single)">
+          <el-icon><Share /></el-icon><span>分享</span>
+        </button>
+        <button type="button" class="sel-act" :disabled="!selection.length" @click="openMove(selectedIds)">
+          <el-icon><Rank /></el-icon><span>移动</span>
+        </button>
+        <button type="button" class="sel-act danger" :disabled="!selection.length" @click="onDelete(selectedIds)">
+          <el-icon><Delete /></el-icon><span>删除</span>
+        </button>
+        <button type="button" class="sel-act" :disabled="!selection.length" @click="selMoreVisible = true">
+          <el-icon><MoreFilled /></el-icon><span>更多</span>
+        </button>
       </div>
     </div>
 
     <NodeActionSheet v-model:visible="sheet.visible" :title="sheet.node?.name" :items="sheetItems" @select="onSheetSelect" />
     <NodeActionSheet v-model:visible="newSheetVisible" title="新建" :items="newSheetItems" @select="onNewSheetSelect" />
+    <NodeActionSheet v-model:visible="selMoreVisible" :title="`已选 ${selection.length} 项`" :items="selMoreItems" @select="onSelMoreSelect" />
 
     <NodeActionSheet
       v-model:visible="linkSheet.visible"
@@ -1235,7 +1441,7 @@ function onSheetSelect(key: string) {
     <FileRequestDialog v-if="opened.collect" v-model="collectDialogVisible" :folder="collectTarget" />
     <FetchDialog v-if="opened.fetch" v-model="fetchDialogVisible" :folder-id="folderId" :folder-name="folderName" />
     <MoveDialog v-if="opened.extract" v-model="extractPickVisible" mode="extract" :exclude-ids="[]" :start-id="folderId" @confirm="onExtractConfirm" />
-    <NodeDetailDrawer v-if="opened.detail" v-model="detail.visible" :node-id="detail.id" />
+    <NodeDetailDrawer v-if="opened.detail" v-model="detail.visible" :node-id="detail.id" :pinnable="canPin" @pin="pinDetail" />
   </div>
 </template>
 
@@ -1245,54 +1451,101 @@ function onSheetSelect(key: string) {
   flex-direction: column;
   min-height: 100%;
 }
-/* 面包屑当页面标题用:当前目录黑色加粗,上级灰色;上级可以接住拖过来的东西 */
+/* 桌面:标题和工具栏钉在上面,列表自己滚;右侧详情栏跟列表并排、各自滚 */
+.drive.desktop {
+  height: 100%;
+  min-height: 0;
+}
+.drive-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  margin-bottom: 6px;
+}
+/* 面包屑当页面标题用:当前目录墨黑加粗,上级暖灰;上级可以接住拖过来的东西 */
 .crumbs {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
   align-items: center;
   gap: 2px;
-  margin-bottom: 16px;
-  font-size: 20px;
-  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
   line-height: 1.4;
+  white-space: nowrap;
 }
 .crumb {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 2px 6px;
-  margin: 0 -2px;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--gp-ink-3);
+  font-weight: 500;
   text-decoration: none;
+}
+.crumb:first-child {
+  margin-left: -6px;
 }
 .crumb:hover {
   color: var(--gp-ink);
   background: var(--el-fill-color-light);
 }
+.crumb:focus-visible,
+.sel-act:focus-visible {
+  outline: 2px solid var(--gp-ink);
+  outline-offset: 1px;
+}
 .crumb.current {
+  flex: 0 1 auto;
+  max-width: none;
+  min-width: 0;
   color: var(--gp-ink);
+  font-weight: 600;
 }
 .crumb.current:hover {
   background: none;
+}
+.crumb-more {
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 .crumb.drop-target {
   background: var(--el-color-primary-light-8);
   box-shadow: 0 0 0 2px var(--el-color-primary) inset;
 }
 .crumb-sep {
-  color: var(--el-border-color-darker);
-  font-weight: 400;
-  margin: 0 2px;
+  flex: none;
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+}
+.folder-meta {
+  flex: none;
+  color: var(--gp-ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  margin-bottom: 10px;
+  gap: 6px;
+  height: 36px;
+  margin-bottom: 8px;
+  container-type: inline-size;
 }
-/* 窄的时候整组换行,不把「上传 | ▾」这种分体按钮从中间拆开 */
-.toolbar > * {
-  flex-shrink: 0;
+.tb-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.tb-view {
+  gap: 2px;
 }
 .toolbar :deep(.el-button-group) {
   display: inline-flex;
@@ -1301,19 +1554,82 @@ function onSheetSelect(key: string) {
 .toolbar :deep(.el-button + .el-button) {
   margin-left: 0;
 }
+.toolbar :deep(.el-button) {
+  height: 32px;
+}
+.toolbar :deep(.el-button:focus-visible) {
+  outline: 2px solid var(--gp-ink);
+  outline-offset: 1px;
+}
+.tb-icon + .tb-label {
+  margin-left: 6px;
+}
+/* 按钮自带的图标和文字之间:文字藏起来时不留空 */
+.toolbar :deep(.el-button [class*='el-icon'] + span:empty) {
+  display: none;
+}
+/* 内容区窄了:按钮只留图标(悬停有提示),一行放得下,不换行不挤 */
+@container (max-width: 700px) {
+  .tb-label {
+    display: none;
+  }
+  .tb-icon + .tb-label {
+    margin-left: 0;
+  }
+  .toolbar :deep(.el-button > span:has(> .tb-label:only-child)) {
+    margin-left: 0;
+  }
+}
 .toolbar-spacer {
   flex: 1;
+  min-width: 0;
 }
-/* 列表撑满剩下的高度:下面的空白处也能右键、也能点空白取消选中 */
-.drive > .node-browser {
+.drive-body {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.drive.desktop .drive-body {
+  flex-direction: row;
+  margin: 0 -20px -16px;
+  border-top: 1px solid var(--gp-line);
+}
+/* 列表撑满剩下的高度:下面的空白处也能右键、框选、点空白取消选中 */
+.drive-list {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* 左右留白算在列表里面:从两边空白处也能拉框选 */
+.drive-list > .node-browser {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding-right: 20px;
+  padding-left: 20px;
+}
+.drive-detail {
+  flex: none;
+  width: 340px;
+  min-height: 0;
+  border-left: 1px solid var(--gp-line);
 }
 .sel-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 6px;
+  min-width: 72px;
+  margin-right: 4px;
+  color: var(--gp-ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sel-count b {
+  color: var(--gp-ink);
   font-weight: 600;
+}
+.sel-clear {
+  width: 32px;
+  padding: 0;
 }
 .danger-btn {
   --el-button-text-color: var(--el-color-danger);
@@ -1323,12 +1639,26 @@ function onSheetSelect(key: string) {
 }
 .sort-btn {
   color: var(--gp-ink-2);
+  padding: 0 8px;
 }
 .view-toggle :deep(.el-button) {
-  padding: 8px 10px;
+  padding: 0 9px;
+}
+.detail-toggle {
+  width: 32px;
+  margin-left: 4px;
+  padding: 0;
+}
+.detail-toggle.on {
+  background: var(--gp-panel-2);
+  color: var(--gp-ink);
 }
 .empty-icon {
   color: var(--el-border-color-darker);
+}
+.empty-title {
+  color: var(--gp-ink);
+  font-weight: 600;
 }
 .empty-hint {
   font-size: 13px;
@@ -1368,15 +1698,28 @@ function onSheetSelect(key: string) {
 
 /* 手机:工具栏可换行,多选时给底部操作栏留出空间 */
 @media (max-width: 767px) {
+  .drive-head {
+    margin-bottom: 8px;
+  }
   .crumbs {
-    margin-bottom: 14px;
-    font-size: 17px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    font-size: 16px;
+  }
+  .crumb {
+    max-width: 140px;
+  }
+  .crumb.current {
+    max-width: 60vw;
+    overflow: hidden;
   }
   .toolbar.mobile {
+    height: auto;
     flex-wrap: wrap;
+    container-type: normal;
   }
   .drive.has-selection-bar {
-    padding-bottom: 64px;
+    padding-bottom: calc(104px + var(--sab));
   }
 }
 
@@ -1388,21 +1731,77 @@ function onSheetSelect(key: string) {
   z-index: 3100;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 12px calc(8px + var(--sab));
-  border-top: 1px solid var(--el-border-color-light);
+  gap: 2px;
+  padding: 4px 8px calc(6px + var(--sab));
+  border-top: 1px solid var(--gp-line);
   background: var(--el-bg-color);
 }
+.selection-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
 .selection-count {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  flex: 1;
+  font-size: 13px;
+  color: var(--gp-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.selection-count b {
+  color: var(--gp-ink);
 }
 .selection-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
 }
-.selection-actions :deep(.el-button + .el-button) {
-  margin-left: 0;
+.sel-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--touch-target, 44px);
+  padding: 4px 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--gp-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sel-act .el-icon {
+  font-size: 20px;
+}
+.sel-act:active:not(:disabled) {
+  background: var(--gp-panel);
+}
+.sel-act.danger {
+  color: var(--el-color-danger);
+}
+.sel-act:disabled {
+  color: var(--el-text-color-disabled);
+  cursor: default;
+}
+</style>
+
+<style>
+/* 工具栏「更多」和显示方式下拉是 teleport 到 body 的 */
+.el-dropdown-menu__item .more-label {
+  flex: 1;
+}
+.el-dropdown-menu__item .more-hint {
+  margin-left: 16px;
+  color: var(--el-text-color-placeholder);
+  font: 11px/1 var(--gp-font);
+}
+.el-dropdown-menu__item .dd-check {
+  margin: 0 0 0 16px;
+  color: var(--gp-ink);
+}
+.tb-more-popper .el-dropdown-menu__item.is-danger {
+  color: var(--el-color-danger);
 }
 </style>

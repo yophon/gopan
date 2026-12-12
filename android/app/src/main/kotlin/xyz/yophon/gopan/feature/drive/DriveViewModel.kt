@@ -24,6 +24,7 @@ import xyz.yophon.gopan.core.data.mergePages
 import xyz.yophon.gopan.core.network.GopanException
 import xyz.yophon.gopan.core.network.gopanResult
 import xyz.yophon.gopan.core.network.toGopanException
+import xyz.yophon.gopan.core.prefs.DriveDensity
 import xyz.yophon.gopan.core.prefs.DriveSort
 import xyz.yophon.gopan.core.prefs.DriveSortOrder
 import xyz.yophon.gopan.core.prefs.DriveViewMode
@@ -74,6 +75,8 @@ data class DriveUiState(
     val revalidating: Boolean = false,
     val sort: DriveSort = DriveSort(),
     val viewMode: DriveViewMode = DriveViewMode.LIST,
+    /** 列表密度(紧凑 / 标准 / 宽松),只影响行高、图标与字号,不重新加载 */
+    val density: DriveDensity = DriveDensity.STANDARD,
     val selection: Set<String> = emptySet(),
     val selectionMode: Boolean = false,
     /** 换排序后的新列表到达时 +1,界面据此滚回顶部(静默刷新不动滚动位置) */
@@ -118,13 +121,13 @@ class DriveViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             prefs.preferences
-                .map { it.driveSort to it.driveViewMode }
+                .map { Triple(it.driveSort, it.driveViewMode, it.driveDensity) }
                 .distinctUntilChanged()
-                .collect { (sort, viewMode) ->
+                .collect { (sort, viewMode, density) ->
                     val first = !prefsReady
                     val sortChanged = sort != _state.value.sort
                     prefsReady = true
-                    _state.update { it.copy(sort = sort, viewMode = viewMode) }
+                    _state.update { it.copy(sort = sort, viewMode = viewMode, density = density) }
                     if (first || sortChanged) {
                         load(
                             mode = if (first || _state.value.items.isEmpty()) LoadMode.INITIAL else LoadMode.SILENT,
@@ -329,6 +332,11 @@ class DriveViewModel @Inject constructor(
         savePref { prefs.setDriveViewMode(next) }
     }
 
+    fun selectDensity(density: DriveDensity) {
+        if (density == _state.value.density) return
+        savePref { prefs.setDriveDensity(density) }
+    }
+
     /** 偏好写入失败(磁盘满、文件损坏)只提示,不让异常把 App 带崩 */
     private fun savePref(block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -421,6 +429,13 @@ class DriveViewModel @Inject constructor(
     }
 
     fun deleteSelected() = requestDelete(_state.value.selectedNodes)
+
+    /** 分享只对单项:多选工具栏上的「分享」在恰好选了一项时可点 */
+    fun shareSelected() {
+        val node = _state.value.selectedNodes.singleOrNull() ?: return
+        clearSelection()
+        requestShare(node)
+    }
 
     fun downloadSelected() {
         val nodes = _state.value.selectedNodes

@@ -17,6 +17,11 @@
     <string name="drive_sort_name">名称</string>
     <string name="drive_sort_size">大小</string>
     <string name="drive_sort_updated">修改时间</string>
+    <string name="drive_action_list_options">排序与显示密度</string>
+    <string name="drive_density_title">显示密度</string>
+    <string name="drive_density_compact">紧凑</string>
+    <string name="drive_density_standard">标准</string>
+    <string name="drive_density_comfortable">宽松</string>
 
     <string name="drive_fab_add">新建</string>
     <string name="drive_fab_new_folder">新建文件夹</string>
@@ -25,7 +30,7 @@
     <string name="drive_fab_camera">拍照上传</string>
 
     <string name="drive_empty_title">这个文件夹是空的</string>
-    <string name="drive_empty_desc">点右下角的「新建」创建文件夹</string>
+    <string name="drive_empty_action">上传或新建</string>
     <string name="drive_total_count">共 %1$d 项</string>
     <string name="drive_offline_banner">网络不可用,以下是%1$s的缓存(仅第一页)</string>
     <string name="drive_load_more_failed">加载更多失败</string>
@@ -33,6 +38,7 @@
     <string name="drive_selected_count">已选 %1$d 项</string>
     <string name="drive_select_all">全选</string>
     <string name="drive_exit_selection">退出多选</string>
+    <string name="drive_strip_move">移动</string>
 
     <string name="drive_action_rename">重命名</string>
     <string name="drive_action_move">移动到…</string>

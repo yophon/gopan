@@ -30,6 +30,7 @@ import xyz.yophon.gopan.R
  * 面包屑:根「文件」→ 各级文件夹,横向可滚动,新增一级时自动滚到最右。
  * 最后一级是当前位置,不可点;其余点击回调下标(调用方决定 popUpTo 还是 navigate)。
  * [crumbs] 第 0 项是根(id 为 null);名字为空的文件夹还在解析中,显示省略号。
+ * 层级:上级用次要色常规字重,当前位置用正文色加粗;字号比顶栏标题小两档,作为标题下面的「位置」一行。
  */
 @Composable
 fun BreadcrumbBar(
@@ -47,7 +48,7 @@ fun BreadcrumbBar(
             .fillMaxWidth()
             .heightIn(min = 40.dp)
             .horizontalScroll(scrollState)
-            .padding(horizontal = 8.dp),
+            .padding(start = 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         crumbs.forEachIndexed { index, crumb ->
@@ -55,8 +56,8 @@ fun BreadcrumbBar(
                 Icon(
                     Icons.Outlined.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(16.dp),
                 )
             }
             val last = index == crumbs.lastIndex
@@ -68,15 +69,18 @@ fun BreadcrumbBar(
             TextButton(
                 onClick = { onClick(index) },
                 enabled = !last,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                colors = ButtonDefaults.textButtonColors(disabledContentColor = MaterialTheme.colorScheme.onSurface),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
             ) {
                 Text(
                     name,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 200.dp),
-                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.widthIn(max = 180.dp),
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (last) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }

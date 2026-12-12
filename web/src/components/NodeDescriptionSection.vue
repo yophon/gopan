@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { EditPen, MagicStick } from '@element-plus/icons-vue'
@@ -42,6 +42,10 @@ import ModelPicker from '@/components/assistant/ModelPicker.vue'
  * 别处先存了(另一台设备、自动整理)就提示,不覆盖。
  */
 const props = defineProps<{ nodeId: string; kind: 'FILE' | 'FOLDER' }>()
+const emit = defineEmits<{
+  /** 有没有没保存的修改(正在编辑且和存着的不一样,或者有一份草稿等着选) */
+  (e: 'dirty', dirty: boolean): void
+}>()
 
 const { isMobile } = useBreakpoints()
 const queryClient = useQueryClient()
@@ -90,11 +94,23 @@ watch(
   },
 )
 
-async function save() {
-  if (textError.value || saving.value) return
+/**
+ * 详情面板换文件、关掉之前要看它:有没保存的字就不让悄悄丢掉。
+ * 只是点开编辑、一个字没改,不算。
+ */
+const dirty = computed(
+  () => editing.value && (!descriptionUnchanged(text.value, saved.value?.text) || !!pendingDraft.value),
+)
+watch(dirty, (d) => emit('dirty', d), { immediate: true })
+// 整节被拿掉(换成别的节点出错、老服务器)时,不能让外面一直以为还有没保存的字
+onBeforeUnmount(() => emit('dirty', false))
+
+/** 存成功(或者本来就没改)返回 true;冲突、出错返回 false,编辑框留着 */
+async function save(): Promise<boolean> {
+  if (textError.value || saving.value || pendingDraft.value) return false
   if (descriptionUnchanged(text.value, saved.value?.text) && base.value === (saved.value?.updatedAt ?? null)) {
     cancelEdit()
-    return
+    return true
   }
   saving.value = true
   try {
@@ -107,6 +123,7 @@ async function save() {
     queryClient.setQueryData(key.value, { node: { id: props.nodeId, description: res.setNodeDescription.description ?? null } })
     ElMessage.success(text.value.trim() ? '描述存好了' : '描述清掉了')
     cancelEdit()
+    return true
   } catch (err) {
     if (hasErrorCode(err, 'CONFLICT')) {
       const latest = await descQuery.refetch()
@@ -114,6 +131,7 @@ async function save() {
     } else {
       ElMessage.error(getErrorMessage(err) ?? errorText(err, '没存上', DESCRIPTION_ERRORS))
     }
+    return false
   } finally {
     saving.value = false
   }
@@ -228,19 +246,31 @@ function useDraft(mode: DraftMerge | 'discard') {
   text.value = mergeDraft(text.value, d.text, mode)
   draft.value = d
 }
+
+defineExpose({ dirty, save, discard: cancelEdit })
 </script>
 
 <template>
   <section v-if="!unsupported" class="nd-desc">
     <h4>
-      描述
+      <span class="nd-h-title">描述</span>
       <span class="nd-h-actions">
-        <el-button v-if="!editing" link :icon="EditPen" @click="startEdit">{{ saved ? '编辑' : '写描述' }}</el-button>
-        <el-button v-if="!editing && saved" link @click="clear">清除</el-button>
-        <el-button link :icon="MagicStick" :class="{ on: aiOpen }" :aria-expanded="aiOpen" @click="aiOpen = !aiOpen">AI 起草</el-button>
+        <el-button v-if="!editing" link size="small" :icon="EditPen" :title="saved ? '编辑描述' : '写一段描述'" @click="startEdit">{{ saved ? '编辑' : '写描述' }}</el-button>
+        <el-button v-if="!editing && saved" link size="small" title="清除描述" @click="clear">清除</el-button>
+        <el-button
+          link
+          size="small"
+          :icon="MagicStick"
+          :class="{ on: aiOpen }"
+          :aria-expanded="aiOpen"
+          title="让 AI 起草一段描述(只出草稿)"
+          @click="aiOpen = !aiOpen"
+        >
+          AI 起草
+        </el-button>
       </span>
     </h4>
-    <p class="muted">只有你自己看得到;统一搜索能按描述找到这个{{ kind === 'FOLDER' ? '文件夹' : '文件' }}。</p>
+    <p class="muted hint">只有你自己看得到;统一搜索能按描述找到这个{{ kind === 'FOLDER' ? '文件夹' : '文件' }}。</p>
 
     <div v-if="aiOpen" class="ai-row">
       <div class="ai-pick">
@@ -326,30 +356,52 @@ function useDraft(mode: DraftMerge | 'discard') {
 
 <style scoped>
 .nd-desc {
-  margin-top: 20px;
+  padding: 14px 0 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 .nd-desc h4 {
   display: flex;
   align-items: center;
-  margin: 0 0 4px;
-  font-size: 14px;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gp-ink-2);
+}
+.nd-h-title {
+  flex: none;
 }
 .nd-h-actions {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 10px;
   margin-left: auto;
   font-weight: 400;
 }
 .nd-h-actions :deep(.el-button + .el-button) {
   margin-left: 0;
 }
+.nd-h-actions :deep(.el-button) {
+  color: var(--gp-ink-2);
+}
+.nd-h-actions :deep(.el-button:hover),
+.nd-h-actions :deep(.el-button:focus-visible) {
+  color: var(--gp-ink);
+}
 .nd-h-actions .on {
-  color: var(--el-color-primary);
+  color: var(--gp-ink) !important;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .muted {
   margin: 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.hint {
+  line-height: 1.5;
 }
 .warn {
   color: var(--el-color-warning);
@@ -362,9 +414,8 @@ function useDraft(mode: DraftMerge | 'discard') {
   flex-direction: column;
   gap: 4px;
   margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--el-fill-color-light);
+  padding: 6px 0 6px 10px;
+  border-left: 2px solid var(--el-border-color);
 }
 .ai-pick {
   display: flex;
@@ -380,6 +431,7 @@ function useDraft(mode: DraftMerge | 'discard') {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
+  color: var(--el-text-color-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -390,14 +442,12 @@ function useDraft(mode: DraftMerge | 'discard') {
   margin-top: 4px;
 }
 .empty {
-  padding: 12px 0;
-  text-align: center;
+  padding: 6px 0;
 }
 .draft-choice {
   margin-bottom: 8px;
-  padding: 8px 10px;
-  border: 1px dashed var(--el-border-color);
-  border-radius: 8px;
+  padding: 6px 0 6px 10px;
+  border-left: 2px solid var(--gp-accent);
 }
 .draft-title {
   margin: 0 0 4px;
