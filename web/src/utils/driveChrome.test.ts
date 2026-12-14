@@ -1,6 +1,27 @@
 import { describe, expect, it } from 'vitest'
 
-import { canPinDetail, collapseCrumbs, detailEmptyText, detailLayout, overflowEntries } from './driveChrome'
+import { canPinDetail, collapseCrumbs, detailEmptyText, detailLayout, overflowEntries, sortLabel, viewCommand } from './driveChrome'
+
+describe('viewCommand', () => {
+  it('认视图和疏密', () => {
+    expect(viewCommand('view:grid')).toEqual({ view: 'grid' })
+    expect(viewCommand('view:list')).toEqual({ view: 'list' })
+    expect(viewCommand('density:compact')).toEqual({ density: 'compact' })
+    expect(viewCommand('density:standard')).toEqual({ density: 'standard' })
+  })
+  it('认不出的什么都不改', () => {
+    expect(viewCommand('view:table')).toEqual({})
+    expect(viewCommand('density:huge')).toEqual({})
+    expect(viewCommand('')).toEqual({})
+  })
+})
+
+describe('sortLabel', () => {
+  it('写清楚按什么、哪个方向', () => {
+    expect(sortLabel('NAME', false)).toBe('排序:按名称升序')
+    expect(sortLabel('UPDATED_AT', true)).toBe('排序:按修改时间降序')
+  })
+})
 
 describe('collapseCrumbs', () => {
   it('不长就不折', () => {

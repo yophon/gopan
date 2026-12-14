@@ -6,7 +6,6 @@ import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowRight,
-  ArrowDown,
   Check,
   Close,
   CopyDocument,
@@ -17,10 +16,8 @@ import {
   Folder,
   FolderAdd,
   FolderOpened,
-  Grid,
   InfoFilled,
   Link,
-  List,
   MagicStick,
   Monitor,
   MoreFilled,
@@ -30,6 +27,7 @@ import {
   Rank,
   Refresh,
   Share,
+  Sort,
   Star,
   StarFilled,
   Tickets,
@@ -54,7 +52,7 @@ import type { ChildrenQuery } from '@/api/gen/graphql'
 import { enqueueFiles } from '@/uploader/manager'
 import { openPreview } from '@/composables/preview'
 import { useBreakpoints } from '@/composables/breakpoints'
-import { densityLabels, parseDensity, parseViewMode, useUiStore, type Density } from '@/stores/ui'
+import { useUiStore } from '@/stores/ui'
 import ContextMenu, { type MenuEntry } from '@/components/ContextMenu.vue'
 import { useFetchEnabled } from '@/composables/jobs'
 import { useExtract } from '@/composables/extract'
@@ -79,7 +77,9 @@ import type { NodeListItem, SheetItem } from '@/components/nodes/types'
 import { MAX_DROP_FILES, walkEntry, type Collected } from '@/uploader/dropTree'
 import { assistantOpen, setAssistantContext } from '@/assistant/state'
 import { askAssistant } from '@/assistant/inbox'
-import { canPinDetail, collapseCrumbs, detailEmptyText, detailLayout, overflowEntries } from '@/utils/driveChrome'
+import { canPinDetail, collapseCrumbs, detailEmptyText, detailLayout, overflowEntries, sortLabel } from '@/utils/driveChrome'
+import { appbarTitleClaims, appbarTitleEl } from '@/composables/appbarTitle'
+import ViewModeMenu from '@/components/nodes/ViewModeMenu.vue'
 
 type ChildItem = ChildrenQuery['children']['items'][number]
 
@@ -170,6 +170,15 @@ const { data: crumbs } = useQuery({
 const folderName = computed(() => crumbs.value?.at(-1)?.name ?? '我的文件')
 /** 层级深时中间几级折进「…」,标题一行放得下 */
 const crumbParts = computed(() => collapseCrumbs(crumbs.value ?? []))
+
+// 桌面:面包屑放进顶栏左边(和搜索、助手、通知一行),页面里只剩工具栏一行。
+// 手机、没有桌面顶栏(小窗)时原地显示;同一份 DOM,只是挪位置
+const titleInAppbar = computed(() => !isMobile.value && !!appbarTitleEl.value)
+watchEffect((onCleanup) => {
+  if (!titleInAppbar.value) return
+  appbarTitleClaims.value++
+  onCleanup(() => appbarTitleClaims.value--)
+})
 
 // ---------- 选中 ----------
 // 桌面:单击 / Ctrl / Shift(NodeBrowser 里算好);手机:多选模式下轻点勾选。两边共用这一份 id 列表。
@@ -741,17 +750,7 @@ function askAbout(nodes: NodeListItem[]) {
   askAssistant({ files: nodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind === 'FOLDER' ? 'folder' : 'file' })) })
 }
 
-function setDensity(d: Density) {
-  ui.density = d
-}
-const densityOptions = Object.entries(densityLabels) as [Density, string][]
-
-/** 手机工具栏的「显示方式」下拉:view:list / view:grid / density:xxx */
-function onViewCommand(cmd: string) {
-  const [kind, value] = cmd.split(':')
-  if (kind === 'view') ui.viewMode = parseViewMode(value)
-  else if (kind === 'density') setDensity(parseDensity(value))
-}
+const sortText = computed(() => sortLabel(sort.value.key, sort.value.desc))
 
 /** 自动规则(doc/49):只看盯着这个文件夹的;还没有就直接新建 */
 function openRules(id: string) {
@@ -1143,8 +1142,10 @@ function onSelMoreSelect(key: string) {
 
 <template>
   <div class="drive" :class="{ 'has-selection-bar': showSelectionBar, desktop: !isMobile }">
-    <!-- 标题:面包屑。当前目录墨黑,上级暖灰;上级能接住拖过来的东西;层级深时中间折进「…」 -->
-    <header class="drive-head">
+    <!-- 标题:面包屑。当前目录墨黑,上级暖灰;上级能接住拖过来的东西;层级深时中间折进「…」。
+         桌面放进顶栏左边(见 composables/appbarTitle),手机原地 -->
+    <Teleport :to="appbarTitleEl" :disabled="!titleInAppbar">
+    <header class="drive-head" :class="{ 'in-appbar': titleInAppbar }">
       <nav class="crumbs" aria-label="位置">
         <router-link
           to="/drive"
@@ -1184,10 +1185,12 @@ function onSelMoreSelect(key: string) {
       </nav>
       <span v-if="!initialLoading" class="folder-meta">{{ items.length }}{{ childrenQuery.hasNextPage.value ? '+' : '' }} 项</span>
     </header>
+    </Teleport>
 
-    <!-- 桌面工具栏:平时是新建类操作;选中了东西就换成对选中项的操作。高度固定,单选多选按钮不增不减,不跳 -->
+    <!-- 桌面工具栏:平时是新建类操作;选中了东西就换成对选中项的操作。高度固定,单选多选按钮不增不减,不跳。
+         只有「上传」是实心的,别的按钮平时不画边框 -->
     <div v-if="!isMobile" class="toolbar" :class="{ selecting: selection.length > 0 }" role="toolbar" aria-label="文件操作">
-      <div v-if="selection.length === 0" class="tb-group">
+      <div v-if="selection.length === 0" class="tb-group quiet">
         <el-dropdown split-button type="primary" trigger="click" @click="onPickFiles" @command="(c: string) => (c === 'dir' ? onPickDir() : onPickFiles())">
           <el-icon class="tb-icon"><Upload /></el-icon><span class="tb-label">上传</span>
           <template #dropdown>
@@ -1210,7 +1213,7 @@ function onSelMoreSelect(key: string) {
           <span class="tb-label">离线下载</span>
         </el-button>
       </div>
-      <div v-else class="tb-group">
+      <div v-else class="tb-group quiet">
         <el-button text class="sel-clear" :icon="Close" title="取消选择(Esc)" aria-label="取消选择" @click="clearSelection" />
         <span class="sel-count" aria-live="polite">已选 <b>{{ selection.length }}</b> 项</span>
         <el-button :icon="Download" :title="downloadLabel(selection)" :aria-label="downloadLabel(selection)" @click="onDownload(selection)">
@@ -1246,12 +1249,10 @@ function onSelMoreSelect(key: string) {
         </el-dropdown>
       </div>
       <span class="toolbar-spacer" />
-      <div class="tb-group tb-view">
+      <!-- 排序、显示方式、详情:只留图标(悬停有提示);排序方向看表头的箭头 -->
+      <div class="tb-group tb-view quiet">
       <el-dropdown trigger="click" @command="(k: SortKey) => onSort(k)">
-        <el-button text class="sort-btn" title="排序" aria-label="排序">
-          {{ { NAME: '按名称', SIZE: '按大小', UPDATED_AT: '按修改时间' }[sort.key] }}
-          <el-icon class="el-icon--right"><ArrowDown /></el-icon>
-        </el-button>
+        <el-button class="tb-icon-btn" :icon="Sort" :title="sortText" :aria-label="sortText" />
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item command="NAME">名称{{ sort.key === 'NAME' ? (sort.desc ? ' ↓' : ' ↑') : '' }}</el-dropdown-item>
@@ -1260,26 +1261,9 @@ function onSelMoreSelect(key: string) {
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-      <el-dropdown trigger="click" @command="setDensity">
-        <el-button text class="sort-btn" title="列表疏密" aria-label="列表疏密">
-          {{ densityLabels[ui.density] }}
-          <el-icon class="el-icon--right"><ArrowDown /></el-icon>
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item v-for="[d, label] in densityOptions" :key="d" :command="d">
-              <span class="more-label">{{ label }}</span>
-              <el-icon v-if="ui.density === d" class="dd-check"><Check /></el-icon>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-      <el-button-group class="view-toggle">
-        <el-button :type="ui.viewMode === 'list' ? 'primary' : undefined" :icon="List" title="列表" aria-label="列表" @click="ui.viewMode = 'list'" />
-        <el-button :type="ui.viewMode === 'grid' ? 'primary' : undefined" :icon="Grid" title="网格" aria-label="网格" @click="ui.viewMode = 'grid'" />
-      </el-button-group>
+      <ViewModeMenu class="tb-icon-btn" />
       <el-button
-        class="detail-toggle"
+        class="tb-icon-btn detail-toggle"
         :class="{ on: detailMode === 'pane' }"
         :icon="InfoFilled"
         :title="canPin ? (ui.detailPinned ? '收起右侧详情' : '在右侧显示详情') : '详情与历史'"
@@ -1296,22 +1280,7 @@ function onSelMoreSelect(key: string) {
       <el-button type="primary" :icon="Upload" @click="onPickFiles">上传</el-button>
       <el-button :icon="FolderAdd" title="新建" @click="newSheetVisible = true">新建</el-button>
       <el-button v-if="fetchEnabled" :icon="Link" title="离线下载" aria-label="离线下载" @click="fetchDialogVisible = true" />
-      <el-dropdown trigger="click" @command="onViewCommand">
-        <el-button :icon="ui.viewMode === 'grid' ? Grid : List" title="显示方式" aria-label="显示方式" />
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="view:list" :icon="List">
-              <span class="more-label">列表</span><el-icon v-if="ui.viewMode === 'list'" class="dd-check"><Check /></el-icon>
-            </el-dropdown-item>
-            <el-dropdown-item command="view:grid" :icon="Grid">
-              <span class="more-label">网格</span><el-icon v-if="ui.viewMode === 'grid'" class="dd-check"><Check /></el-icon>
-            </el-dropdown-item>
-            <el-dropdown-item v-for="([d, label], i) in densityOptions" :key="d" :command="`density:${d}`" :divided="i === 0">
-              <span class="more-label">{{ label }}</span><el-icon v-if="ui.density === d" class="dd-check"><Check /></el-icon>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <ViewModeMenu />
       <el-button
         :icon="Check"
         :type="ui.selectionMode ? 'primary' : undefined"
@@ -1530,6 +1499,20 @@ function onSelMoreSelect(key: string) {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+/* 放进顶栏时:数量紧跟在标题后面,不推到最右;顶栏本身已经给了高度 */
+.drive-head.in-appbar {
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  margin-bottom: 0;
+}
+.drive-head.in-appbar .crumbs {
+  flex: 0 1 auto;
+}
+.drive-head.in-appbar .folder-meta {
+  padding-top: 3px;
+}
 .toolbar {
   display: flex;
   align-items: center;
@@ -1537,6 +1520,10 @@ function onSelMoreSelect(key: string) {
   height: 36px;
   margin-bottom: 8px;
   container-type: inline-size;
+}
+/* 助手浮在右边时让开它(变量由 AppShell 给),右边的排序、显示、详情不被盖住 */
+.drive.desktop .toolbar {
+  padding-right: var(--gp-assistant-inset, 0px);
 }
 .tb-group {
   display: flex;
@@ -1546,6 +1533,31 @@ function onSelMoreSelect(key: string) {
 }
 .tb-view {
   gap: 2px;
+}
+/* 除了实心的「上传」,别的按钮平时不画边框、字重轻一点;悬停、键盘焦点时才显出来 */
+.toolbar .quiet :deep(.el-button:not(.el-button--primary)) {
+  --el-button-border-color: transparent;
+  --el-button-bg-color: transparent;
+  --el-button-hover-border-color: transparent;
+  --el-button-hover-bg-color: var(--gp-panel);
+  --el-button-active-border-color: transparent;
+  --el-button-active-bg-color: var(--gp-panel-2);
+  --el-button-disabled-border-color: transparent;
+  --el-button-disabled-bg-color: transparent;
+  font-weight: 500;
+}
+.toolbar .quiet :deep(.el-button:not(.el-button--primary):not(.danger-btn)) {
+  --el-button-text-color: var(--gp-ink-2);
+  --el-button-hover-text-color: var(--gp-ink);
+}
+/* 分体按钮的主体和 ▾ 之间留一道淡线,看得出是两个按钮 */
+.toolbar .quiet :deep(.el-button-group > .el-button:not(.el-button--primary) + .el-button) {
+  border-left-color: var(--gp-line);
+}
+.toolbar :deep(.tb-icon-btn) {
+  width: 32px;
+  padding: 0;
+  font-size: 16px;
 }
 .toolbar :deep(.el-button-group) {
   display: inline-flex;
@@ -1637,21 +1649,9 @@ function onSelMoreSelect(key: string) {
   --el-button-hover-border-color: var(--el-color-danger-light-5);
   --el-button-hover-bg-color: var(--el-color-danger-light-9);
 }
-.sort-btn {
-  color: var(--gp-ink-2);
-  padding: 0 8px;
-}
-.view-toggle :deep(.el-button) {
-  padding: 0 9px;
-}
-.detail-toggle {
-  width: 32px;
-  margin-left: 4px;
-  padding: 0;
-}
-.detail-toggle.on {
-  background: var(--gp-panel-2);
-  color: var(--gp-ink);
+.toolbar .quiet :deep(.detail-toggle.on) {
+  --el-button-bg-color: var(--gp-panel-2);
+  --el-button-text-color: var(--gp-ink);
 }
 .empty-icon {
   color: var(--el-border-color-darker);

@@ -2,6 +2,22 @@
  * 文件页「标题 + 工具栏 + 右侧详情」的几条布局规则,做成纯函数好测。
  */
 
+import { parseDensity, type Density } from '@/components/nodes/nodeDisplay'
+
+/** 「显示方式」下拉的命令:view:list / view:grid / density:compact…;认不出的什么都不改 */
+export function viewCommand(cmd: string): { view?: 'list' | 'grid'; density?: Density } {
+  const [kind, value] = cmd.split(':')
+  if (kind === 'view' && (value === 'list' || value === 'grid')) return { view: value }
+  if (kind === 'density' && parseDensity(value) === value) return { density: value as Density }
+  return {}
+}
+
+/** 排序按钮只有图标,名字和提示里写清楚现在怎么排 */
+export function sortLabel(key: 'NAME' | 'SIZE' | 'UPDATED_AT', desc: boolean): string {
+  const name = { NAME: '名称', SIZE: '大小', UPDATED_AT: '修改时间' }[key]
+  return `排序:按${name}${desc ? '降序' : '升序'}`
+}
+
 /**
  * 面包屑太长时把中间几级折进「…」:根(我的文件)永远在,末尾留 [keepTail] 级。
  * [chain] 不含根;总级数不超过 [max] 时一级都不折。

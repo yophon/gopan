@@ -22,6 +22,7 @@ import { desktopWindow } from '@/desktop/bridge'
 import { assistantOpen, toggleAssistant } from '@/assistant/state'
 import { quickNoteOpen, useQuickNoteShortcut } from '@/composables/quickNote'
 import { isSearchShortcut } from '@/utils/globalSearch'
+import { appbarTitleClaims, appbarTitleEl } from '@/composables/appbarTitle'
 
 // 弹窗 / 抽屉第一次打开时才加载(连同它们用到的表格、表单、标签页这些组件),之后一直挂着,关的动画照常。
 // 上传抽屉要轮询后台任务、迷你播放条持有全站唯一的 <audio>,这两个照旧常驻
@@ -67,6 +68,11 @@ watch(() => route.fullPath, () => (navOpen.value = false))
 
 const searchBar = ref<{ focus: () => void } | null>(null)
 const mobileSearchOpen = ref(false)
+
+/** 顶栏左边的标题位:文件页把面包屑放进来(见 composables/appbarTitle) */
+function setTitleEl(el: unknown) {
+  appbarTitleEl.value = el instanceof HTMLElement ? el : null
+}
 watch(
   () => route.path,
   (path) => (mobileSearchOpen.value = path === '/search'),
@@ -169,10 +175,19 @@ async function onLogout() {
       />
     </el-aside>
 
-    <el-container class="body" :class="{ 'with-assistant': assistantOpen && roomForAssistant && !isMobile && !embed }" direction="vertical">
+    <el-container
+      class="body"
+      :class="{
+        'with-assistant': assistantOpen && roomForAssistant && !isMobile && !embed,
+        'assistant-float': assistantOpen && !roomForAssistant && !isMobile && !embed,
+      }"
+      direction="vertical"
+    >
       <!-- 桌面顶栏:左边统一搜索,右边助手、通知;一条栏把全站入口收齐,不另占一行 -->
-      <header v-if="!isMobile && !embed" class="appbar">
-        <GlobalSearchBar ref="searchBar" />
+      <!-- 页面把标题放进左边的标题位时(文件页),排成「标题 … 搜索 助手 通知」;别的页面照旧搜索在左 -->
+      <header v-if="!isMobile && !embed" class="appbar" :class="{ 'has-title': appbarTitleClaims > 0 }">
+        <div :ref="setTitleEl" class="appbar-title" />
+        <GlobalSearchBar ref="searchBar" class="appbar-search" />
         <span class="appbar-spacer" />
         <el-button
           text
@@ -279,6 +294,10 @@ async function onLogout() {
 .body.with-assistant {
   margin-right: 420px;
 }
+/* 窗口不够宽、助手浮在内容上面时:告诉页面右边被盖住多少,文件页的顶栏和工具栏让开这一块 */
+.body.assistant-float {
+  --gp-assistant-inset: 420px;
+}
 /* ---------- 桌面顶栏:48px,和侧栏品牌行对齐 ---------- */
 .appbar {
   display: flex;
@@ -293,6 +312,37 @@ async function onLogout() {
 .appbar-spacer {
   flex: 1;
   min-width: 8px;
+}
+/* 标题位:平时不占地方;文件页放进面包屑后占满左边,搜索收到右边、挨着助手和通知 */
+.appbar-title {
+  display: none;
+}
+.appbar.has-title {
+  /* 标题和下面的工具栏是一组,中间不画线 */
+  border-bottom-color: transparent;
+  padding-right: calc(14px + var(--gp-assistant-inset, 0px));
+}
+.appbar.has-title .appbar-title {
+  display: flex;
+  /* 标题不跟着缩,先缩搜索框;标题最多占到「给搜索框留 168px、给右边两个按钮留位置」为止,再长就在面包屑里省略 */
+  flex: 1 0 auto;
+  max-width: calc(100% - 270px);
+  margin-right: 16px;
+  align-items: center;
+  min-width: 0;
+}
+.appbar.has-title .appbar-spacer {
+  display: none;
+}
+.appbar.has-title .appbar-search {
+  flex: 0 1 300px;
+  min-width: 168px;
+  margin: 0 6px 0 auto;
+  transition: flex-basis 0.18s var(--gp-ease);
+}
+/* 打字时宽一点,长关键词看得全 */
+.appbar.has-title .appbar-search.focused {
+  flex-basis: 400px;
 }
 .appbar-btn {
   width: 34px;
