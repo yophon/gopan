@@ -13,7 +13,10 @@
  * All memory tools are low risk: saving needs no approval (user ruling, P32).
  * tau-original: pi has no model-writable memory (D36).
  */
+// P77b: ctx.ui (and ctx.isProjectTrusted) are typed by the host-ext declaration merge (types only).
 import { utf8ByteLength } from "@yophon/tau-kernel";
+/** P78 (D78): commands are a host's (@yophon/tau-host-ext's CommandHostApi); a host without them gets none. */
+const commandsOf = (api) => api;
 /** What the prompt loads of USER.md and MEMORY.md, whichever comes first (Claude Code: 200 lines or 25KB). */
 export const MEMORY_LOAD_LIMITS = { lines: 200, bytes: 25 * 1024 };
 const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -276,7 +279,8 @@ export function createMemoryExtension(options) {
                     return failureText(error);
                 }
             },
-        }, { risk: "low" });
+            risk: "low",
+        });
         api.registerTool({
             name: "memory_edit",
             description: "Change or remove an entry in long-term memory: old must appear exactly once in that file; new replaces it, an empty new removes it.",
@@ -308,7 +312,8 @@ export function createMemoryExtension(options) {
                     return failureText(error);
                 }
             },
-        }, { risk: "low" });
+            risk: "low",
+        });
         api.registerTool({
             name: "memory_read",
             description: "Read long-term memory as it is now: target user or project; for project, a topic reads that topic file and no topic lists the topics too.",
@@ -338,8 +343,9 @@ export function createMemoryExtension(options) {
                     return failureText(error);
                 }
             },
-        }, { risk: "low" });
-        api.registerCommand("remember", {
+            risk: "low",
+        });
+        commandsOf(api).registerCommand?.("remember", {
             description: "Save a fact to project memory; start it with ! for memory about you (#text and #!text in the TUI)",
             handler: async (args) => {
                 const scope = getScope();
@@ -364,7 +370,7 @@ export function createMemoryExtension(options) {
                 }
             },
         });
-        api.registerCommand("memory", {
+        commandsOf(api).registerCommand?.("memory", {
             description: "Show long-term memory; edit [user|project|<topic>] opens it in your editor, clear [user|project] empties it",
             getArgumentCompletions: (prefix) => [
                 { value: "edit", label: "edit", description: "open project memory in $VISUAL / $EDITOR" },

@@ -8,8 +8,8 @@ import type { Tool, ToolResult, ToolUpdateStream } from "./tools.js";
  */
 export declare const NESTED_CALL_LIMITS: {
     readonly maxCalls: 256;
-    readonly maxArgumentBytesPerCall: number;
-    readonly maxArgumentBytesTotal: number;
+    readonly maxArgumentBytesPerCall: 8192;
+    readonly maxArgumentBytesTotal: 32768;
     readonly maxErrorChars: 500;
 };
 /** What a nested call returns (pi AgentToolCallOutcome). */
@@ -57,14 +57,34 @@ export interface NestedToolCallHost {
         durationMs?: number;
     }>;
 }
+/** Calls below one model-issued call share its recorder. */
+interface CallScope {
+    recorder: NestedCallRecorder;
+    nextId: number;
+    /** Set inside a call that holds the exclusive queue, so its own nested calls do not wait on it. */
+    holdsQueue: boolean;
+}
+/**
+ * The nested-call records of one agent, by the id of the calling tool call (P94). The runner writes
+ * them, the commit of a model-issued call's result takes them: both get this store when the agent is
+ * built, so neither needs the other.
+ */
+export declare class NestedCallRecords {
+    /** Scopes by the id of the calling tool call. */
+    readonly scopes: Map<string, CallScope>;
+    /** Remove and return the record of the nested calls a model-issued call made. */
+    take(toolCallId: string): NestedCallSummary | undefined;
+    clear(): void;
+}
+/** P110: only tool-capable executions bring the recorder and nested-call scheduler into the bundle. */
+export declare function createNestedCalls(host: NestedToolCallHost): NestedToolCallRunner;
 /** Runs nested calls and keeps their record per model-issued call (pi NestedToolCallRunner). */
 export declare class NestedToolCallRunner {
     private readonly host;
-    /** Scopes by the id of the calling tool call. */
-    private readonly scopes;
+    private readonly records;
     /** Serializes nested calls that must not run concurrently. */
     private queueTail;
-    constructor(host: NestedToolCallHost);
+    constructor(host: NestedToolCallHost, records?: NestedCallRecords);
     /**
      * Run `name` on behalf of the call `callerId`; the nested call gets the id
      * `<callerId>/<n>`. Never rejects for tool failures: they come back as `isError`.
@@ -76,3 +96,4 @@ export declare class NestedToolCallRunner {
     takeRecord(toolCallId: string): NestedCallSummary | undefined;
     clear(): void;
 }
+export {};

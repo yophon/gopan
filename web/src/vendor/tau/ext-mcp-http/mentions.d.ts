@@ -1,4 +1,5 @@
-import type { AutocompleteItem, AutocompleteProvider, TauAbortSignal } from "@yophon/tau-kernel";
+import type { AutocompleteItem, AutocompleteProvider } from "@yophon/tau-host-ext";
+import type { TauAbortSignal } from "@yophon/tau-kernel";
 import type { McpResource } from "./client.js";
 export interface MentionResource {
     server: string;

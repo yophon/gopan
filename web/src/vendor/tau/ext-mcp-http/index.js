@@ -10,7 +10,7 @@ export { createMentionProvider, findMentions, MENTION_LIMIT, mentionBlock, menti
 export { createMcpToolName, MAX_TOOL_NAME_LENGTH, mcpNamespace, sha256Hex } from "./naming.js";
 export { mcpPromptCommandName, promptArguments, promptCommandDescription, promptMessageContent, promptUsage, } from "./prompts.js";
 export { createMcpResourceTools, isMcpAppResource, LIST_MCP_RESOURCE_TEMPLATES_TOOL, LIST_MCP_RESOURCES_TOOL, READ_MCP_RESOURCE_TOOL, RESOURCE_TOOL_NAMES, } from "./resources.js";
-export { convertMcpResult, limitMcpContent, MCP_OUTPUT_MAX_BYTES, toModelContent, } from "./result.js";
+export { convertMcpResult, limitMcpContent, limitToolText, MCP_OUTPUT_MAX_BYTES, toModelContent, truncateMiddle, } from "./result.js";
 export { createMcpServers, declaredToolRisk, progressLine, WAIT_FOR_MCP_SERVERS_TOOL, } from "./servers.js";
 export { TransportEvents, } from "./transport.js";
 const CLIENT_INFO = { name: "tau-ext-mcp-http", version: "0.4.0" };

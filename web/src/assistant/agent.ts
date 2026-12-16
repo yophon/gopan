@@ -4,23 +4,28 @@ import {
   SessionRecorder,
   defaultPlatform,
   restoreSession,
-  type ApprovalRequest,
   type ChatTransport,
+  type Extension,
   type Platform,
   type PlatformFetch,
   type PlatformRequestInit,
-  type ToolPolicy,
 } from '@yophon/tau-kernel'
+import { createCompaction } from '@yophon/tau-ext-compaction'
 import { createHttpMcpExtension } from '@yophon/tau-ext-mcp-http'
 import { createMemoryExtension, type MemoryStore } from '@yophon/tau-ext-memory'
-import { createAnthropicTransport } from '@yophon/tau-ext-provider-anthropic'
-import { createGoogleTransport } from '@yophon/tau-ext-provider-google'
-import { createOpenAIResponsesTransport } from '@yophon/tau-ext-provider-openai-responses'
+import { createRetry } from '@yophon/tau-ext-retry'
+import { createToolPermissions, type ApprovalHandler, type ApprovalRequest, type ToolPolicy } from '@yophon/tau-permissions'
+import {
+  createAnthropicTransport,
+  createGoogleTransport,
+  createOpenAICompatTransport,
+  createOpenAIResponsesTransport,
+} from '@yophon/tau-providers'
 
 import { FILE_TOOL_METAS, fileTools } from './files'
 import { tauModelConfig, type ModelInfo, type TauModelConfig } from './models'
 import { GopanFs, mcpCaller } from './gopan-fs'
-import { decide, MCP_SERVER, scopePermissions, toolMetas, type AccessGroup, type ToolMeta } from './policy'
+import { decide, MCP_SERVER, scopePermissions, toolMetas, type AccessGroup, type Permission, type ToolMeta } from './policy'
 
 /** 长期记忆的三个工具(tau 的 ext-memory,doc/38):不碰网盘,不弹确认 */
 export const MEMORY_TOOL_METAS: ToolMeta[] = ['memory_write', 'memory_edit', 'memory_read'].map((name) => ({
@@ -44,6 +49,7 @@ import type { GopanSessionStore } from './session'
  * - 工具:ext-mcp-http 连同源的 /mcp,带登录凭证、对话 id 与这一轮的批次 id(同一轮的改动合成一批撤回);
  *   读写文件用 tau 自带的 read / write / edit,底下的 GopanFs 走同一条 /mcp(doc/35)。
  * - 问不问:tau 的 ToolPolicy 判,规则来自服务端存的权限;要问时 onApproval 交给面板弹确认卡。
+ * - 压缩、审批、重试在 tau 里是扩展,不装就没有(不报错):装法见 assistantExtensions。
  */
 
 export type ProviderKind = 'OPENAI' | 'ANTHROPIC' | 'GOOGLE' | 'OPENAI_RESPONSES'
@@ -144,7 +150,7 @@ function gopanFetch(origin: string, base: PlatformFetch, deps: AssistantDeps, ex
   }
 }
 
-function transportFor(o: AssistantOptions, baseUrl: string, apiKey: string, platform: Platform, mc: TauModelConfig): ChatTransport | undefined {
+function transportFor(o: AssistantOptions, baseUrl: string, apiKey: string, platform: Platform, mc: TauModelConfig): ChatTransport {
   const common = { model: o.model, baseUrl, apiKey, provider: o.provider.name }
   // 看不了图的模型:图换成一句文字说明(Anthropic 的传输没有这一项,它家的模型都能看图)
   const input = mc.input ? { input: mc.input } : {}
@@ -157,8 +163,51 @@ function transportFor(o: AssistantOptions, baseUrl: string, apiKey: string, plat
     case 'OPENAI_RESPONSES':
       return createOpenAIResponsesTransport({ ...common, ...input }, platform)
     default:
-      return undefined // OpenAI 兼容:内核自带
+      // OpenAI 兼容。转发时不带 key(服务端换真 key),桌面端直连时给占位,外壳不转认证头
+      return createOpenAICompatTransport({ ...common, apiKey: o.mode === 'proxy' || o.provider.site ? undefined : apiKey, ...input }, platform)
   }
+}
+
+/**
+ * 权限判断和确认卡交给 tau 的审批扩展:policy 说问的走 ask(面板弹确认卡),说拒绝的直接拒;
+ * 「这次对话都允许」记在 sessionAllowed 里,破坏性的不记。
+ */
+export function assistantApprovals(
+  metas: ReadonlyMap<string, ToolMeta>,
+  scopes: () => Map<string, Permission>,
+  onApproval: AssistantOptions['onApproval'],
+): { policy: ToolPolicy; ask: ApprovalHandler } {
+  const sessionAllowed = new Set<string>()
+  const policy: ToolPolicy = {
+    assess(call) {
+      const action = decide(metas.get(call.toolName), scopes(), sessionAllowed)
+      return { risk: action === 'allow' ? 'low' : 'medium', action, reason: action === 'deny' ? '这类操作在「MCP 访问 → 助手」里设成了拒绝' : undefined }
+    },
+    deniesTool(name) {
+      return decide(metas.get(name), scopes(), sessionAllowed) === 'deny'
+    },
+  }
+  const ask: ApprovalHandler = async (request) => {
+    const meta = metas.get(request.toolName)
+    const answer = await onApproval({ request, meta, canAllowSession: !meta?.destructive })
+    if (answer === 'session' && !meta?.destructive) sessionAllowed.add(request.toolName)
+    return answer !== 'deny'
+  }
+  return { policy, ask }
+}
+
+/**
+ * 扩展的顺序(tau 的处理器按注册顺序跑):压缩最前,gopan 自己的(MCP、记忆)居中,审批在它们之后,重试最后。
+ * 压缩一直装,和同步前的 tau 内核一样:知道上下文长度(Agent 的 model.contextWindow)时快满了先总结;
+ * 不知道时不按长度压,但模型报上下文超长时照样总结一次再重发。默认参数也一样:预留 16384、保留最近 20000 token。
+ */
+export function assistantExtensions(o: { own: readonly Extension[]; policy: ToolPolicy; ask: ApprovalHandler }): Extension[] {
+  return [
+    createCompaction().extension,
+    ...o.own,
+    createToolPermissions({ policy: o.policy, ask: o.ask }),
+    createRetry().extension,
+  ]
 }
 
 /** 直接问 /mcp 要工具列表(带 _meta 与标注),供权限判断与确认卡用 */
@@ -191,40 +240,25 @@ export async function createAssistant(o: AssistantOptions, deps: AssistantDeps):
   for (const m of [...FILE_TOOL_METAS, ...(o.memory ? MEMORY_TOOL_METAS : [])]) metas.set(m.name, m)
   const files = fileTools(new GopanFs(mcpCaller(o.origin, platform.fetch)))
   let scopes = scopePermissions(o.groups)
-  const sessionAllowed = new Set<string>()
-  const policy: ToolPolicy = {
-    assess(call) {
-      const action = decide(metas.get(call.toolName), scopes, sessionAllowed)
-      return { risk: action === 'allow' ? 'low' : 'medium', action, reason: action === 'deny' ? '这类操作在「MCP 访问 → 助手」里设成了拒绝' : undefined }
-    },
-    deniesTool(name) {
-      return decide(metas.get(name), scopes, sessionAllowed) === 'deny'
-    },
-  }
+  const { policy, ask } = assistantApprovals(metas, () => scopes, o.onApproval)
 
   const mcp = createHttpMcpExtension({
     servers: [{ name: MCP_SERVER, url: `${o.origin}/mcp`, riskFromAnnotations: true }],
     platform,
   })
-  const extensions = await ExtensionRegistry.load([
-    mcp.extension,
-    ...(o.memory ? [createMemoryExtension({ store: o.memory, getScope: () => MEMORY_SCOPE })] : []),
-  ])
+  // 模型资料(doc/40 四):上下文长度打开自动压缩,输出上限给总结请求,看不了图的不发图,默认思考档位
+  const mc = tauModelConfig(o.modelInfo)
+  const own = [mcp.extension, ...(o.memory ? [createMemoryExtension({ store: o.memory, getScope: () => MEMORY_SCOPE })] : [])]
+  const extensions = await ExtensionRegistry.load(assistantExtensions({ own, policy, ask }))
   await mcp.connect()
 
   const restored = await restoreSession(o.store)
   const session = await SessionRecorder.open(o.store)
-  // 模型资料(doc/40 四):上下文长度打开自动压缩,输出上限给总结请求,看不了图的不发图,默认思考档位
-  const mc = tauModelConfig(o.modelInfo)
   const agent = new Agent({
-    config: {
-      baseUrl,
-      apiKey: proxied ? undefined : apiKey,
-      model: o.model,
-      provider: o.provider.name,
+    model: {
+      id: o.model,
       ...(mc.contextWindow ? { contextWindow: mc.contextWindow } : {}),
       ...(mc.maxOutputTokens ? { maxOutputTokens: mc.maxOutputTokens } : {}),
-      ...(mc.input ? { input: mc.input } : {}),
     },
     transport: transportFor(o, baseUrl, apiKey, platform, mc),
     ...(mc.thinkingLevel ? { thinkingLevel: mc.thinkingLevel } : {}),
@@ -234,14 +268,6 @@ export async function createAssistant(o: AssistantOptions, deps: AssistantDeps):
     extensions,
     session,
     initialMessages: restored.messages,
-    permissionMode: 'supervised',
-    policy,
-    async onApproval(request) {
-      const meta = metas.get(request.toolName)
-      const answer = await o.onApproval({ request, meta, canAllowSession: !meta?.destructive })
-      if (answer === 'session' && !meta?.destructive) sessionAllowed.add(request.toolName)
-      return answer !== 'deny'
-    },
   })
   return {
     agent,

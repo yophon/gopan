@@ -1,4 +1,10 @@
+// MCP prompts as slash commands (P44, Claude Code's "Use MCP prompts as commands"):
+// each prompt is the command /mcp__<server>__<prompt>; the words after it fill the
+// prompt's arguments in order; prompts/get's messages become one user message.
+// Pure ES.
 import { toModelContent } from "./result.js";
+/** P78 (D78): commands are a host's (@yophon/tau-host-ext's CommandHostApi); a host without them gets none. */
+export const commandsOf = (api) => api;
 /**
  * The command name (Claude Code): characters of the server name outside A-Z, a-z,
  * 0-9, `_` and `-` become `_`. The prompt name is kept as the server declares it,
@@ -90,7 +96,7 @@ export function createPromptCommands(host) {
         const previous = new Set(server.prompts.keys());
         server.prompts = new Map(prompts.map((prompt) => [mcpPromptCommandName(server.config.name, prompt.name), prompt]));
         for (const [name, prompt] of server.prompts) {
-            target.registerCommand(name, {
+            commandsOf(target).registerCommand?.(name, {
                 description: promptCommandDescription(prompt),
                 source: "mcp",
                 handler: (args) => runPrompt(server, name, args),
@@ -99,7 +105,7 @@ export function createPromptCommands(host) {
         for (const name of previous) {
             if (server.prompts.has(name))
                 continue;
-            target.registerCommand(name, {
+            commandsOf(target).registerCommand?.(name, {
                 description: "MCP prompt no longer offered",
                 hidden: true,
                 handler: () => runPrompt(server, name, ""),

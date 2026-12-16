@@ -10,7 +10,7 @@ export { createMentionProvider, findMentions, MENTION_LIMIT, type MentionResourc
 export { createMcpToolName, MAX_TOOL_NAME_LENGTH, mcpNamespace, sha256Hex } from "./naming.js";
 export { mcpPromptCommandName, promptArguments, promptCommandDescription, promptMessageContent, promptUsage, } from "./prompts.js";
 export { createMcpResourceTools, isMcpAppResource, LIST_MCP_RESOURCE_TEMPLATES_TOOL, LIST_MCP_RESOURCES_TOOL, type McpResourceServer, type McpResourceToolsOptions, READ_MCP_RESOURCE_TOOL, RESOURCE_TOOL_NAMES, } from "./resources.js";
-export { convertMcpResult, limitMcpContent, MCP_OUTPUT_MAX_BYTES, type McpContentOptions, type McpModelContent, toModelContent, } from "./result.js";
+export { convertMcpResult, limitMcpContent, limitToolText, MCP_OUTPUT_MAX_BYTES, type McpContentOptions, type McpModelContent, toModelContent, truncateMiddle, } from "./result.js";
 export { createMcpServers, declaredToolRisk, type McpServerConfig, type McpServerStatus, type McpServersHandle, type McpServersOptions, progressLine, WAIT_FOR_MCP_SERVERS_TOOL, } from "./servers.js";
 export { type McpTransport, type McpTransportCloseListener, type McpTransportErrorListener, type McpTransportMessageListener, type McpTransportSendOptions, TransportEvents, } from "./transport.js";
 export interface HttpMcpServerConfig extends Pick<McpServerConfig, "name" | "headers" | "timeoutMs" | "riskFromAnnotations" | "exposure" | "toolExposure" | "description"> {

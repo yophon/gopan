@@ -1,7 +1,10 @@
+import type { CommandHostApi } from "@yophon/tau-host-ext/commands";
 import type { ExtensionAPI, ImageContent } from "@yophon/tau-kernel";
 import type { McpClient, McpGetPromptResult, McpPrompt } from "./client.js";
 import type { McpExposure } from "./exposure.js";
 import { type McpContentOptions } from "./result.js";
+/** P78 (D78): commands are a host's (@yophon/tau-host-ext's CommandHostApi); a host without them gets none. */
+export declare const commandsOf: (api: ExtensionAPI) => Partial<CommandHostApi>;
 /**
  * The command name (Claude Code): characters of the server name outside A-Z, a-z,
  * 0-9, `_` and `-` become `_`. The prompt name is kept as the server declares it,

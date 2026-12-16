@@ -1,15 +1,8 @@
 /**
  * Message shapes mirror pi's message model exactly (D13): content-block
  * arrays preserving interleaving order, pi's Usage/StopReason, message-level
- * timestamps. Wire-format conversion lives in openai.ts, not here.
+ * timestamps. Wire-format conversion lives in the transports (@yophon/tau-providers, P70), not here.
  */
-export function computeUsageCost(usage, pricing) {
-    const input = (usage.input / 1_000_000) * pricing.inputPerMTok;
-    const output = (usage.output / 1_000_000) * pricing.outputPerMTok;
-    const cacheRead = pricing.cacheReadPerMTok === undefined ? 0 : (usage.cacheRead / 1_000_000) * pricing.cacheReadPerMTok;
-    const cacheWrite = pricing.cacheWritePerMTok === undefined ? 0 : (usage.cacheWrite / 1_000_000) * pricing.cacheWritePerMTok;
-    return { input, output, cacheRead, cacheWrite, total: input + output + cacheRead + cacheWrite };
-}
 /** Text projection of user content — what input hooks, before_agent_start and renderers see. */
 export function userContentText(content) {
     if (typeof content === "string")

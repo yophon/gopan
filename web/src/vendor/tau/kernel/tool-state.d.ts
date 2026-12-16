@@ -2,7 +2,7 @@ import type { AgentInternals } from "./agent-internals.js";
 import type { AgentMessage } from "./messages.js";
 import { type Tool, type ToolInfo } from "./tools.js";
 /** What the tool set reads from its agent (live values; the agent passes getters). */
-export type ToolStateHost = Pick<AgentInternals, "activePath" | "baseTools" | "extensions" | "policy">;
+export type ToolStateHost = Pick<AgentInternals, "activePath" | "baseTools" | "extensions">;
 export declare class ToolState {
     private readonly host;
     constructor(host: ToolStateHost);
@@ -29,7 +29,7 @@ export declare class ToolState {
     private syncRegistrations;
     /**
      * The active tools (declared to the model, in registration order); `hidden` tools
-     * never are (pi), nor tools a whole-tool deny rule removes (Claude Code, P37a).
+     * never are (pi).
      */
     activeTools(): Map<string, Tool>;
     /** Names of the active tools, the ones declared to the model (pi getActiveTools). */
@@ -47,7 +47,7 @@ export declare class ToolState {
     /**
      * Set the active tools by name (pi setActiveTools): unknown and `hidden` tools are
      * ignored, and the change applies from the next request. Only registered tools can
-     * be activated, so a permission mode that never registered a tool keeps it out
+     * be activated, so a host that never registered a tool keeps it out
      * (D20). Deactivating any tool drops the names still pending from the transcript;
      * a change that only adds tools (tool_search loading some) keeps them (pi).
      */

@@ -1,8 +1,7 @@
 import type { ExtensionToolContext } from "./extensions.js";
 import type { ImageContent, JsonValue, TextContent, Usage } from "./messages.js";
-import type { JsonSchema, ToolDefinition } from "./openai.js";
 import type { TauAbortSignal } from "./platform.js";
-import type { RiskLevel } from "./policy.js";
+import type { JsonSchema, ToolDefinition } from "./transport.js";
 /**
  * What a tool returns — pi's AgentToolResult (P23b; was `{ output, isError }`).
  * `content` goes to the model as the tool result; `details` is kept on the
@@ -19,7 +18,7 @@ export interface ToolResult {
      * early only when every finalized result of the batch sets it (pi).
      */
     terminate?: boolean;
-    /** Usage of model calls the tool made itself (e.g. a subagent run); counted in session totals, not context (pi 0.81.0). */
+    /** Usage of model calls the tool made itself (e.g. an agent the tool ran); counted in session totals, not context (pi 0.81.0). */
     usage?: Usage;
     /**
      * Machine-readable result for tools that declare an `outputSchema` (pi 0.99.0). It
@@ -100,13 +99,11 @@ export interface ToolInfo {
 export type ToolUpdateStream = "stdout" | "stderr";
 /** Mirrors pi's ToolExecutionMode (agent/types.ts). */
 export type ToolExecutionMode = "sequential" | "parallel";
+/**
+ * A tool the agent can run. Packages may add fields by declaration merging (P75:
+ * @yophon/tau-permissions' `risk`); the kernel passes the object on as it is.
+ */
 export interface Tool extends ToolDefinition {
-    /**
-     * Self-declared risk consulted by the default policy for tools without
-     * built-in rules (extension tools default to medium when absent). Built-in
-     * tool names (read/write/edit/bash) are classified by the policy itself.
-     */
-    risk?: RiskLevel;
     /**
      * pi semantics: "sequential" means this tool must execute one at a time —
      * any such tool in a batch downgrades the whole batch to sequential
@@ -161,24 +158,6 @@ export declare function isActivatedOnRegistration(tool: Pick<Tool, "exposure" | 
 export declare function applyToolModifiers(base: readonly string[], entries: readonly string[]): string[];
 /** Tool information without `execute` (a copy: extensions cannot mutate the registered tool through it). */
 export declare function toToolInfo(tool: Tool, source: ToolInfo["source"]): ToolInfo;
-/**
- * Keep the start and the end of `content`, about half of `maxBytes` (UTF-8) each,
- * and replace the middle with a `…N chars truncated…` marker — pi's
- * truncateMiddle (Codex's format). Cuts only at character boundaries.
- */
-export declare function truncateMiddle(content: string, maxBytes: number): {
-    content: string;
-    truncated: boolean;
-    removedChars: number;
-    totalBytes: number;
-    totalLines: number;
-};
-/**
- * Model-facing text held to `maxBytes`, in pi's limitMcpContent format: a
- * warning header, the middle-truncated text, then `where` (the full output's
- * location, or why there is none). Untruncated text comes back as is.
- */
-export declare function limitToolText(text: string, maxBytes: number, where: (full: string) => string): string;
 /** A plain text result. */
 export declare function textResult(text: string, details?: JsonValue): ToolResult;
 export declare function errorResult(message: string): ToolResult;

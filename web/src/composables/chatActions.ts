@@ -168,9 +168,14 @@ export async function loadOrganizeSetup(): Promise<OrganizeSetup> {
 /**
  * 问一次模型,拿回它的文字。用 tau 的 Agent,但不给任何工具、不连 MCP、不记对话:
  * 模型想调工具也调不了,回答只当文字读。连接方式和助手一样按设备记(经服务器转发 / 直连)。
+ * 只装重试扩展(模型服务抖一下照样重发,和助手一样);压缩、审批对一问一答没有意义。
  */
 export async function askModel(choice: ModelChoice, system: string, prompt: string, signal?: AbortSignal): Promise<string> {
-  const { Agent, defaultPlatform } = await import('@yophon/tau-kernel')
+  const [{ Agent, ExtensionRegistry, defaultPlatform }, providers, { createRetry }] = await Promise.all([
+    import('@yophon/tau-kernel'),
+    import('@yophon/tau-providers'),
+    import('@yophon/tau-ext-retry'),
+  ])
   const { provider, model } = choice
   const proxied = provider.site || loadMode() === 'proxy'
   const base = defaultPlatform()
@@ -201,36 +206,27 @@ export async function askModel(choice: ModelChoice, system: string, prompt: stri
   const common = { model, baseUrl, apiKey, provider: provider.name }
   let transport
   switch (provider.kind) {
-    case 'ANTHROPIC': {
-      const { createAnthropicTransport } = await import('@yophon/tau-ext-provider-anthropic')
-      transport = createAnthropicTransport({ ...common, headers: proxied ? undefined : { 'anthropic-dangerous-direct-browser-access': 'true' } }, platform)
+    case 'ANTHROPIC':
+      transport = providers.createAnthropicTransport({ ...common, headers: proxied ? undefined : { 'anthropic-dangerous-direct-browser-access': 'true' } }, platform)
       break
-    }
-    case 'GOOGLE': {
-      const { createGoogleTransport } = await import('@yophon/tau-ext-provider-google')
-      transport = createGoogleTransport({ ...common, input: ['text'] }, platform)
+    case 'GOOGLE':
+      transport = providers.createGoogleTransport({ ...common, input: ['text'] }, platform)
       break
-    }
-    case 'OPENAI_RESPONSES': {
-      const { createOpenAIResponsesTransport } = await import('@yophon/tau-ext-provider-openai-responses')
-      transport = createOpenAIResponsesTransport({ ...common, input: ['text'] }, platform)
+    case 'OPENAI_RESPONSES':
+      transport = providers.createOpenAIResponsesTransport({ ...common, input: ['text'] }, platform)
       break
-    }
+    default:
+      // OpenAI 兼容:转发时不带 key(服务端换真 key)
+      transport = providers.createOpenAICompatTransport({ ...common, apiKey: proxied ? undefined : apiKey, input: ['text'] }, platform)
   }
   const agent = new Agent({
-    config: {
-      baseUrl,
-      apiKey: proxied ? undefined : apiKey,
-      model,
-      provider: provider.name,
-      input: ['text'],
-      ...(mc.maxOutputTokens ? { maxOutputTokens: mc.maxOutputTokens } : {}),
-    },
+    model: { id: model, ...(mc.maxOutputTokens ? { maxOutputTokens: mc.maxOutputTokens } : {}) },
     transport,
     ...(mc.thinkingLevel ? { thinkingLevel: mc.thinkingLevel } : {}),
     platform,
     systemPrompt: system,
     tools: [],
+    extensions: await ExtensionRegistry.load([createRetry().extension]),
     maxTurnsPerPrompt: 1,
   })
   let text = ''

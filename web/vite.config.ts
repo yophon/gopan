@@ -21,11 +21,17 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       // 助手的内核 tau:编译好放在 src/vendor/tau(doc/33 五,scripts/vendor-tau.mjs)
+      // 子路径写在包名前面:别名按前缀匹配,先写的先用。testing 只有测试引(脚本化的假模型)
+      '@yophon/tau-kernel/testing': fileURLToPath(new URL('./src/vendor/tau/kernel/testing.js', import.meta.url)),
       '@yophon/tau-kernel': fileURLToPath(new URL('./src/vendor/tau/kernel/index.js', import.meta.url)),
+      '@yophon/tau-host-ext': fileURLToPath(new URL('./src/vendor/tau/host-ext/index.js', import.meta.url)),
+      '@yophon/tau-providers': fileURLToPath(new URL('./src/vendor/tau/providers/index.js', import.meta.url)),
+      '@yophon/tau-tools': fileURLToPath(new URL('./src/vendor/tau/tools/index.js', import.meta.url)),
+      '@yophon/tau-sessions': fileURLToPath(new URL('./src/vendor/tau/sessions/index.js', import.meta.url)),
+      '@yophon/tau-permissions': fileURLToPath(new URL('./src/vendor/tau/permissions/index.js', import.meta.url)),
+      '@yophon/tau-ext-compaction': fileURLToPath(new URL('./src/vendor/tau/ext-compaction/index.js', import.meta.url)),
+      '@yophon/tau-ext-retry': fileURLToPath(new URL('./src/vendor/tau/ext-retry/index.js', import.meta.url)),
       '@yophon/tau-ext-mcp-http': fileURLToPath(new URL('./src/vendor/tau/ext-mcp-http/index.js', import.meta.url)),
-      '@yophon/tau-ext-provider-anthropic': fileURLToPath(new URL('./src/vendor/tau/ext-provider-anthropic/index.js', import.meta.url)),
-      '@yophon/tau-ext-provider-google': fileURLToPath(new URL('./src/vendor/tau/ext-provider-google/index.js', import.meta.url)),
-      '@yophon/tau-ext-provider-openai-responses': fileURLToPath(new URL('./src/vendor/tau/ext-provider-openai-responses/index.js', import.meta.url)),
       '@yophon/tau-ext-memory': fileURLToPath(new URL('./src/vendor/tau/ext-memory/index.js', import.meta.url)),
     },
   },

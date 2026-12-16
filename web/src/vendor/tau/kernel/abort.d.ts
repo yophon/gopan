@@ -12,9 +12,18 @@ export declare class AbortHandle {
     private aborted;
     private reason;
     private readonly listeners;
+    private readonly upstream;
     constructor();
     get isAborted(): boolean;
+    /**
+     * P114: every listener hears the abort. One that throws stops neither the others nor the caller —
+     * cancelling is how a run lets go of what it holds, and the caller still has a driver to close and
+     * results to record. The handle has no error sink to report to, so what a listener throws is
+     * dropped here (as a DOM AbortSignal keeps a listener's exception away from abort()).
+     */
     abort(reason?: unknown): void;
     /** Propagate aborts from an upstream (host) signal into this handle. */
     follow(upstream: TauAbortSignal | undefined): void;
+    /** Release upstream listeners when the operation ends without cancellation. */
+    unfollow(): void;
 }

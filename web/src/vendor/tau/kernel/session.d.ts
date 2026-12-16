@@ -1,27 +1,43 @@
-import type { FileSystem } from "./capabilities.js";
 import type { AgentMessage, AssistantMessage, CustomMessage, ImageContent, SystemMessage, TextContent, ToolResultMessage, Usage, UserMessage } from "./messages.js";
 import type { Platform } from "./platform.js";
 /**
- * Session persistence in pi's v3 JSONL format (coding-agent/docs/
- * session-format.md): a header line followed by tree entries linked via
- * id/parentId. Entry shapes follow pi 1.2.0. tau reads every pi entry type it
- * knows (model_change and thinking_level_change are kept as chain links but
- * not produced until P23) and skips unknown ones. Compatibility is one-way
- * (D13 addendum ②): tau reads pi sessions; pi need not resume tau's, which may
- * contain tau's `leaf` entries.
+ * Session entries: a tree linked via id/parentId, in the shapes of pi's v3
+ * session format (coding-agent/docs/session-format.md, pi 1.2.0) plus tau's
+ * `leaf` entries. The kernel keeps one SessionStore per agent: the in-memory
+ * store, recording and restoring. Which sessions a place has and the JSONL files
+ * they live in are the host's: @yophon/tau-sessions (P69, D69).
  */
-export interface SessionHeader {
-    type: "session";
-    version: 3;
-    id: string;
-    timestamp: string;
-    cwd: string;
-    parentSession?: string;
-}
 export interface SessionEntryBase {
     id: string;
     parentId: string | null;
     timestamp: string;
+}
+/**
+ * A `usage` entry to log (P73, Agent.appendUsage): what a request outside the conversation used.
+ * Counted in session totals, never in context.
+ */
+export interface UsageEntryInput {
+    /** Arbitrary usage category, e.g. "side_question". */
+    kind: string;
+    provider: string;
+    model: string;
+    usage: Usage;
+    note?: string;
+}
+/**
+ * What a `compaction` entry says (P74: Agent.appendCompaction):
+ * the summary that replaces the history before `firstKeptEntryId` in future context.
+ */
+export interface CompactionResult {
+    /** Summary text that replaces compacted history in future context. */
+    summary: string;
+    /** Entry id where retained history starts; must be on the current branch. */
+    firstKeptEntryId: string;
+    /** Estimated context tokens before compaction. */
+    tokensBefore: number;
+    /** Usage of the summarization call(s) (pi 0.81.0). */
+    usage?: Usage;
+    details?: unknown;
 }
 /** Content an append-only context edit may replace without changing message metadata (pi). */
 export type ContextEditableContent = UserMessage["content"] | AssistantMessage["content"] | ToolResultMessage["content"] | CustomMessage["content"];
@@ -109,7 +125,12 @@ export interface SessionMetadata {
     /** Message entries in the file, every branch included (pi SessionInfo.messageCount). */
     messageCount?: number;
 }
-/** Mirrors pi's SessionStorage (harness/types.ts), minus find/label (P5). */
+/**
+ * Mirrors pi's SessionStorage (harness/types.ts), minus find/label (P5). Entries are append-only and
+ * the agent's projection shares their messages, so a store does not change an entry it handed out
+ * (InMemorySessionStore deep-freezes them). A store that keeps them mutable stays correct, only slower:
+ * every request then copies them (P109, message-copy.ts).
+ */
 export interface SessionStore {
     getMetadata(): Promise<SessionMetadata>;
     getLeafId(): Promise<string | null>;
@@ -120,30 +141,6 @@ export interface SessionStore {
     getPathToRoot(leafId: string | null): Promise<SessionEntry[]>;
     getEntries(): Promise<SessionEntry[]>;
 }
-/** Options for a new session: an id, and the session it continues from (pi newSession's parentSession, P37b /handoff). */
-export interface CreateSessionOptions {
-    id?: string;
-    /** Source file path (JSONL) or source session id (in-memory), as fork() records it. */
-    parentSession?: string;
-}
-/** Mirrors pi's SessionRepo. */
-export interface SessionRepo {
-    create(options?: CreateSessionOptions): Promise<SessionStore>;
-    open(metadata: SessionMetadata): Promise<SessionStore>;
-    list(): Promise<SessionMetadata[]>;
-    delete(metadata: SessionMetadata): Promise<void>;
-    /** Copy a session (or a prefix of it) into a new independent session. */
-    fork(source: SessionMetadata, options?: ForkOptions): Promise<SessionStore>;
-}
-export interface ForkOptions {
-    /** Fork point; omitted = copy the whole session including all branches. */
-    entryId?: string;
-    /** "at" includes the target entry; "before" (default) requires a user message and cuts above it. */
-    position?: "before" | "at";
-    id?: string;
-}
-/** Entries a fork copies, verbatim from pi's getEntriesToFork (session/repo-utils.ts). */
-export declare function getEntriesToFork(store: SessionStore, options: ForkOptions): Promise<SessionEntry[]>;
 export declare class InMemorySessionStore implements SessionStore {
     private readonly metadata;
     private readonly tree;
@@ -158,39 +155,6 @@ export declare class InMemorySessionStore implements SessionStore {
     getPathToRoot(leafId: string | null): Promise<SessionEntry[]>;
     getEntries(): Promise<SessionEntry[]>;
 }
-export declare class InMemorySessionRepo implements SessionRepo {
-    private readonly platform;
-    private readonly cwd;
-    private readonly stores;
-    private readonly metadataById;
-    constructor(platform: Platform, cwd?: string);
-    create(options?: CreateSessionOptions): Promise<SessionStore>;
-    open(metadata: SessionMetadata): Promise<SessionStore>;
-    list(): Promise<SessionMetadata[]>;
-    delete(metadata: SessionMetadata): Promise<void>;
-    fork(source: SessionMetadata, options?: ForkOptions): Promise<SessionStore>;
-}
-/** Session directory naming mirrors pi: `--<cwd with / replaced by ->--`. */
-export declare function sessionDirSlug(cwd: string): string;
-export declare class JsonlSessionRepo implements SessionRepo {
-    private readonly fs;
-    private readonly platform;
-    private readonly sessionsDir;
-    private readonly cwd;
-    /** sessionsDir is the per-cwd directory (host composes root + sessionDirSlug(cwd)). */
-    constructor(fs: FileSystem, platform: Platform, sessionsDir: string, cwd: string);
-    private loadStore;
-    create(options?: CreateSessionOptions): Promise<SessionStore>;
-    open(metadata: SessionMetadata): Promise<SessionStore>;
-    list(): Promise<SessionMetadata[]>;
-    delete(metadata: SessionMetadata): Promise<void>;
-    /**
-     * Copy a session file into this directory and open the copy (pi importFromJsonl):
-     * a taken file name gets `-1`, `-2`, …; a file already in this directory opens in place.
-     */
-    importFile(sourcePath: string): Promise<SessionStore>;
-    fork(source: SessionMetadata, options?: ForkOptions): Promise<SessionStore>;
-}
 /**
  * Appends to a SessionStore, maintaining the parentId chain. Every entry is
  * JSON-cloned on the way in: the log holds exactly what a JSONL file would
@@ -199,13 +163,17 @@ export declare class JsonlSessionRepo implements SessionRepo {
 export declare class SessionRecorder {
     readonly store: SessionStore;
     private leafId;
+    private writes;
     private constructor();
     static open(store: SessionStore): Promise<SessionRecorder>;
     /** Recorder over a store whose leaf is already known (a fresh store: null). */
     static attach(store: SessionStore, leafId: string | null): SessionRecorder;
     get currentLeafId(): string | null;
+    /** Reserve the parent, write and advance the leaf as one operation per recorder. */
+    private enqueue;
     /** Append an entry at the current leaf and return it as stored. */
     append(draft: SessionEntryDraft): Promise<SessionEntry>;
+    private appendAtLeaf;
     recordCompaction(result: {
         summary: string;
         firstKeptEntryId: string;

@@ -1,4 +1,5 @@
-import { type TauAbortSignal, type UiCapability, type UiForm, type UiFormValue } from "@yophon/tau-kernel";
+import { type UiCapability, type UiForm, type UiFormValue } from "@yophon/tau-host-ext";
+import type { TauAbortSignal } from "@yophon/tau-kernel";
 /** What the client declares: both modes (MCP 2025-11-25). */
 export declare const ELICITATION_CAPABILITY: {
     readonly form: {};

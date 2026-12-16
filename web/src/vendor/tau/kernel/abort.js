@@ -15,6 +15,7 @@ export class AbortHandle {
     aborted = false;
     reason;
     listeners = new Set();
+    upstream = new Set();
     constructor() {
         const self = this;
         this.signal = {
@@ -38,23 +39,48 @@ export class AbortHandle {
     get isAborted() {
         return this.aborted;
     }
+    /**
+     * P114: every listener hears the abort. One that throws stops neither the others nor the caller —
+     * cancelling is how a run lets go of what it holds, and the caller still has a driver to close and
+     * results to record. The handle has no error sink to report to, so what a listener throws is
+     * dropped here (as a DOM AbortSignal keeps a listener's exception away from abort()).
+     */
     abort(reason) {
         if (this.aborted)
             return;
         this.aborted = true;
         this.reason = reason;
-        for (const listener of [...this.listeners])
-            listener();
-        this.listeners.clear();
+        try {
+            this.unfollow();
+        }
+        finally {
+            for (const listener of [...this.listeners]) {
+                try {
+                    listener();
+                }
+                catch {
+                    // A listener's own failure; see above.
+                }
+            }
+            this.listeners.clear();
+        }
     }
     /** Propagate aborts from an upstream (host) signal into this handle. */
     follow(upstream) {
-        if (!upstream)
+        if (!upstream || this.aborted)
             return;
         if (upstream.aborted) {
             this.abort(upstream.reason);
             return;
         }
-        upstream.addEventListener("abort", () => this.abort(upstream.reason), { once: true });
+        const propagate = () => this.abort(upstream.reason);
+        this.upstream.add(() => upstream.removeEventListener("abort", propagate));
+        upstream.addEventListener("abort", propagate, { once: true });
+    }
+    /** Release upstream listeners when the operation ends without cancellation. */
+    unfollow() {
+        for (const release of this.upstream)
+            release();
+        this.upstream.clear();
     }
 }

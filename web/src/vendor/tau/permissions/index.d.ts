@@ -1,0 +1,5 @@
+export { type ApprovalHandler, createPermissionVoter, createToolPermissions, inheritedApprovalGate, type PermissionVoter, permissionVote, type ToolPermissionsOptions, votePermission, } from "./extension.js";
+export { bashPatternMatches, canonicalPath, deniesWholeTool, EMPTY_PERMISSION_RULES, hostOf, matchPermissionRules, mergePermissionRules, type ParsedCommand, type PermissionRule, type PermissionRuleCall, type PermissionRuleKind, type PermissionRuleMatch, type PermissionRules, parsePermissionRule, parseShellCommand, powerShellPatternMatches, } from "./permission-rules.js";
+export { childPolicy, createDefaultPolicy, DEFAULT_PROTECTED_PATHS, type DefaultPolicyOptions, isInsideCwd, isPermissionPolicy, type PermissionMode, type PermissionPolicy, resolvePolicyAction, stricterMode, } from "./policy.js";
+export { canonicalPowerShellCommand, type ParsedPowerShellCommand, parsePowerShellCommand, } from "./powershell-command.js";
+export { ALLOW_ALL_POLICY, type ApprovalRequest, type PolicyAction, type PolicyDecision, type RiskLevel, type ToolPolicy, type ToolPolicyCall, } from "./types.js";

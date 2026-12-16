@@ -1,3 +1,7 @@
+// `@` mentions of MCP resources (P44, Claude Code's "Use MCP resources"): typing
+// `@` lists resources next to files (an autocomplete provider stacked on the
+// host's, pi ui.addAutocompleteProvider), and `@server:uri` in a message is read
+// and attached when it is sent. Pure ES.
 import { isMcpAppResource } from "./resources.js";
 /** Resource items listed at most for one `@` query; typing narrows them. */
 export const MENTION_LIMIT = 200;

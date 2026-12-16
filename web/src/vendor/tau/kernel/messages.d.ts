@@ -1,7 +1,7 @@
 /**
  * Message shapes mirror pi's message model exactly (D13): content-block
  * arrays preserving interleaving order, pi's Usage/StopReason, message-level
- * timestamps. Wire-format conversion lives in openai.ts, not here.
+ * timestamps. Wire-format conversion lives in the transports (@yophon/tau-providers, P70), not here.
  */
 /** JSON values (pi ai/types.ts): what tool arguments and details are limited to, so the log replays exactly. */
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | JsonObject;
@@ -61,7 +61,11 @@ export interface UsageCost {
     cacheWrite: number;
     total: number;
 }
-/** pi's Usage shape. cost stays zero unless the host injects ModelPricing (P14) — tau ships no pricing data (D2/D3). */
+/**
+ * pi's Usage shape. The kernel records and sums what it is given (P77a, D77a): `cost` is whatever the
+ * transport filled (@yophon/tau-providers' withPricing from host prices, D19-3), zero when nobody did —
+ * tau ships no pricing data (D2/D3).
+ */
 export interface Usage {
     input: number;
     output: number;
@@ -72,18 +76,6 @@ export interface Usage {
     totalTokens: number;
     cost: UsageCost;
 }
-/**
- * Optional host-supplied unit prices, USD per million tokens. tau never fabricates
- * prices: without this the cost stays zero ("unknown"). Cache prices default to
- * not counted at all (undercounting beats guessing — P14 user ruling).
- */
-export interface ModelPricing {
-    inputPerMTok: number;
-    outputPerMTok: number;
-    cacheReadPerMTok?: number;
-    cacheWritePerMTok?: number;
-}
-export declare function computeUsageCost(usage: Usage, pricing: ModelPricing): UsageCost;
 /** "pending" marks a streaming partial; the final message always carries one of the others (pi 0.83.0). */
 export type StopReason = "pending" | "stop" | "length" | "toolUse" | "error" | "aborted";
 /** What a host/extension hands to `Agent.prompt()`: plain text, or text + image blocks (P20: channel media). */
@@ -163,7 +155,7 @@ export interface ToolResultMessage {
     toolName: string;
     content: (TextContent | ImageContent)[];
     details?: JsonValue;
-    /** Usage of the tool execution itself (e.g. a subagent's LLM calls); not part of context accounting. */
+    /** Usage of the tool execution itself (e.g. the LLM calls of an agent the tool ran); not part of context accounting. */
     usage?: Usage;
     /** Calls this tool made to other tools (ctx.executeTool). Kept for the session record; not sent to the model. */
     nestedCalls?: NestedToolCalls;

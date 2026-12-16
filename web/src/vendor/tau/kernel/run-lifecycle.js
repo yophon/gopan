@@ -1,0 +1,235 @@
+// The agent's run lifecycle (P88 split it out of agent.ts): the AgentRun handle (P83, P85a), the
+// operation that holds the agent (prompt, resume, navigate) with its abort handle, and settlement —
+// agent_settled once the agent is idle, with runs its handlers start held until they returned
+// (pi 0.87.1 AgentSession settle; pi agent.ts subscribe for the handle's listener rules).
+// P108: the loop flag belongs to the run — enterLoop() only inside a prompt or resume, and releasing
+// the operation leaves the loop also when a driver threw or was stopped before exitLoop().
+import { AbortHandle } from "./abort.js";
+import { TauError, toError } from "./errors.js";
+function isThenable(value) {
+    return typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
+}
+/**
+ * Keep consuming independently of observers, without buffering a second transcript (P83).
+ * P85a: a listener that throws, or returns a promise that rejects, is removed and never stops
+ * the run or reaches another listener; the run does not wait for listeners. `done` settles after
+ * the run ended (also by throwing) and released its signal and listeners, and after every promise
+ * a listener returned has settled: it rejects with the run's error, else the first listener failure.
+ */
+export function startRun(open, signal) {
+    const handle = new AbortHandle();
+    handle.follow(signal);
+    const listeners = new Set();
+    const pending = new Set();
+    let observerError;
+    let closed = false;
+    const fail = (listener, error) => {
+        listeners.delete(listener);
+        observerError ??= toError(error);
+    };
+    const publish = (event) => {
+        for (const listener of [...listeners]) {
+            let returned;
+            try {
+                returned = listener(event);
+            }
+            catch (error) {
+                fail(listener, error);
+                continue;
+            }
+            if (!isThenable(returned))
+                continue;
+            const settled = Promise.resolve(returned).then(() => undefined, (error) => fail(listener, error));
+            pending.add(settled);
+            void settled.then(() => pending.delete(settled));
+        }
+    };
+    const done = (async () => {
+        let runFailed = false;
+        let runError;
+        try {
+            for await (const event of open(handle.signal))
+                publish(event);
+        }
+        catch (error) {
+            runFailed = true;
+            runError = error;
+        }
+        finally {
+            closed = true;
+            listeners.clear();
+            handle.unfollow();
+        }
+        // Also when the run threw. No listener is called after close, so nothing joins `pending`
+        // any more, and its promises never reject (`fail` handles that).
+        await Promise.all(pending);
+        if (runFailed)
+            throw runError;
+        if (observerError)
+            throw observerError;
+    })();
+    return {
+        done,
+        subscribe(listener) {
+            if (!closed)
+                listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+        abort(reason = "Aborted") {
+            if (!closed)
+                handle.abort(new TauError("aborted", reason));
+        },
+    };
+}
+/**
+ * Who holds the agent and how its runs end. One operation at a time; a second one throws
+ * TauError("busy") (D14: a programming error). A run that reached the turn loop settles —
+ * also when it threw or its consumer stopped early — and runs started meanwhile from
+ * agent_settled handlers start once those returned.
+ */
+export class RunLifecycle {
+    host;
+    current;
+    active;
+    streaming = false;
+    /** Whether the current run reached the turn loop (agent_settled fires only then). */
+    entered = false;
+    /** True while agent_settled handlers run; runs they start wait until all returned (pi 0.87.1). */
+    settling = false;
+    deferred = [];
+    constructor(host) {
+        this.host = host;
+    }
+    /** The operation holding the agent, if any. */
+    get operation() {
+        return this.current;
+    }
+    /** Abort signal of the operation in flight; undefined when idle. */
+    get signal() {
+        return this.active?.signal;
+    }
+    /**
+     * True only while the LLM turn loop is in flight — pi's isStreaming. Hooks that fire
+     * before the loop (input, before_agent_start) see false.
+     */
+    get looping() {
+        return this.streaming;
+    }
+    /** Abort whatever holds the agent; no-op when idle. */
+    abort(reason) {
+        this.active?.abort(new TauError("aborted", reason));
+    }
+    /** Claim the agent for one operation; a second one throws busy. */
+    claim(operation, signal) {
+        if (this.current !== undefined) {
+            throw new TauError("busy", `${operation}() while ${this.current} holds the agent`);
+        }
+        this.current = operation;
+        const handle = new AbortHandle();
+        handle.follow(signal);
+        this.active = handle;
+        return handle;
+    }
+    /** Release the agent; the host lands what waited for it. No loop outlives its operation (P108). */
+    release() {
+        this.current = undefined;
+        this.streaming = false;
+        this.active?.unfollow();
+        this.active = undefined;
+        this.host.released();
+    }
+    /** Start a run now, or once agent_settled handlers returned if they are running. */
+    startOrDefer(start) {
+        if (this.settling)
+            this.deferred.push(start);
+        else
+            start();
+    }
+    /** The turn loop starts: the run will settle. P108: only a prompt or resume has a loop. */
+    enterLoop() {
+        if (this.current !== "prompt" && this.current !== "resume") {
+            throw new TauError("invalid_state", `enterLoop() outside a prompt or resume (${this.current ?? "idle"})`);
+        }
+        this.streaming = true;
+        this.entered = true;
+    }
+    exitLoop() {
+        this.streaming = false;
+    }
+    /**
+     * One prompt or resume: hold the agent while `body` runs, release it, then settle when the
+     * run reached the loop. A run that threw (max_turns, a hook bug) or whose consumer stopped
+     * early still settles, without the consumer seeing agent_settled. P78a: a run that ended
+     * aborted settles as aborted also when the signal never fired (the provider said so). P108: it
+     * settles once, and leaves the loop on release also when the driver never called exitLoop().
+     * P114: a consumer that drops the generator before the run ended (break, return(), throw()) cancels
+     * the run first and closes the driver after — P83's early close, which so far cancelled only inside
+     * a tool batch. A model channel or tool that lets go only once it is cancelled no longer holds the
+     * consumer, and the run settles as aborted. A run that throws by itself is not cancelled, and a run
+     * started with startPrompt()/startResume() has no consumer to drop it (unsubscribing is not one).
+     */
+    async *run(operation, signal, body) {
+        const handle = this.claim(operation, signal);
+        this.entered = false;
+        let finished = false;
+        let outcome;
+        try {
+            const driver = body(handle.signal);
+            // Not yield*: that closes the driver before this generator learns its consumer left.
+            let dropped = false;
+            try {
+                for (let step = await driver.next();; step = await driver.next()) {
+                    if (step.done) {
+                        outcome = step.value;
+                        break;
+                    }
+                    dropped = true;
+                    yield step.value;
+                    dropped = false;
+                }
+            }
+            finally {
+                if (dropped) {
+                    try {
+                        handle.abort(new TauError("aborted", "The run's consumer stopped iterating"));
+                    }
+                    finally {
+                        // Closing the driver records the batch in flight (P83), whatever cancelling threw.
+                        await driver.return(undefined);
+                    }
+                }
+            }
+            finished = true;
+        }
+        finally {
+            this.release();
+            if (!finished && this.entered) {
+                for await (const _event of this.settle(handle.signal.aborted)) {
+                    // The original consumer is gone. Settlement still releases deferred starts.
+                }
+            }
+        }
+        if (this.entered)
+            yield* this.settle(handle.signal.aborted || outcome === "aborted");
+    }
+    /** agent_settled once the agent is idle; runs started from its handlers go to the host afterwards. */
+    async *settle(aborted) {
+        try {
+            this.entered = false;
+            this.settling = true;
+            try {
+                await this.host.extensions?.notifyAgentSettled(aborted, this.host.extensionContext());
+            }
+            finally {
+                this.settling = false;
+            }
+            yield { type: "agent_settled", aborted };
+        }
+        finally {
+            for (const start of this.deferred.splice(0))
+                start();
+        }
+    }
+}

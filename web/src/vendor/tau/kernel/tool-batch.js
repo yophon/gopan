@@ -1,19 +1,34 @@
 import { toError } from "./errors.js";
-import { normalizeToolResultImages } from "./tool-result-images.js";
+import { normalizeToolOutcome } from "./tool-outcome.js";
+import { CallTimeout, ProgressRelay, pushBounded, ToolSlots, validateScheduling, } from "./tool-scheduling.js";
 import { errorResult, hasToolSchema, validateToolArgs, } from "./tools.js";
 /**
  * Tool batch execution, split out of the agent loop (P23b). Structure mirrors
  * pi agent-loop.ts executeToolCalls: a serial preflight per call (tool_call
- * hook, argument validation, policy and approval, tool_execution_start), then
+ * hook, argument validation, before_tool_execution hook, tool_execution_start), then
  * sequential or concurrent execution, then tool_result hooks; the agent commits
  * each result through `host.commit` in source order.
+ *
+ * P84 adds host scheduling (ToolScheduling) on top of that structure without moving
+ * any hook: a concurrency cap and resource keys gate when a prepared call of a parallel
+ * batch starts executing (pi starts them all at once), a cooperative timeout aborts a
+ * call's own signal through Platform.sleep, and a cap bounds the unread progress backlog
+ * (P85a: the progress hooks too). Nothing here can stop arbitrary JavaScript: a timed-out
+ * or aborted call keeps its slot and key until its execute settles. The primitives live
+ * in tool-scheduling.ts (P88).
+ *
+ * P98 (docs/archive/2026-12-15/microkernel.md §5; DSH dsh-tools pipeline.ts runs policy, then guards, then re-checks):
+ * rewrite → validate and fix (a frozen JSON copy) → guards and the permission step → re-check
+ * the abort → execute a copy → tool_result → commit in source order. A rewrite or guard that throws,
+ * rejects or returns something invalid fails only its own call, as an error result it never ran
+ * past; the execution notifications stay observational (reported, with or without an error sink).
  */
 /**
  * FIFO lock held for a tool call's whole preflight — tool_call hooks, validation,
- * policy, approval, tool_execution_start — never across execution. One lock serves
- * an agent tree (the root agent's, shared with subagents), so nested calls from a
- * script's Promise.all and parallel subagents never prompt for approval at once
- * (D22-2: hooks and approvals run one at a time).
+ * before_tool_execution hooks, tool_execution_start — never across execution. The hooks of
+ * nested calls from a script's Promise.all never run at once (one that asks the user never
+ * opens two prompts), nor do those of agents a host gives the same lock
+ * (AgentOptions.preflightLock; D22-2, P75: the hooks run one call at a time).
  */
 export class PreflightLock {
     tail = Promise.resolve();
@@ -34,8 +49,10 @@ export class PreflightLock {
 }
 export class ToolBatchRunner {
     host;
+    scheduling;
     constructor(host) {
         this.host = host;
+        this.scheduling = validateScheduling(host.scheduling, host.platform);
     }
     /** Sequential batch: the pre-P18 behavior — full hook chain, execute, result, one tool at a time. */
     async *runSequential(toolCalls, tools, ctx, signal, batch) {
@@ -44,20 +61,19 @@ export class ToolBatchRunner {
             const updates = [];
             let wakeUpdate;
             let executionDone = false;
+            const wake = () => {
+                wakeUpdate?.();
+                wakeUpdate = undefined;
+            };
             const execution = this.executeToolCall(toolCall, tools, ctx, signal, (update) => {
-                updates.push(update);
-                wakeUpdate?.();
-                wakeUpdate = undefined;
+                pushBounded(updates, update, this.scheduling?.maxPendingUpdates);
+                wake();
             });
-            execution.then(() => {
+            const done = () => {
                 executionDone = true;
-                wakeUpdate?.();
-                wakeUpdate = undefined;
-            }, () => {
-                executionDone = true;
-                wakeUpdate?.();
-                wakeUpdate = undefined;
-            });
+                wake();
+            };
+            execution.then(done, done);
             while (!executionDone || updates.length > 0) {
                 const update = updates.shift();
                 if (update) {
@@ -75,58 +91,73 @@ export class ToolBatchRunner {
     /**
      * Parallel batch (P18, structure mirrors pi executeToolCallsParallel):
      * phase 1 — preflight serially in source order (tool_call hook, validation,
-     * policy/approval, tool_execution_start; immediate outcomes settle here);
+     * before_tool_execution, tool_execution_start; immediate outcomes settle here);
      * phase 2 — execute prepared tools concurrently, tool_execution_end and
      * tool_update stream in completion/arrival order; phase 3 — tool results
      * commit to messages/session in assistant source order (stable wire order).
      * Deviation from pi: no break on abort mid-preflight — every tool call gets
      * a result (existing tau sequential semantics; tools observe the signal and
      * settle fast), keeping the wire's call/result pairing always complete.
+     * P84: with maxConcurrency or resourceKey, prepared calls start through ToolSlots;
+     * calls still waiting when the run aborts settle as aborted without executing.
      */
     async *runParallel(toolCalls, tools, ctx, signal, batch) {
         const preps = [];
         for (const toolCall of toolCalls) {
             yield { type: "tool_start", toolCall };
-            preps.push(await this.preflightToolCall(toolCall, tools, ctx, signal));
+            preps.push(await this.preflightToolCall(toolCall, tools, ctx, signal, undefined, true));
         }
-        const pump = [];
+        const pending = [];
+        const maxPendingUpdates = this.scheduling?.maxPendingUpdates;
         let wake;
-        const push = (item) => {
-            pump.push(item);
+        const wakeUp = () => {
             wake?.();
             wake = undefined;
         };
         const outcomes = new Array(preps.length);
         let running = 0;
+        const scheduled = this.scheduling?.maxConcurrency !== undefined || this.scheduling?.resourceKey !== undefined;
+        const slots = scheduled
+            ? new ToolSlots(this.scheduling?.maxConcurrency ?? Number.POSITIVE_INFINITY, signal)
+            : undefined;
         preps.forEach((prep, index) => {
             if (prep.kind === "immediate") {
                 outcomes[index] = prep.result;
                 return;
             }
             running++;
-            this.executePreparedToolCall(prep, ctx, signal, (update) => {
-                push({ kind: "update", toolCall: prep.toolCall, update });
-            }).then((result) => {
-                outcomes[index] = result;
-                running--;
-                push({ kind: "done" });
-            }, (cause) => {
-                outcomes[index] = errorResult(toError(cause).message);
-                running--;
-                push({ kind: "done" });
-            });
+            const execute = (release) => {
+                const finish = (outcome) => {
+                    outcomes[index] = outcome;
+                    // Released only after execute settled: a timed-out call keeps its slot and key until it exits.
+                    release?.();
+                    running--;
+                    // Not tied to the generator: an early-exited consumer still gets the listener released.
+                    if (running === 0)
+                        slots?.dispose();
+                    wakeUp();
+                };
+                this.executePreparedToolCall(prep, ctx, signal, (update) => {
+                    pushBounded(pending, { toolCall: prep.toolCall, update }, maxPendingUpdates);
+                    wakeUp();
+                }).then(finish, (cause) => finish(errorResult(toError(cause).message)));
+            };
+            if (slots)
+                slots.enqueue({ key: prep.resourceKey, start: execute, cancel: () => execute() });
+            else
+                execute();
         });
-        while (running > 0 || pump.length > 0) {
-            const item = pump.shift();
+        if (running === 0)
+            slots?.dispose();
+        while (running > 0 || pending.length > 0) {
+            const item = pending.shift();
             if (item) {
-                if (item.kind === "update") {
-                    yield {
-                        type: "tool_update",
-                        toolCall: item.toolCall,
-                        partialOutput: item.update.partialOutput,
-                        stream: item.update.stream,
-                    };
-                }
+                yield {
+                    type: "tool_update",
+                    toolCall: item.toolCall,
+                    partialOutput: item.update.partialOutput,
+                    stream: item.update.stream,
+                };
                 continue;
             }
             await new Promise((resolve) => {
@@ -145,7 +176,7 @@ export class ToolBatchRunner {
     }
     /**
      * A call another tool made (ctx.executeTool): the same preflight and execution as
-     * a model-issued call, with `parentToolCallId` on its events and approval request.
+     * a model-issued call, with `parentToolCallId` on its events.
      */
     async runNested(toolCall, tools, ctx, parentToolCallId, signal, onUpdate) {
         const prep = await this.preflightToolCall(toolCall, tools, ctx, signal, parentToolCallId);
@@ -155,20 +186,33 @@ export class ToolBatchRunner {
     }
     /**
      * Serial preflight of one tool call: tool_call hook (block/rewrite),
-     * argument validation, policy gate, approval, and — for calls that will
-     * execute — the tool_execution_start notification. Immediate outcomes
-     * (unknown tool, block, invalid args, deny) never see execution hooks.
+     * argument validation, before_tool_execution hook (block), and — for calls
+     * that will execute — the tool_execution_start notification. Immediate outcomes
+     * (unknown tool, block, invalid args) never see execution hooks.
      */
-    preflightToolCall(toolCall, tools, ctx, signal, parentToolCallId) {
-        return this.host.preflightLock.run(() => this.preflightLocked(toolCall, tools, ctx, signal, parentToolCallId));
+    preflightToolCall(toolCall, tools, ctx, signal, parentToolCallId, keyed = false) {
+        return this.host.preflightLock.run(async () => {
+            try {
+                return await this.preflightLocked(toolCall, tools, ctx, signal, parentToolCallId, keyed);
+            }
+            catch (cause) {
+                // P98: a preflight that fails fails its call, never the batch or the run, and never lets it run.
+                this.host.extensions?.reportError("tool_preflight", cause);
+                return {
+                    kind: "immediate",
+                    toolCall,
+                    result: errorResult(`Tool call failed before it ran: ${toError(cause).message}`),
+                };
+            }
+        });
     }
-    async preflightLocked(toolCall, tools, ctx, signal, parentToolCallId) {
+    async preflightLocked(toolCall, tools, ctx, signal, parentToolCallId, keyed) {
         const parent = parentToolCallId !== undefined ? { parentToolCallId } : {};
         const tool = tools.get(toolCall.name);
         if (!tool) {
             return { kind: "immediate", toolCall, result: errorResult(`Unknown tool: ${toolCall.name}`) };
         }
-        // Arguments that did not parse fail before hooks or approval see `{}` (pi 1.3 validateToolArguments).
+        // Arguments that did not parse fail before hooks see `{}` (pi 1.3 validateToolArguments).
         if (toolCall.argumentsError) {
             return {
                 kind: "immediate",
@@ -181,31 +225,48 @@ export class ToolBatchRunner {
         // Deep copy: a handler rewriting nested arguments in place must not reach the
         // logged assistant message (P22: the log is what the model saw).
         let args = JSON.parse(JSON.stringify(toolCall.arguments));
-        // An extension's say on the approval step (P35): skip it or force it.
-        let permission;
+        let call;
         if (this.host.extensions) {
-            const event = {
+            call = {
                 type: "tool_call",
                 toolCallId: toolCall.id,
                 toolName: toolCall.name,
                 input: args,
                 ...parent,
             };
-            const decision = await this.host.extensions.runToolCall(event, ctx);
+            let decision;
+            try {
+                decision = await this.host.extensions.runToolCall(call, ctx);
+            }
+            catch (cause) {
+                // P98: a rewrite or guard that throws, rejects or returns something invalid blocks its call.
+                this.host.extensions.reportError("tool_call", cause);
+                return {
+                    kind: "immediate",
+                    toolCall,
+                    result: errorResult(`Tool call blocked: a tool_call handler failed (${toError(cause).message})`),
+                };
+            }
             if (decision.blocked) {
                 const blocked = errorResult(`Tool call blocked: ${decision.reason ?? "blocked by extension"}`);
                 return { kind: "immediate", toolCall, result: decision.terminate ? { ...blocked, terminate: true } : blocked };
             }
-            args = event.input;
-            permission = decision.permission;
+            // P98: the rewritten arguments are fixed here — a plain JSON object, copied away from anything a
+            // handler still holds, so what the guards approve is what validation saw and the tool gets.
+            const rewritten = fixedArguments(call.input);
+            if (typeof rewritten === "string") {
+                this.host.extensions.reportError("tool_call", rewritten);
+                return { kind: "immediate", toolCall, result: errorResult(`Tool call blocked: ${rewritten}`) };
+            }
+            args = rewritten;
         }
         // Abort check (pi v0.80.3 prepareToolCall): once the run is aborted, no further
-        // call is validated, approved or started. The call still gets a result so the
+        // call is validated or started. The call still gets a result so the
         // wire's call/result pairing stays complete.
         if (signal?.aborted)
             return { kind: "immediate", toolCall, result: abortedResult() };
-        // Argument validation before the policy (P15): malformed calls fail fast
-        // so the model can self-correct, and policy rules never fire on junk.
+        // Argument validation before before_tool_execution (P15): malformed calls fail fast
+        // so the model can self-correct, and those hooks never see junk.
         // Preflight guard for schemaless tools that slipped past registration (a host
         // mutating extensions.tools directly): an error result keeps call/result paired.
         if (!hasToolSchema(tool)) {
@@ -223,213 +284,201 @@ export class ToolBatchRunner {
                 result: errorResult(`Invalid arguments for ${toolCall.name}: ${problems.join("; ")}`),
             };
         }
-        // Policy gate (P15): extensions ruled above, the static policy rules here.
-        // A denial is a normal error tool result — the loop continues and the
-        // model can change course; tool_execution_start never fires for it.
-        const policyDecision = this.host.policy.assess({
-            toolName: toolCall.name,
-            args,
-            declaredRisk: tool.risk,
-            toolCallId: toolCall.id,
-            ...(this.host.cwd !== undefined ? { cwd: this.host.cwd } : {}),
-        }, this.host.permissionMode);
-        const riskText = policyDecision.reason ?? `${policyDecision.risk}-risk tool call in ${this.host.permissionMode} mode`;
-        if (policyDecision.action === "deny") {
-            return { kind: "immediate", toolCall, result: errorResult(`Denied by policy: ${riskText}`) };
-        }
-        // A hook's "allow" skips risk-based approvals but not an ask rule (Claude Code, P37a).
-        const askRule = policyDecision.rule?.kind === "ask";
-        const ask = askRule || (permission === undefined ? policyDecision.action === "ask" : permission === "ask");
-        if (ask && this.host.permissionMode === "ci") {
-            // P53c (yo-agent's ci, Claude Code's dontAsk): nothing asks; what would ask is denied.
-            return {
-                kind: "immediate",
-                toolCall,
-                result: errorResult(`Denied by policy: approval required (${riskText}), and ci mode never asks`),
-            };
-        }
-        if (ask) {
-            const handler = this.host.onApproval ?? this.uiApprovalHandler();
-            if (!handler) {
-                return {
-                    kind: "immediate",
-                    toolCall,
-                    result: errorResult(`Denied by policy: approval required (${riskText}), but no approval handler is available`),
-                };
-            }
-            const request = {
-                toolCallId: toolCall.id,
-                toolName: toolCall.name,
-                args,
-                risk: policyDecision.risk,
-                reason: policyDecision.reason,
-                ...(policyDecision.rule ? { rule: policyDecision.rule } : {}),
-                ...(policyDecision.protectedPath ? { protectedPath: policyDecision.protectedPath } : {}),
-                ...parent,
-            };
-            let approved;
+        // P98: frozen from here on — guards, approval, the execution events, the resource key and the
+        // tool_result handlers all read this one value; the tool gets a copy of it (executePreparedToolCall).
+        args = deepFreeze(args);
+        // P75 (D75): the last word before a call runs, on its final, valid arguments — what a
+        // permission package decides on (pi's beforeToolCall). A block is a normal error tool
+        // result: the loop continues and the model can change course; tool_execution_start never
+        // fires for it, and it never carries terminate (D20).
+        if (this.host.extensions && call) {
+            let reason;
             try {
-                approved = await this.awaitApproval(handler, request, signal);
+                reason = await this.host.extensions.runBeforeToolExecution({
+                    type: "before_tool_execution",
+                    toolCallId: toolCall.id,
+                    toolName: toolCall.name,
+                    input: args,
+                    tool,
+                    call,
+                    ...parent,
+                    ...(signal ? { signal } : {}),
+                }, ctx);
+            }
+            catch (cause) {
+                // P98: guards and the permission step only ever restrict: a failing one denies its call.
+                this.host.extensions.reportError("before_tool_execution", cause);
+                reason = `Tool call blocked: a before_tool_execution handler failed (${toError(cause).message})`;
+            }
+            if (reason !== undefined)
+                return { kind: "immediate", toolCall, result: errorResult(reason) };
+            // P98: re-checked after the guards — an approval that resolved after the run was aborted does not start it.
+            if (signal?.aborted)
+                return { kind: "immediate", toolCall, result: abortedResult() };
+        }
+        // P84: the resource key comes from the final arguments; a failing key function fails
+        // this call like any other preflight rejection, before tool_execution_start.
+        let resourceKey;
+        const keyOf = keyed ? this.scheduling?.resourceKey : undefined;
+        if (keyOf) {
+            let key;
+            try {
+                key = keyOf(toolCall.name, args);
             }
             catch (cause) {
                 return {
                     kind: "immediate",
                     toolCall,
-                    result: errorResult(`Denied by policy: approval failed (${toError(cause).message})`),
+                    result: errorResult(`resourceKey failed for ${toolCall.name}: ${toError(cause).message}`),
                 };
             }
-            if (!approved) {
+            if (key !== undefined && key !== null && typeof key !== "string") {
                 return {
                     kind: "immediate",
                     toolCall,
-                    result: errorResult(`Denied by policy: approval declined (${riskText})`),
+                    result: errorResult(`resourceKey for ${toolCall.name} returned ${typeof key}; expected a string or undefined`),
                 };
             }
+            resourceKey = key ?? undefined;
         }
         await this.host.extensions?.notifyToolExecutionStart({ toolCallId: toolCall.id, toolName: toolCall.name, args, ...parent }, ctx);
-        return { kind: "prepared", toolCall, tool, args, ...parent };
+        return { kind: "prepared", toolCall, tool, args, ...parent, ...(resourceKey !== undefined ? { resourceKey } : {}) };
     }
     /** Execute a prepared tool call: updates stream, tool_execution_end, tool_result hook. */
     async executePreparedToolCall(prep, ctx, signal, onUpdate) {
         const { toolCall, tool, args } = prep;
         const parent = prep.parentToolCallId !== undefined ? { parentToolCallId: prep.parentToolCallId } : {};
-        const updateNotifications = [];
-        // Updates after execute settled are dropped, so none lands after tool_execution_end (pi acceptingUpdates).
-        let acceptingUpdates = true;
+        const extensions = this.host.extensions;
+        // P85a: hooks first, then the event; bounded by maxPendingUpdates. Closed once execute settled,
+        // so no update lands after tool_execution_end (pi acceptingUpdates).
+        const progress = new ProgressRelay(extensions
+            ? ({ partialOutput, stream }) => extensions.notifyToolExecutionUpdate({ toolCallId: toolCall.id, toolName: toolCall.name, args, partialOutput, stream, ...parent }, ctx)
+            : undefined, onUpdate, this.scheduling?.maxPendingUpdates);
         const emitUpdate = (partialOutput, stream) => {
-            if (!acceptingUpdates)
-                return;
-            if (this.host.extensions) {
-                const notification = this.host.extensions
-                    .notifyToolExecutionUpdate({ toolCallId: toolCall.id, toolName: toolCall.name, args, partialOutput, stream, ...parent }, ctx)
-                    .then(() => {
-                    onUpdate?.({ partialOutput, stream });
-                });
-                updateNotifications.push(notification);
-            }
-            else {
-                onUpdate?.({ partialOutput, stream });
-            }
+            progress.push({ partialOutput, stream });
         };
         let result;
         let durationMs;
         if (signal?.aborted) {
             // Prepared before the abort (e.g. while a later call of the parallel batch was
-            // waiting for approval): never start it, report it like any aborted call.
+            // waiting in a hook): never start it, report it like any aborted call.
             result = abortedResult();
         }
         else {
-            // durationMs covers tool.execute only: preflight and approval ran before (pi 1.1.0).
+            // P84: with a timeout the tool runs on its own signal, which follows the run's.
+            const timeoutMs = this.scheduling?.timeoutMs;
+            const timeoutMessage = `Tool ${toolCall.name} timed out after ${timeoutMs} ms`;
+            const timeout = timeoutMs !== undefined && typeof this.host.platform?.sleep === "function"
+                ? new CallTimeout(timeoutMs, timeoutMessage, signal, this.host.platform)
+                : undefined;
+            const callSignal = timeout ? timeout.signal : signal;
+            // durationMs covers tool.execute only: the preflight ran before (pi 1.1.0).
             const startedAt = Date.now();
             try {
-                result = await tool.execute(args, signal, emitUpdate, this.host.toolContext(ctx, toolCall.id, signal));
+                // P98: a copy of the fixed arguments: a tool that edits its own args cannot change what the hooks saw.
+                const own = JSON.parse(JSON.stringify(args));
+                result = await tool.execute(own, callSignal, emitUpdate, this.host.toolContext(ctx, toolCall.id, callSignal, tool));
             }
             catch (cause) {
                 result = errorResult(cause instanceof Error ? cause.message : String(cause));
             }
             durationMs = Math.max(0, Date.now() - startedAt);
+            // The tool exited; a timed-out call reports the timeout, whatever it returned afterwards.
+            if (timeout?.finish())
+                result = errorResult(timeoutMessage);
         }
-        acceptingUpdates = false;
-        await Promise.all(updateNotifications);
-        await this.host.extensions?.notifyToolExecutionEnd({
+        try {
+            await progress.close();
+        }
+        catch (error) {
+            // P92: a failing progress consumer (a nested caller's onUpdate) is reported; the result stands.
+            extensions?.reportError("tool_execution_update", error);
+        }
+        await extensions?.notifyToolExecutionEnd({
             toolCallId: toolCall.id,
             toolName: toolCall.name,
             result,
             ...(durationMs !== undefined ? { durationMs } : {}),
             ...parent,
         }, ctx);
-        if (this.host.extensions) {
+        if (extensions) {
             result = normalizeToolOutcome(toolCall.name, result);
-            const finalResult = await this.host.extensions.runToolResult({
-                type: "tool_result",
-                toolCallId: toolCall.id,
-                toolName: toolCall.name,
-                ...parent,
-                input: args,
-                content: result.content,
-                ...(result.details !== undefined ? { details: result.details } : {}),
-                isError: result.isError === true,
-                ...(result.usage ? { usage: result.usage } : {}),
-                ...(result.structuredContent !== undefined ? { structuredContent: result.structuredContent } : {}),
-            }, ctx);
-            // terminate rides through the tool_result chain untouched (pi AfterToolCallResult keeps it).
-            result = {
-                content: finalResult.content,
-                ...(finalResult.details !== undefined ? { details: finalResult.details } : {}),
-                isError: finalResult.isError,
-                ...(finalResult.usage ? { usage: finalResult.usage } : {}),
-                ...(finalResult.structuredContent !== undefined ? { structuredContent: finalResult.structuredContent } : {}),
-                ...(result.terminate ? { terminate: true } : {}),
-            };
-        }
-        // After the tool_result handlers, so images they add are normalized too (pi).
-        if (this.host.images) {
-            const content = await normalizeToolResultImages(result.content, this.host.images);
-            if (content !== result.content)
-                result = { ...result, content };
+            try {
+                const finalResult = await extensions.runToolResult({
+                    type: "tool_result",
+                    toolCallId: toolCall.id,
+                    toolName: toolCall.name,
+                    ...parent,
+                    input: args,
+                    content: result.content,
+                    ...(result.details !== undefined ? { details: result.details } : {}),
+                    isError: result.isError === true,
+                    ...(result.usage ? { usage: result.usage } : {}),
+                    ...(result.structuredContent !== undefined ? { structuredContent: result.structuredContent } : {}),
+                }, ctx);
+                // terminate rides through the tool_result chain untouched (pi AfterToolCallResult keeps it).
+                result = {
+                    content: finalResult.content,
+                    ...(finalResult.details !== undefined ? { details: finalResult.details } : {}),
+                    isError: finalResult.isError,
+                    ...(finalResult.usage ? { usage: finalResult.usage } : {}),
+                    ...(finalResult.structuredContent !== undefined ? { structuredContent: finalResult.structuredContent } : {}),
+                    ...(result.terminate ? { terminate: true } : {}),
+                };
+            }
+            catch (error) {
+                // P92: same in every mode and with or without an error sink — report, never retry, and
+                // never show the model the unprocessed output or the thrown text. A call that never ran
+                // keeps the kernel's own (aborted) result.
+                extensions.reportError("tool_result", error);
+                if (durationMs !== undefined)
+                    result = outputProcessingFailed(toolCall.name, result);
+            }
         }
         return durationMs !== undefined ? { ...result, durationMs } : result;
     }
-    /** Default approval handler over the host UI; no UI means no handler (ask degrades to deny). */
-    uiApprovalHandler() {
-        const ui = this.host.ui();
-        if (!ui)
-            return undefined;
-        return (request) => {
-            const summary = JSON.stringify(request.args) ?? "{}";
-            const detail = summary.length > 400 ? `${summary.slice(0, 400)}…` : summary;
-            return ui.confirm(`Allow ${request.toolName}? (${request.risk} risk${request.parentToolCallId === undefined ? "" : ", called by another tool"})`, request.reason ? `${request.reason}\n${detail}` : detail);
-        };
+}
+/**
+ * P92: what the model sees when a tool_result transformer threw after the tool ran. Only the
+ * outcome kind, usage and terminate survive; content, details and structured content are
+ * withheld (they may be what the transformer was meant to redact).
+ */
+function outputProcessingFailed(toolName, executed) {
+    const ran = executed.isError === true ? "ran and reported an error" : "ran and completed";
+    return {
+        ...errorResult(`Tool ${toolName} already ${ran}, but processing its output failed, so the output is withheld. ` +
+            "Do not call it again just to see the output: its effects, if any, already happened."),
+        ...(executed.usage ? { usage: executed.usage } : {}),
+        ...(executed.terminate ? { terminate: true } : {}),
+    };
+}
+/**
+ * P98: the arguments a tool_call chain left, as a fresh plain JSON object, or why they are not
+ * one (a handler that replaced `input` with something else, or made it unserializable).
+ */
+function fixedArguments(input) {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+        return `a tool_call handler replaced the arguments with ${Array.isArray(input) ? "an array" : String(input === null ? "null" : typeof input)}`;
     }
-    /** Wait for an approval decision; an abort while waiting counts as a rejection. */
-    awaitApproval(handler, request, signal) {
-        if (signal?.aborted)
-            return Promise.resolve(false);
-        const decision = handler(request);
-        if (!signal)
-            return decision;
-        return new Promise((resolve, reject) => {
-            let settled = false;
-            const onAbort = () => {
-                if (settled)
-                    return;
-                settled = true;
-                resolve(false);
-            };
-            signal.addEventListener("abort", onAbort, { once: true });
-            decision.then((value) => {
-                if (settled)
-                    return;
-                settled = true;
-                signal.removeEventListener("abort", onAbort);
-                resolve(value);
-            }, (cause) => {
-                if (settled)
-                    return;
-                settled = true;
-                signal.removeEventListener("abort", onAbort);
-                reject(cause);
-            });
-        });
+    let copy;
+    try {
+        copy = JSON.parse(JSON.stringify(input));
     }
+    catch (cause) {
+        return `a tool_call handler left arguments that are not JSON (${toError(cause).message})`;
+    }
+    return copy;
+}
+/** P98: freeze a JSON value and everything in it. */
+function deepFreeze(value) {
+    if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+        Object.freeze(value);
+        for (const nested of Object.values(value))
+            deepFreeze(nested);
+    }
+    return value;
 }
 /** Result for a tool call that was never started because its run was aborted. */
 function abortedResult() {
     return errorResult("Operation aborted");
-}
-/**
- * Validate what a tool (or a tool_result handler) returned. A result without a
- * `content` array — e.g. an extension still returning the pre-P23 `{ output }`
- * — becomes an error result the model can see, instead of an empty success.
- */
-export function normalizeToolOutcome(toolName, outcome) {
-    if (Array.isArray(outcome?.content))
-        return outcome;
-    const legacy = typeof outcome?.output === "string";
-    return {
-        ...errorResult(legacy
-            ? `Tool ${toolName} returned { output } — tools return { content: [{ type: "text", text }] } since P23`
-            : `Tool ${toolName} returned an invalid result (expected { content })`),
-        ...(outcome?.durationMs !== undefined ? { durationMs: outcome.durationMs } : {}),
-    };
 }

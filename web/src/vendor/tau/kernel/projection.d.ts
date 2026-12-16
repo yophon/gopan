@@ -52,6 +52,9 @@ export declare function normalizeMessageContent(message: AgentMessage): AgentMes
 /**
  * Messages one entry contributes to context. Session files are parsed without
  * validation, so null/missing content is normalized here (pi 0.80.4).
+ * P109: the history is a read-only snapshot. A logged message is the store's object (the in-memory
+ * store deep-freezes it, P22); a message made here is frozen when made, around the entry's own
+ * values. A request shares what is frozen through and copies the rest (message-copy.ts).
  */
 export declare function sessionEntryToContextMessages(entry: SessionEntry): AgentMessage[];
 /**
@@ -80,7 +83,7 @@ export declare function buildSessionProjection(path: readonly SessionEntry[]): S
 /**
  * Everything the session was billed for, folded over all entries of every
  * branch (pi getSessionStats / footer): assistant messages, tool results that
- * report usage (e.g. a subagent run), compaction and branch summaries, and
+ * report usage (e.g. an agent the tool ran), compaction and branch summaries, and
  * `usage` entries. Unlike the context, compaction never makes it smaller (D19).
  */
 export declare function sumSessionUsage(entries: readonly SessionEntry[]): Usage;

@@ -1,0 +1,443 @@
+import type { AgentParts } from "./agent-parts.js";
+import type { ExtensionCapabilities, ExtensionContext, ExtensionRegistry, QueuedInputDisposition, ReadonlySessionManager, ThinkingLevel } from "./extensions.js";
+import type { AgentMessage, AssistantMessage, CustomMessage, ToolCall, ToolResultMessage, Usage, UserContent, UserMessage } from "./messages.js";
+import type { LeafMove, LeafMoveResult, LeafMoveState } from "./navigation.js";
+import type { QueueMode } from "./pending-queue.js";
+import { type Platform, type TauAbortSignal } from "./platform.js";
+import type { CompactionResult, ContextEditableContent, SessionEntry, SessionRecorder, UsageEntryInput } from "./session.js";
+import type { PreflightLock, ToolScheduling } from "./tool-batch.js";
+import { type Tool, type ToolExecutionMode, type ToolInfo, type ToolResult, type ToolUpdateStream } from "./tools.js";
+import type { ChatTransport, ModelInfo, NextRequest } from "./transport.js";
+/**
+ * What holds the agent. One at a time (pi: a run and a branch summary never overlap); a second
+ * entry throws TauError("busy"). P74: a compaction no longer holds it (it is an extension's).
+ */
+export type AgentOperation = "prompt" | "resume" | "navigate";
+/**
+ * A live run (P83). Subscriptions receive future events only and never hold the run back.
+ * P85a: a listener that throws or returns a rejecting promise is removed; `done` waits for the
+ * promises listeners returned and rejects with the run's error, else the first listener failure.
+ */
+export interface AgentRun {
+    readonly done: Promise<void>;
+    subscribe(listener: (event: AgentEvent) => void): () => void;
+    abort(reason?: string): void;
+}
+/** What Agent.setModel switches along with the model (P28). */
+export interface SetModelOptions {
+    /** The new model's transport; omitted = keep the current one. */
+    transport?: ChatTransport;
+    /** Provider label for messages and the model_change entry (pi `provider`). */
+    provider?: string;
+    /** Wire API label for messages (pi `api`), e.g. "anthropic-messages". */
+    api?: string;
+    /** The new model's context window (what extensions read as modelInfo); present-but-undefined clears it. */
+    contextWindow?: number | undefined;
+    /** The new model's output limit (what extensions read as modelInfo); present-but-undefined clears it. */
+    maxOutputTokens?: number | undefined;
+}
+export interface AgentOptions {
+    /**
+     * What the host knows about the model (P70): its id, the context window and output limit, and
+     * optional overrides of the provider/api labels messages carry (default: the transport's).
+     */
+    model: ModelInfo;
+    /**
+     * The model channel (P16; P70: required — the kernel speaks no protocol itself). The
+     * transport owns all protocol details (baseUrl, apiKey, wire format) and carries the
+     * provider/api labels; @yophon/tau-providers has the OpenAI-compatible, Anthropic, OpenAI
+     * Responses and Gemini ones. setModel switches it between requests.
+     */
+    transport: ChatTransport;
+    /** Host platform. Defaults to WinterTC-style globals via defaultPlatform(). */
+    platform?: Platform;
+    systemPrompt?: string;
+    tools?: Tool[];
+    /** Pre-loaded extensions (ExtensionRegistry.load). Extension tools override same-name base tools. */
+    extensions?: ExtensionRegistry;
+    /**
+     * Members a host adds to every ExtensionContext this agent builds (P77b, D77b: the CLI's `ui` and
+     * `isProjectTrusted`, with @yophon/tau-host-ext's hostUiContext). The kernel only passes them on.
+     * `ctx` returns the context being built (a member may need it, e.g. to dispatch an event around a
+     * dialog). A member named like a kernel member is a TauError("invalid_options").
+     */
+    hostContext?: (ctx: () => ExtensionContext) => object;
+    /** Host capabilities exposed to extensions through ctx.capabilities. */
+    capabilities?: Omit<ExtensionCapabilities, "platform"> & {
+        platform?: Platform;
+    };
+    /**
+     * Seed conversation. Without `session` the messages are appended to the
+     * agent's in-memory log. With `session` the log is the session itself and
+     * this only serves as the `messages` view until the session's projection is
+     * loaded (hosts pass what restoreSession returned).
+     */
+    initialMessages?: AgentMessage[];
+    /**
+     * Session the agent logs to. The log is the only source of model context
+     * (P22): `messages` is its projection and every request is rebuilt from it.
+     * Absent = a private InMemorySessionStore, so there is one code path.
+     */
+    session?: SessionRecorder;
+    /** Optional cap on model turns within one prompt (runaway tool loops); default: none. */
+    maxTurnsPerPrompt?: number;
+    steeringMode?: QueueMode;
+    followUpMode?: QueueMode;
+    /**
+     * P53c (yo-agent): how many times in a row a reply cut off by the output cap (stopReason "length",
+     * no tool calls) is continued with a request to go on. 0 (the default, pi) ends the run there.
+     */
+    continueAfterLength?: number;
+    /** Initial thinking level sent with every request (P23d); undefined = the endpoint's default. */
+    thinkingLevel?: ThinkingLevel;
+    /**
+     * Tool batch execution mode (P18, mirrors pi AgentLoopConfig.toolExecution).
+     * Default "parallel" — pi's default: preflight (tool_call, before_tool_execution) stays
+     * sequential in source order, then allowed tools execute concurrently. Any
+     * tool marked executionMode:"sequential" in a batch downgrades that whole
+     * batch to sequential (pi dispatch semantics).
+     */
+    toolExecution?: ToolExecutionMode;
+    /** Optional batch limits, resource keys, cooperative tool timeouts and a progress bound. */
+    toolScheduling?: ToolScheduling;
+    /**
+     * Lock serializing tool-call preflight (the tool_call and before_tool_execution hooks;
+     * D22-2, P75). Agents a host gives the same lock (a host's child agents, several agents
+     * before one prompt UI) never run those hooks for two calls at once — a hook that asks
+     * the user never opens two prompts. Absent: the agent's own.
+     */
+    preflightLock?: PreflightLock;
+    /**
+     * Before every LLM request, rebuild the projection from a JSON round trip of
+     * the session log and require it to equal the conversation about to be sent
+     * (P22: model-visible means logged). A mismatch is a kernel bug and throws
+     * TauError("invalid_state"). Default true; over a log without the check (P113) false, and true is refused.
+     */
+    verifyTranscript?: boolean;
+    /**
+     * Called after each turn's assistant message and tool results are final,
+     * before turn_end (pi AgentLoopConfig.finishTurn). Returning { action: "end" }
+     * ends the run after turn_end without draining the queues — e.g. a "done"
+     * tool or a soft turn budget; messages already queued still get a
+     * continuation run, as in pi. pi's "continue" is reserved (see docs/archive/2026-12-09/pi-parity.md).
+     * Ignored when the turn errored or was aborted.
+     */
+    finishTurn?: (turn: {
+        message: AssistantMessage;
+        toolResults: readonly ToolResultMessage[];
+    }, signal?: TauAbortSignal) => Promise<{
+        action: "end";
+    } | undefined | void> | {
+        action: "end";
+    } | undefined | void;
+}
+export type AgentEvent = {
+    type: "text_delta";
+    delta: string;
+} | {
+    type: "reasoning_delta";
+    delta: string;
+}
+/** A tool call's arguments so far, while the model writes them (P38b, pi's toolcall_delta). */
+ | {
+    type: "tool_call_delta";
+    index: number;
+    name: string;
+    argumentsText: string;
+} | {
+    type: "assistant_message";
+    message: AssistantMessage;
+} | {
+    type: "user_message";
+    message: UserMessage | CustomMessage;
+} | {
+    type: "tool_start";
+    toolCall: ToolCall;
+} | {
+    type: "tool_update";
+    toolCall: ToolCall;
+    partialOutput: string;
+    stream?: ToolUpdateStream;
+} | {
+    type: "tool_result";
+    toolCall: ToolCall;
+    result: ToolResult;
+    durationMs?: number;
+} | {
+    type: "agent_end";
+    messages: readonly AgentMessage[];
+} | {
+    type: "agent_settled";
+    aborted: boolean;
+};
+/**
+ * The agent without a loop of its own (P94). Conversation state lives in the session log (P22):
+ * every write is an append, `messages` is the log's projection, and each LLM request is built
+ * from it.
+ *
+ * P88: the agent assembles its parts and keeps the public surface. The run handle, the
+ * operation and settlement are run-lifecycle.js's; the log, its projection and the session
+ * view session-coordinator.js's; tool batches tool-batch.js's (scheduling primitives in
+ * tool-scheduling.ts). P94: input state is loop-input.js's, commits loop-commit.js's, and runs
+ * and turns the loop driver's the entry chose (loop-contract.ts) — built once, here.
+ */
+export declare class AgentCore {
+    /** The view of private state the split-out modules read (P51: agent-internals.ts). */
+    private readonly internals;
+    /** The tool set (P50: tool-state.ts). */
+    private readonly toolState;
+    /** The session log, its projection and the writer (P88: session-coordinator.ts; P97: AgentParts.session). */
+    private readonly log;
+    /** Whether requests declare tools: the tool execution runs them and the loop takes them (P97, P108). */
+    private readonly runsTools;
+    /** This agent's binding to its registry (P97): the host's actions, while no later agent bound it. */
+    private readonly binding;
+    /** The operation holding the agent and how runs settle (P88: run-lifecycle.ts). */
+    private readonly lifecycle;
+    /** Queues, held messages and hidden declarations (P94: loop-input.ts). */
+    private readonly input;
+    /** Runs and turns: the driver the entry's factory built (P94). */
+    private readonly loop;
+    private readonly platform;
+    /** Replaced, not mutated, when setModel switches provider (P28; P70: AgentOptions.model). */
+    private currentModelInfo;
+    private currentTransport;
+    private readonly baseTools;
+    private readonly extensions;
+    private hostContext;
+    private readonly capabilities;
+    /** Model of this agent's requests (Agent.setModel; starts as AgentOptions.model.id). */
+    private currentModel;
+    private currentThinkingLevel;
+    private readonly executionMode;
+    /** Where extensions' custom messages go, and when a tracked one reached the log (P121: message-delivery.ts). */
+    private readonly delivery;
+    /** Calls tools make through ctx.executeTool(), and their record per model-issued call. */
+    private readonly nestedCalls?;
+    /**
+     * Build the agent from its parts (P94, P97), in order: the log and input state, the committer,
+     * the tool execution with nested calls, the loop driver, then the binding to the extensions.
+     * Each factory runs once; the agent keeps its parts for life.
+     */
+    constructor(options: AgentOptions, parts: AgentParts);
+    /** Names of the active tools, the ones declared to the model (pi getActiveTools). */
+    getActiveTools(): string[];
+    /** Every registered tool, active or not (pi getAllTools). */
+    getAllTools(): ToolInfo[];
+    /** Tools callable through `ctx.executeTool()`, without `execute`. */
+    getCallableTools(): ToolInfo[];
+    /**
+     * Set the active tools by name (pi setActiveTools): unknown and `hidden` tools are
+     * ignored, and the change applies from the next request. Only registered tools can
+     * be activated, so a host that never registered a tool keeps it out
+     * (D20). Deactivating any tool drops the names still pending from the transcript;
+     * a change that only adds tools (tool_search loading some) keeps them (pi).
+     */
+    setActiveTools(toolNames: readonly string[]): void;
+    /**
+     * Set the host's default tools (pi usesDefaultTools, 1.4 #10785): unlike setActiveTools, the
+     * tools a resumed session recorded still win, with `modifiers` (`--tools +name`/`-name`)
+     * applied to them. A session that recorded none keeps these.
+     */
+    setDefaultTools(toolNames: readonly string[], modifiers?: readonly string[]): void;
+    /**
+     * The tools the model sees in the next request: active, with loadout descriptions,
+     * without hidden declarations. Hosts build their system prompt's tool list from it.
+     */
+    getDeclaredTools(): ToolInfo[];
+    /**
+     * The context one tool call's execute receives (pi ExtensionToolContext): the
+     * shared context plus executeTool/tools bound to this call. Only tools get it —
+     * handlers keep the plain context, so a tool_call handler cannot recurse.
+     */
+    private toolContext;
+    /** The model-visible conversation: the session log's projection (read-only; P22). */
+    get messages(): readonly AgentMessage[];
+    /**
+     * Append a message the host produced outside the loop (e.g. the TUI's `!`
+     * user bash) to the log. Replaces pushing onto `messages`, which is now a
+     * read-only projection. P121: also how a host writes back an extension's custom message that
+     * clearQueue() returned (the same object), so its trySendMessage delivery resolves.
+     */
+    appendMessage(message: AgentMessage): Promise<void>;
+    /** The read-only session view handed to extensions as ctx.sessionManager (pi ReadonlySessionManager). */
+    sessionManager(): ReadonlySessionManager;
+    /**
+     * Wait until every queued log write has landed in `messages`. Extension
+     * actions such as an idle `sendMessage` append asynchronously (the store is
+     * async); a host that renders new messages after running an extension command
+     * awaits this first. Rethrows a failed background write.
+     */
+    flush(): Promise<void>;
+    /** Session entry id a projected message came from (undefined for messages not in `messages`, or a log without entry ids). */
+    entryIdOf(message: AgentMessage): string | undefined;
+    /** Context handed to extension handlers; also usable by hosts to dispatch extension commands. */
+    extensionContext(): ExtensionContext;
+    /** Replace the host's context members (P77b; was setUi): the next extension context has them. */
+    setHostContext(hostContext: AgentOptions["hostContext"]): void;
+    /** The model this agent's requests use. */
+    get model(): string;
+    /** The provider of that model, as assistant messages record it (P43: the shell tools' TAU_SESSION_PROVIDER). */
+    get provider(): string;
+    /**
+     * What the host told this agent about its model (P73): AgentOptions.model, replaced by setModel
+     * when it switches provider, transport, window or output limit. A plain setModel(id) changes
+     * the model requests use (`model`), not this.
+     */
+    get modelInfo(): ModelInfo;
+    /** This agent's model channel (P73): AgentOptions.transport, replaced by setModel({ transport }). */
+    get transport(): ChatTransport;
+    /** The provider and api labels messages carry (P70): AgentOptions.model's, else the transport's, else "unknown". */
+    private labels;
+    /**
+     * Use another model from the next request on and log a model_change entry
+     * (pi). No events: hosts run model_select around it; the extension-facing
+     * `api.setModel` does that itself.
+     *
+     * `options` switch the provider with it (P28, D21 addendum): another
+     * transport (endpoint, key, wire protocol), the provider and api labels the
+     * messages carry, and the model's context window. The switch takes effect
+     * between requests; the transports turn earlier messages from another model
+     * into what the new one accepts (pi transformMessages).
+     */
+    setModel(model: string, options?: SetModelOptions): void;
+    /** The thinking level sent with requests; undefined = the endpoint's default. */
+    get thinkingLevel(): ThinkingLevel | undefined;
+    /** Change the thinking level from the next request on; logs a thinking_level_change entry (pi words: "none" → "off"). */
+    setThinkingLevel(level: ThinkingLevel | undefined): void;
+    /** The extension-facing model switch: model_select before, the switch, model_select after (pi setModel). */
+    private switchModelForExtension;
+    /**
+     * Everything this session was billed for, all branches, compaction-proof
+     * (D19): assistant turns, summaries and tool-reported usage. Hosts show it as
+     * the session cost; how full the context is is an extension's (P74: @yophon/tau-ext-compaction).
+     */
+    getSessionUsage(): Usage;
+    /**
+     * The host's action through this agent's binding (P97): TauError("stale_extension") once another
+     * agent bound the registry, so this agent's ctx never commands the host on that agent's behalf.
+     */
+    private hostAction;
+    /**
+     * Name the session (pi setSessionName), in turn with the run's writes (P58: a host's recorder
+     * beside them forked the log). P92: hosts and extensions share it. Once the entry is written and
+     * the projection refreshed, session_info_changed runs outside the writer, so a listener may await
+     * a write (another rename included). Rejects when the write fails; a failing listener is reported.
+     */
+    setSessionName(name: string): Promise<void>;
+    /**
+     * Label an entry of the session tree, or clear its label with an empty one (P39f, the
+     * host's /tree; pi's setLabel through appendLabelChange). Throws for an unknown entry.
+     */
+    setLabel(entryId: string, label: string | undefined): Promise<void>;
+    /**
+     * The next request as the loop would build it now (P73, D73): the committed messages through
+     * the `context` hook with hidden tool declarations filtered out — the same prefix a request
+     * sent now would carry, so a warm prompt cache serves a request that appends to it — the model,
+     * thinking level and this agent's transport (P77a: whatever a request carries besides — headers,
+     * provider callbacks, prices — the host's wrapped transport adds). `{ context: false }` leaves the
+     * messages empty and runs no `context` handler: the channel only, for requests that bring their
+     * own messages. `model` (P74): the request is for another model (a summary model on its own transport).
+     * Sends nothing, records nothing; works while a run is in flight (it sees the committed messages,
+     * not the reply being written). The messages are the caller's own (P109, message-copy.ts).
+     */
+    nextRequest(options?: {
+        context?: boolean;
+        model?: string;
+    }): Promise<NextRequest>;
+    /**
+     * Log a `usage` entry (P73, D73): a request made outside the conversation, counted in the
+     * session totals and never in the context. The usage is written as given (P77a: its cost is what
+     * the transport that answered filled — @yophon/tau-providers' withPricing). Written after every
+     * queued write.
+     */
+    appendUsage(entry: UsageEntryInput): Promise<void>;
+    /**
+     * Log a `compaction` entry after every queued write and rebuild the context (P74, D74): the
+     * projection then starts from its summary, keeping history from `firstKeptEntryId`. Checks that
+     * the entry is on the current branch (TauError("invalid_state") otherwise, nothing written),
+     * checkpoints the current system message at the boundary (the system messages it summarizes
+     * leave the context with it, pi CompactionEntry.systemMessage); the usage is written as given
+     * (P77a: priced by the summary's transport). `fromHook` marks content an extension supplied (pi).
+     * Returns the entry.
+     */
+    appendCompaction(result: CompactionResult & {
+        fromHook?: boolean;
+    }): Promise<SessionEntry>;
+    /**
+     * Log a `context_edit` entry after every queued write and rebuild the context (P74, D74): null
+     * omits the target from model context (the entry itself stays), a replacement changes only its
+     * content (pi 0.87.0). Returns the entry.
+     */
+    appendContextEdit(targetId: string, replacement: {
+        content: ContextEditableContent;
+    } | null): Promise<SessionEntry>;
+    /**
+     * Queue input for the running prompt: committed after the current turn, before
+     * the next request. Input handlers see it first (pi 0.86.0, streamingBehavior
+     * "steer") and may transform or consume it; the result says which (pi 0.99.0).
+     */
+    steer(content: UserContent): Promise<QueuedInputDisposition>;
+    /** Queue input consumed when the prompt would otherwise end; the loop then continues. Same input rules as steer(). */
+    followUp(content: UserContent): Promise<QueuedInputDisposition>;
+    hasQueuedMessages(): boolean;
+    /**
+     * Empty both queues and return what they held (pi AgentSession.clearQueue).
+     * Queues survive an abort by design; hosts call this when a run ends to restore
+     * the user's queued text to the editor instead of replaying it later. P121: `take` picks the
+     * messages to take out (default all); the rest stay queued, in order. A custom message an extension
+     * sent with trySendMessage counts as dropped unless the host writes it with appendMessage() before
+     * the next prompt(), resume() or moveLeaf().
+     */
+    clearQueue(take?: (message: UserMessage | CustomMessage) => boolean): {
+        steering: (UserMessage | CustomMessage)[];
+        followUp: (UserMessage | CustomMessage)[];
+    };
+    /** True when no operation holds the agent (pi isIdle). */
+    get isIdle(): boolean;
+    /** Abort signal of the operation in flight; undefined when idle (pi ctx.signal). */
+    get signal(): TauAbortSignal | undefined;
+    /**
+     * Abort whatever holds the agent — a run (an extension waiting in it included), a navigation
+     * with its branch summary (pi AgentSession.abort). No-op when idle.
+     */
+    abort(reason?: string): void;
+    clearSteeringQueue(): void;
+    clearFollowUpQueue(): void;
+    /** Start immediately. Unsubscribing leaves the run active. */
+    startPrompt(input: UserContent, signal?: TauAbortSignal): AgentRun;
+    startResume(signal?: TauAbortSignal): AgentRun;
+    /**
+     * Commit `input` as the user's message and run the loop until it settles. Holds the agent's
+     * "prompt" operation (a second prompt/resume/moveLeaf is busy); a turn the previous run left
+     * without tool results gets them first (P85).
+     */
+    prompt(input: UserContent, signal?: TauAbortSignal): AsyncGenerator<AgentEvent>;
+    /**
+     * Run the agent loop without committing new user input — the continuation
+     * behind sendMessage({triggerTurn:true}) while idle (pi's _runAgentPrompt
+     * for app messages). The conversation must already end in something the
+     * model should answer (a user/custom message).
+     */
+    resume(signal?: TauAbortSignal): AsyncGenerator<AgentEvent>;
+    /**
+     * Move the session's leaf (P78, D78: the mechanism under /tree; navigateTo until P77b — the
+     * policy is @yophon/tau-sessions' createTreeNavigation). Holds the agent's "navigate" operation
+     * while `plan` runs and the move is written: prompt()/resume() and other moves are refused (busy),
+     * messages extensions send meanwhile land on the new path, and `signal`/abort() cancel. `plan`
+     * sees the leaf as it is under the lock (pending writes flushed) and returns the move, or
+     * undefined to leave the leaf where it is. The move writes the branch_summary and the label it
+     * carries, rebuilds the conversation from the new path and restores its tools. A plan that throws
+     * fails the move; the operation is released either way. No events: the policy fires its own.
+     */
+    moveLeaf(plan: (state: LeafMoveState) => LeafMove | undefined | Promise<LeafMove | undefined>, options?: {
+        signal?: TauAbortSignal;
+    }): Promise<LeafMoveResult>;
+    /**
+     * The loop driver's ports (P94, loop-contract.ts): each one an object of its own with only the
+     * operations listed there — never the agent, its log or its lifecycle themselves.
+     */
+    private loopPorts;
+    /** What the split-out modules read (P51: agent-internals.ts): getters read the current values. */
+    private exposeInternals;
+}

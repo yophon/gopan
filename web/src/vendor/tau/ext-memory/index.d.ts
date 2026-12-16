@@ -14,6 +14,12 @@
  * tau-original: pi has no model-writable memory (D36).
  */
 import { type Extension, type FileSystem } from "@yophon/tau-kernel";
+declare module "@yophon/tau-kernel" {
+    interface Tool {
+        /** Self-declared risk for @yophon/tau-permissions' default policy. */
+        risk?: "low" | "medium" | "high";
+    }
+}
 /**
  * Where the memory files are kept. A file is a string the host chooses (an absolute
  * path in the terminal, a name like "USER.md" elsewhere); it also shows in tool

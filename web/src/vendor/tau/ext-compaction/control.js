@@ -1,0 +1,307 @@
+// Compaction controlled from outside the kernel (P74, D74): when to compact, the summary requests,
+// recording the result, recovering from a context overflow, a manual /compact and the summary of a
+// branch a navigation leaves. The kernel has no compaction: this extension reads how full the
+// context is at turn_start, writes compaction entries with ctx.appendCompaction, and after an
+// errored turn that overflowed omits the failed reply, compacts and asks turn_end to run the turn
+// again. The order, the events and the texts are what the kernel did from P40d to P73 (pi
+// _runAutoCompaction, _checkCompaction, compact).
+import { AbortHandle, TauError, throwIfAborted, toError, } from "@yophon/tau-kernel";
+import { classifyFailure, completeText, DEFAULT_RETRY_SETTINGS, } from "@yophon/tau-providers";
+import { defineCompactionEvents, notifySessionCompact, notifySessionCompactFailed, runSessionBeforeCompact, } from "./events.js";
+import { createCompactor } from "./policy.js";
+import { contextUsage } from "./usage.js";
+const OVERFLOW_RECOVERY_FAILED = "Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model.";
+/**
+ * The transport for summary requests: the agent's request path without the conversation
+ * (ctx.nextRequest({ context: false }), read per request: the agent's transport — P77a: as the host
+ * wrapped it, with its provider events and prices, as pi runs them for every provider call), no
+ * prompt-cache write (pi 0.82.0), the agent's thinking level. A route (a summary model, P53c) has its
+ * own transport (the host wraps it the same way) and model, without the agent model's thinking level.
+ */
+function summaryTransport(ctx, route) {
+    return (request) => (async function* () {
+        if (!ctx.nextRequest)
+            throw new TauError("unsupported", "Summary requests need an agent's context");
+        const next = await ctx.nextRequest({
+            context: false,
+            ...(route?.model !== undefined ? { model: route.model } : {}),
+        });
+        const { messages: _none, thinkingLevel, ...channel } = next.request;
+        const inner = route?.transport ?? next.transport;
+        yield* inner({
+            ...request,
+            ...channel,
+            cacheRetention: "none",
+            ...(!route && thinkingLevel !== undefined ? { thinkingLevel } : {}),
+        });
+    })();
+}
+/**
+ * The request channel a policy gets for one operation: the summary transport (or the request's
+ * route), the operation's signal, retries under `retry` reported as summarization_retry_* events.
+ */
+function completeFor(ctx, retrySettings, source, emit, signal) {
+    const retry = {
+        settings: { ...DEFAULT_RETRY_SETTINGS, ...retrySettings },
+        ...(ctx.capabilities?.platform.sleep ? { sleep: ctx.capabilities.platform.sleep } : {}),
+        ...(emit
+            ? {
+                callbacks: {
+                    onRetryScheduled: (attempt, maxAttempts, delayMs, errorMessage) => emit({ type: "summarization_retry_scheduled", attempt, maxAttempts, delayMs, errorMessage }),
+                    onRetryAttemptStart: () => emit({ type: "summarization_retry_attempt_start", ...source }),
+                    onRetryFinished: () => emit({ type: "summarization_retry_finished" }),
+                },
+            }
+            : {}),
+    };
+    return (request) => completeText(summaryTransport(ctx, request.route), request.systemPrompt, request.prompt, request.maxTokens, signal, { label: request.label, retry });
+}
+/**
+ * Compaction under the agent's control flow, from outside the kernel. One per agent: it keeps that
+ * agent's requested compaction and overflow state. `options` may be a function, read at each
+ * compaction (a host whose settings change, the CLI's /reload) with the context of the agent it is
+ * read for (P77a: a host wraps a summary model's transport in that agent's provider events).
+ */
+export function createCompaction(options = {}) {
+    const read = typeof options === "function" ? options : () => options;
+    const policyOf = (current) => current.policy ?? createCompactor(current);
+    /** Custom instructions of a requested compaction ("" without), or null when none is pending. */
+    let pending = null;
+    /** An overflow was compacted and its turn retried; reset by a request that goes through. */
+    let overflowAttempted = false;
+    /** An overflow recovery's outcome, reported when its turn is over (next turn_start or agent_end). */
+    let held = [];
+    /** The events of the registry this compaction's extension was registered in. */
+    let channels;
+    const flushHeld = (emit) => {
+        const events = held;
+        held = [];
+        if (emit)
+            for (const event of events)
+                emit(event);
+    };
+    /**
+     * One compaction: never throws. Aborts are checked around every asynchronous step, and a failure
+     * — abort, extension cancel, summary error, a result whose firstKeptEntryId is off the branch —
+     * is reported as session_compact_failed and leaves the log untouched.
+     */
+    const run = async (input) => {
+        const { ctx, reason, customInstructions, signal, willRetry } = input;
+        const policy = policyOf(input.current);
+        // session_before_compact always gets a signal (pi: required); without a caller's, one that never fires.
+        const hookSignal = signal ?? new AbortHandle().signal;
+        let fromExtension = false;
+        let cancelledByExtension = false;
+        try {
+            await input.flush?.();
+            const path = ctx.sessionManager?.getBranch() ?? [];
+            const contextWindow = ctx.modelInfo?.contextWindow;
+            const preparation = policy.prepare(path, { contextWindow });
+            if (preparation === undefined)
+                return { kind: "none" };
+            throwIfAborted(signal);
+            const decision = await runSessionBeforeCompact(channels?.beforeCompact, { preparation, customInstructions, reason, willRetry, signal: hookSignal }, ctx);
+            if (decision.cancel) {
+                cancelledByExtension = true;
+                throw new TauError("cancelled", "Compaction cancelled");
+            }
+            throwIfAborted(signal);
+            fromExtension = decision.result !== undefined;
+            const result = decision.result ??
+                (await policy.compact(preparation, {
+                    reason,
+                    customInstructions,
+                    signal,
+                    complete: completeFor(ctx, input.current.retry, { source: "compaction", reason }, input.emit, signal),
+                    contextWindow,
+                    maxOutputTokens: ctx.modelInfo?.maxOutputTokens,
+                }));
+            throwIfAborted(signal);
+            // The result comes from a policy or a handler; a kept entry off this branch would break the projection.
+            if (!path.some((entry) => entry.id === result.firstKeptEntryId)) {
+                throw new TauError("compaction_failed", `firstKeptEntryId ${result.firstKeptEntryId} is not on the current branch`);
+            }
+            if (!ctx.appendCompaction)
+                throw new TauError("unsupported", "Compaction needs an agent's context");
+            const entry = await ctx.appendCompaction({ ...result, ...(fromExtension ? { fromHook: true } : {}) });
+            // The entry's usage is priced from the host pricing; the events report it as recorded.
+            if (result.usage && entry.type === "compaction" && entry.usage)
+                result.usage = entry.usage;
+            await notifySessionCompact(channels?.compact, { result, fromExtension, reason, willRetry }, ctx);
+            return { kind: "done", result };
+        }
+        catch (cause) {
+            const error = toError(cause);
+            const aborted = signal?.aborted === true || cancelledByExtension;
+            const errorMessage = aborted
+                ? undefined
+                : `${reason === "manual" ? "Compaction" : "Auto-compaction"} failed: ${error.message}`;
+            await notifySessionCompactFailed(channels?.compactFailed, { reason, errorMessage, aborted, willRetry, fromExtension }, ctx);
+            return { kind: "failed", errorMessage, aborted, cancelledByExtension, error };
+        }
+    };
+    const outcomeEvent = (outcome, reason) => {
+        if (outcome.kind === "done")
+            return { type: "compaction", result: outcome.result, reason };
+        if (outcome.kind === "failed") {
+            return {
+                type: "compaction_failed",
+                reason,
+                ...(outcome.errorMessage !== undefined ? { errorMessage: outcome.errorMessage } : {}),
+                aborted: outcome.aborted,
+            };
+        }
+        return undefined;
+    };
+    const extension = (api) => {
+        channels = defineCompactionEvents(api);
+        // Another session in the same registry starts clean.
+        api.on("session_start", () => {
+            pending = null;
+            overflowAttempted = false;
+            held = [];
+        });
+        api.on("agent_start", () => {
+            overflowAttempted = false;
+        });
+        // A request that went through: the next overflow may be recovered again (pi).
+        api.on("message_end", (event) => {
+            const message = event.message;
+            if (message.role === "assistant" &&
+                message.stopReason !== "error" &&
+                message.stopReason !== "length" &&
+                message.stopReason !== "aborted") {
+                overflowAttempted = false;
+            }
+            return undefined;
+        });
+        // Before each request: a requested compaction first, then the policy's threshold (pi
+        // prepareNextTurn). A failure is reported, not thrown (D14): the turn goes on uncompacted;
+        // an abort ends the run when the loop checks it after turn_start.
+        api.on("turn_start", async (_event, ctx) => {
+            const current = read(ctx);
+            flushHeld(current.onEvent);
+            let reason;
+            let customInstructions;
+            if (pending !== null) {
+                reason = "manual";
+                customInstructions = pending === "" ? undefined : pending;
+                pending = null;
+            }
+            else if (current.auto !== false &&
+                policyOf(current).shouldCompact?.(contextUsage(ctx, (window) => policyOf(current).reserveTokens?.(window)))) {
+                reason = "threshold";
+            }
+            if (reason === undefined)
+                return;
+            const outcome = await run({
+                ctx,
+                reason,
+                customInstructions,
+                signal: ctx.signal,
+                willRetry: false,
+                emit: current.onEvent,
+                current,
+            });
+            const event = outcomeEvent(outcome, reason);
+            if (event)
+                current.onEvent?.(event);
+        });
+        // Overflow recovery (P40d, pi _checkCompaction): the request ran out of context. The failed
+        // attempt leaves the context (pi _omitRecoveryAttempt), the context is compacted, and the
+        // turn runs again — once until a request goes through.
+        api.on("turn_end", async (event, ctx) => {
+            // P76: the transport's verdict when it attached one (turn_end's failure), else pi's overflow table.
+            if (event.outcome !== "error" || !classifyFailure(event.failure, event.message).overflow)
+                return undefined;
+            const current = read(ctx);
+            if (!overflowAttempted) {
+                overflowAttempted = true;
+                await ctx.appendContextEdit?.(event.messageEntryId, null);
+                const outcome = await run({
+                    ctx,
+                    reason: "overflow",
+                    signal: ctx.signal,
+                    willRetry: true,
+                    emit: current.onEvent,
+                    current,
+                });
+                const reported = outcomeEvent(outcome, "overflow");
+                if (reported)
+                    held.push(reported);
+                if (outcome.kind === "done")
+                    return { continue: true };
+                // Aborted: the loop ends the run as aborted when a continued turn's run was aborted.
+                if (ctx.signal?.aborted)
+                    return { continue: true };
+                return undefined;
+            }
+            held.push({
+                type: "compaction_failed",
+                reason: "overflow",
+                errorMessage: OVERFLOW_RECOVERY_FAILED,
+                aborted: false,
+            });
+            await notifySessionCompactFailed(channels?.compactFailed, {
+                reason: "overflow",
+                errorMessage: OVERFLOW_RECOVERY_FAILED,
+                aborted: false,
+                willRetry: false,
+                fromExtension: false,
+            }, ctx);
+            return undefined;
+        });
+        api.on("agent_end", (_event, ctx) => {
+            flushHeld(read(ctx).onEvent);
+        });
+    };
+    return {
+        extension,
+        async compact(agent, compactOptions = {}) {
+            if (!agent.isIdle)
+                throw new TauError("busy", "compact() while a run or a navigation holds the agent");
+            const ctx = agent.extensionContext();
+            const current = read(ctx);
+            const outcome = await run({
+                ctx,
+                reason: compactOptions.reason ?? "manual",
+                customInstructions: compactOptions.customInstructions,
+                signal: compactOptions.signal,
+                willRetry: false,
+                emit: compactOptions.onEvent,
+                current,
+                flush: () => agent.flush(),
+            });
+            if (outcome.kind === "none")
+                return undefined;
+            if (outcome.kind === "done")
+                return outcome.result;
+            if (outcome.cancelledByExtension)
+                throw new TauError("cancelled", "Compaction cancelled");
+            if (outcome.aborted)
+                throw new TauError("aborted", "Compaction aborted");
+            throw new TauError("compaction_failed", outcome.error.message, outcome.error);
+        },
+        request(customInstructions) {
+            pending = customInstructions ?? "";
+        },
+        usage(source) {
+            const policy = policyOf(read());
+            return contextUsage(source, (window) => policy.reserveTokens?.(window));
+        },
+        summarizer(agent, summarizerOptions = {}) {
+            // The options as read for this agent (P77a); a stand-in without a context reads them without one.
+            const current = read(agent.extensionContext?.());
+            const policy = policyOf(current);
+            const summarizeBranch = policy.summarizeBranch?.bind(policy);
+            if (!summarizeBranch)
+                return undefined;
+            return (request) => summarizeBranch({
+                ...request,
+                complete: completeFor(agent.extensionContext(), current.retry, { source: "branchSummary" }, summarizerOptions.onEvent, request.signal),
+                contextWindow: agent.modelInfo.contextWindow,
+                maxOutputTokens: agent.modelInfo.maxOutputTokens,
+            });
+        },
+    };
+}

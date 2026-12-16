@@ -1,7 +1,7 @@
 // Tool calls that a tool makes while it runs (`ctx.executeTool()`), for example
 // from codemode scripts (pi coding-agent core/nested-tool-calls.ts). The loop does
 // not know about them: each runs through the agent's tool pipeline — tool_call
-// hooks, validation, policy and approval, tool_result hooks — with events that
+// hooks, validation, before_tool_execution hooks, tool_result hooks — with events that
 // carry `parentToolCallId`, and the calls and their usage are recorded on the
 // model-issued call's tool result message.
 //
@@ -18,13 +18,12 @@ import { utf8ByteLength } from "./utf8.js";
  */
 export const NESTED_CALL_LIMITS = {
     maxCalls: 256,
-    maxArgumentBytesPerCall: 8 * 1024,
-    maxArgumentBytesTotal: 32 * 1024,
+    maxArgumentBytesPerCall: 8192,
+    maxArgumentBytesTotal: 32768,
     maxErrorChars: 500,
 };
-/** Longest path kept for read/write/edit calls whose arguments were omitted (D29). */
+/** Longest path kept for calls whose arguments were omitted (D29). */
 const MAX_KEPT_PATH_CHARS = 4096;
-const PATH_TOOLS = new Set(["read", "write", "edit"]);
 function textOf(result) {
     return result.content
         .filter((block) => block.type === "text")
@@ -51,9 +50,10 @@ export class NestedCallRecorder {
             this.argumentBytes + bytes > NESTED_CALL_LIMITS.maxArgumentBytesTotal) {
             record.argumentsBytes = bytes;
             this.complete = false;
-            // D29: a big write must not lose its path, or compaction forgets the file.
+            // D29: a big write must not lose its path, or compaction forgets the file. P67: kept for
+            // any tool — which tools' paths count is the summarizer's call, not the kernel's.
             const path = toolCall.arguments?.path;
-            if (PATH_TOOLS.has(toolCall.name) && typeof path === "string") {
+            if (typeof path === "string") {
                 record.arguments = { path: path.slice(0, MAX_KEPT_PATH_CHARS) };
             }
         }
@@ -88,25 +88,49 @@ export class NestedCallRecorder {
         return { calls, complete: this.complete && calls.every((call) => call.status !== "unfinished") };
     }
 }
+/**
+ * The nested-call records of one agent, by the id of the calling tool call (P94). The runner writes
+ * them, the commit of a model-issued call's result takes them: both get this store when the agent is
+ * built, so neither needs the other.
+ */
+export class NestedCallRecords {
+    /** Scopes by the id of the calling tool call. */
+    scopes = new Map();
+    /** Remove and return the record of the nested calls a model-issued call made. */
+    take(toolCallId) {
+        const scope = this.scopes.get(toolCallId);
+        this.scopes.delete(toolCallId);
+        if (!scope)
+            return undefined;
+        return { calls: scope.recorder.snapshot(), usage: scope.recorder.totalUsage };
+    }
+    clear() {
+        this.scopes.clear();
+    }
+}
+/** P110: only tool-capable executions bring the recorder and nested-call scheduler into the bundle. */
+export function createNestedCalls(host) {
+    return new NestedToolCallRunner(host);
+}
 /** Runs nested calls and keeps their record per model-issued call (pi NestedToolCallRunner). */
 export class NestedToolCallRunner {
     host;
-    /** Scopes by the id of the calling tool call. */
-    scopes = new Map();
+    records;
     /** Serializes nested calls that must not run concurrently. */
     queueTail = Promise.resolve();
-    constructor(host) {
+    constructor(host, records = new NestedCallRecords()) {
         this.host = host;
+        this.records = records;
     }
     /**
      * Run `name` on behalf of the call `callerId`; the nested call gets the id
      * `<callerId>/<n>`. Never rejects for tool failures: they come back as `isError`.
      */
     async execute(callerId, name, args, options = {}) {
-        let scope = this.scopes.get(callerId);
+        let scope = this.records.scopes.get(callerId);
         if (!scope) {
             scope = { recorder: new NestedCallRecorder(), nextId: 1, holdsQueue: false };
-            this.scopes.set(callerId, scope);
+            this.records.scopes.set(callerId, scope);
         }
         const toolCall = {
             type: "toolCall",
@@ -125,7 +149,11 @@ export class NestedToolCallRunner {
             });
             await previous;
         }
-        this.scopes.set(toolCall.id, { recorder: scope.recorder, nextId: 1, holdsQueue: scope.holdsQueue || exclusive });
+        this.records.scopes.set(toolCall.id, {
+            recorder: scope.recorder,
+            nextId: 1,
+            holdsQueue: scope.holdsQueue || exclusive,
+        });
         let outcome;
         try {
             outcome = await this.host.runToolCall(toolCall, tools, callerId, options.signal, options.onUpdate);
@@ -137,7 +165,7 @@ export class NestedToolCallRunner {
             };
         }
         finally {
-            this.scopes.delete(toolCall.id);
+            this.records.scopes.delete(toolCall.id);
             release?.();
         }
         const { durationMs, ...result } = outcome;
@@ -150,13 +178,9 @@ export class NestedToolCallRunner {
     }
     /** Remove and return the record of the nested calls a model-issued call made. */
     takeRecord(toolCallId) {
-        const scope = this.scopes.get(toolCallId);
-        this.scopes.delete(toolCallId);
-        if (!scope)
-            return undefined;
-        return { calls: scope.recorder.snapshot(), usage: scope.recorder.totalUsage };
+        return this.records.take(toolCallId);
     }
     clear() {
-        this.scopes.clear();
+        this.records.clear();
     }
 }

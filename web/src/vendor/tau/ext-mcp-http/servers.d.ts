@@ -1,9 +1,16 @@
-import type { Extension, Platform, RiskLevel } from "@yophon/tau-kernel";
+import type { Extension, Platform } from "@yophon/tau-kernel";
 import { type McpProgress, type McpProtocolNegotiation, type McpRoot } from "./client.js";
 import { type McpElicitHandler } from "./elicitation.js";
 import { type McpExposureConfig } from "./exposure.js";
 import { type McpAuth } from "./http.js";
 import type { McpTransport } from "./transport.js";
+/** A tool risk as @yophon/tau-permissions grades it (P32b; out of the kernel since P75). */
+type RiskLevel = "low" | "medium" | "high";
+declare module "@yophon/tau-kernel" {
+    interface Tool {
+        risk?: RiskLevel;
+    }
+}
 /** wait_for_mcp_servers: how long it waits by default and at most (s; tau's numbers, Claude Code's are not public). */
 export { WAIT_FOR_MCP_SERVERS_TOOL } from "./wait-tool.js";
 export interface McpServerConfig extends McpExposureConfig {
@@ -108,6 +115,7 @@ export interface McpServersOptions {
     /**
      * "auto" asks each server for MCP 2026-07-28 first and falls back to the initialize
      * handshake (P47, Claude Code); "legacy" (default, as the official SDK) only shakes hands.
+     * The host's extension decides: @yophon/tau-ext-mcp passes "auto" unless told otherwise (P117).
      */
     protocolNegotiation?: McpProtocolNegotiation;
     /**

@@ -1,12 +1,40 @@
+// The MCP extension core shared by @yophon/tau-ext-mcp-http (Streamable HTTP)
+// and @yophon/tau-ext-mcp (adds stdio on Node): connects servers through an
+// injected transport factory, names their tools `mcp__<server>__<tool>`, and
+// registers them as tau tools with the configured exposure (pi extensions/mcp).
+//
+// Lifecycle (pi 0.99.2): servers connect in the background at session_start; the
+// first prompt waits for servers with direct tools (10 s at most); a tool that
+// reaches a server still connecting (an MCP tool of it, or a codemode script or
+// tool_search naming it) waits for that server. An unreachable server is a normal
+// state (P13, mobile-first): it has no tools, is reported, and the next call or
+// connect() retries. tools/list_changed re-registers the server's tools; tools it
+// dropped are re-registered as hidden (no unregister in the API).
+//
+// P43 (pi 1.2): servers without the tools capability are not asked for tools;
+// servers with resources are reached through three resource tools, registered
+// with the widest exposure of those servers; results reach the model as pi
+// converts them (images pass through, binary resources are saved by the host).
+//
+// P44 (Claude Code): prompts become /mcp__<server>__<prompt> commands, `@server:uri`
+// mentions are completed and attached, servers can ask the user (elicitation,
+// through the host's handler), tool calls show progress and cancel on abort.
+//
+// P47 (MCP 2026-07-28, Claude Code): with protocolNegotiation "auto" each server is probed
+// once per run and the era it answered with is kept for reconnects; a stdio server the
+// probe knocked over is started again on the legacy handshake. A 2026-07-28 server's list
+// changes arrive on a subscriptions/listen stream, reopened when it drops; tools with
+// invalid x-mcp-header marks are left out and reported.
 import { AbortHandle } from "@yophon/tau-kernel";
 import { McpClient, McpSubscriptionError, } from "./client.js";
+import { isTransientError, messageOf } from "./connection-errors.js";
 import { ELICITATION_CAPABILITY, parseElicitation, requiredUrlElicitations, URL_ELICITATION_REQUIRED, } from "./elicitation.js";
 import { configuredExposures, createMcpResultSchema, getMcpToolExposure, reachesServer, renderServersSection, toToolExposure, } from "./exposure.js";
-import { McpHttpError, McpSessionExpiredError } from "./http.js";
-import { McpAbortError, McpConnectionClosedError, McpError, McpProbeExitedError, McpTimeoutError } from "./jsonrpc.js";
+import { McpSessionExpiredError } from "./http.js";
+import { McpAbortError, McpError, McpProbeExitedError } from "./jsonrpc.js";
 import { createMentionProvider, findMentions, listMentionResources, mentionBlock, } from "./mentions.js";
 import { createMcpToolName, mcpNamespace } from "./naming.js";
-import { createPromptCommands } from "./prompts.js";
+import { commandsOf, createPromptCommands } from "./prompts.js";
 import { createMcpResourceTools, mcpResourceServer, RESOURCE_TOOL_NAMES } from "./resources.js";
 import { convertMcpResult, limitMcpContent, toModelContent } from "./result.js";
 import { aborted, createWaitTool } from "./wait-tool.js";
@@ -45,23 +73,6 @@ export function progressLine(progress) {
     const amount = progress.total !== undefined ? `${progress.progress}/${progress.total}` : `${progress.progress}`;
     return `Progress ${amount}${progress.message ? ` · ${progress.message}` : ""}\n`;
 }
-function messageOf(cause) {
-    return cause instanceof Error ? cause.message : String(cause);
-}
-/**
- * Network failures and overloaded or restarting servers, worth another connect
- * attempt (pi isTransientError). Errors the Platform's fetch throws count as
- * network failures; protocol, session, timeout and abort errors do not.
- */
-function isTransientError(error) {
-    if (error instanceof McpHttpError) {
-        return error.status === 408 || error.status === 429 || (error.status >= 500 && error.status !== 501);
-    }
-    return !(error instanceof McpError ||
-        error instanceof McpTimeoutError ||
-        error instanceof McpAbortError ||
-        error instanceof McpConnectionClosedError);
-}
 export function createMcpServers(options) {
     const states = [];
     for (const config of options.servers) {
@@ -86,6 +97,8 @@ export function createMcpServers(options) {
     const clients = new Set();
     let generation = 0;
     let api;
+    /** P99: the registry that loaded it was disposed: connections are closed and none open again. */
+    let disposed = false;
     /** The session_start context, to notify about unavailable servers. */
     let sessionCtx;
     let waitedForStartup = false;
@@ -198,9 +211,11 @@ export function createMcpServers(options) {
         for (let attempt = 0;; attempt++) {
             try {
                 return await openOnce(state, list).catch((error) => {
-                    // The probe knocked a stdio server over: a fresh process on the legacy handshake.
-                    if (error instanceof McpProbeExitedError)
+                    // The probe knocked a stdio server over: a fresh process on the legacy handshake. Not after
+                    // a shutdown (P117): closing a probe in flight looks the same and must not start the server again.
+                    if (error instanceof McpProbeExitedError && startedIn === generation) {
                         return openOnce(state, list, "legacy");
+                    }
                     throw error;
                 });
             }
@@ -216,6 +231,9 @@ export function createMcpServers(options) {
     const clientFor = async (state) => {
         if (state.client?.connectionState === "connected")
             return state.client;
+        // P99: a tool call after the disposal does not open a connection nobody would close.
+        if (disposed)
+            throw new Error(`MCP server "${state.config.name}": the extension was disposed`);
         const { client } = await openClient(state, false);
         state.client = client;
         return client;
@@ -324,14 +342,15 @@ export function createMcpServers(options) {
         const exposures = configuredExposures(state.config);
         if (!exposures.has("codemode") && !exposures.has("deferred"))
             return;
-        const registered = new Set(target.getAllTools().map((tool) => tool.name));
-        const active = target.getActiveTools();
+        const session = sessionCtx?.writer ?? target;
+        const registered = new Set(session.getAllTools().map((tool) => tool.name));
+        const active = session.getActiveTools();
         const wanted = [
             ...(exposures.has("codemode") && registered.has("codemode") ? ["codemode"] : []),
             ...(exposures.has("deferred") && registered.has("tool_search") ? ["tool_search"] : []),
         ].filter((name) => !active.includes(name));
         if (wanted.length > 0)
-            target.setActiveTools([...active, ...wanted]);
+            session.setActiveTools([...active, ...wanted]);
     };
     const registerTools = (target, state, tools) => {
         const server = state.config.name;
@@ -356,7 +375,7 @@ export function createMcpServers(options) {
             const destructive = state.config.riskFromAnnotations === true && info.annotations?.destructiveHint === true;
             const declared = declaredToolRisk(state.config.toolRisk, info.name);
             const risk = destructive ? "high" : declared;
-            target.registerTool(definition, risk ? { risk } : undefined);
+            target.registerTool(risk ? { ...definition, risk } : definition);
         }
         state.tools = current;
         // Tools cannot be unregistered: tools the server dropped become hidden. Offered again,
@@ -419,9 +438,10 @@ export function createMcpServers(options) {
         });
         // Read only, like reading a file (pi readOnlyHint).
         for (const tool of tools)
-            target.registerTool(tool, { risk: "low" });
+            target.registerTool({ ...tool, risk: "low" });
+        const session = sessionCtx?.writer ?? target;
         if (wasDirect)
-            target.setActiveTools(target.getActiveTools().filter((name) => !RESOURCE_TOOL_NAMES.has(name)));
+            session.setActiveTools(session.getActiveTools().filter((name) => !RESOURCE_TOOL_NAMES.has(name)));
     };
     const createTauTool = (state, name, info, namespace) => ({
         name,
@@ -498,6 +518,8 @@ export function createMcpServers(options) {
         const server = state.config.name;
         if (state.conflict)
             return Promise.resolve(report({ server, state: "offline", error: state.conflict }));
+        if (disposed)
+            return Promise.resolve(report({ server, state: "offline", error: "extension disposed" }));
         if (state.client?.connectionState === "connected") {
             return Promise.resolve({ server, state: "connected", toolCount: state.tools.size });
         }
@@ -561,7 +583,7 @@ export function createMcpServers(options) {
         if (waitToolRegistered || options.waitTool === false)
             return;
         waitToolRegistered = true;
-        target.registerTool(createWaitTool(states, lastStatus, options.platform.sleep), { risk: "low" });
+        target.registerTool({ ...createWaitTool(states, lastStatus, options.platform.sleep), risk: "low" });
     };
     /** Wait for these servers' connections in flight, until `signal` aborts. */
     const waitFor = async (waiting, signal) => {
@@ -576,6 +598,7 @@ export function createMcpServers(options) {
         extensionApi.on("session_start", (_event, ctx) => {
             sessionCtx = ctx;
             waitedForStartup = false;
+            // P71: input completion is a host extension point (@yophon/tau-host-ext HostUi); hosts without it skip this.
             const ui = ctx.ui;
             if (options.resourceMentions !== false && ui?.addAutocompleteProvider && !completing.has(ui)) {
                 completing.add(ui);
@@ -622,7 +645,7 @@ export function createMcpServers(options) {
         // for the servers it names (or all, when it searches), tool_search for every server.
         // A direct MCP call waits only for its own server (pi).
         extensionApi.on("tool_call", async (event, ctx) => {
-            const tool = extensionApi.getAllTools().find((candidate) => candidate.name === event.toolName);
+            const tool = (ctx.writer ?? extensionApi).getAllTools().find((candidate) => candidate.name === event.toolName);
             if (!tool)
                 return undefined;
             const reach = tool.reachesTools?.(event.input);
@@ -671,7 +694,7 @@ export function createMcpServers(options) {
                 ...(images.length > 0 ? { images } : {}),
             };
         });
-        extensionApi.registerCommand("mcp", {
+        commandsOf(extensionApi).registerCommand?.("mcp", {
             description: "Show MCP servers; reconnect <server> reconnects one",
             getArgumentCompletions: (prefix) => {
                 const [action = "", server, ...rest] = prefix.trimStart().split(/\s+/);
@@ -724,6 +747,14 @@ export function createMcpServers(options) {
         extensionApi.on("session_shutdown", async () => {
             // Registered tools stay (they resolve the live client per call); a later
             // connect() reconnects and registers them again.
+            sessionCtx = undefined;
+            await close();
+        });
+        // P99: the registry's disposal (a /reload replaced it, or a discarded candidate) closes every
+        // connection even without a session_shutdown; one still connecting is closed when it arrives
+        // (the generation check in connectOne), and nothing reconnects afterwards.
+        extensionApi.onDispose(async () => {
+            disposed = true;
             sessionCtx = undefined;
             await close();
         });

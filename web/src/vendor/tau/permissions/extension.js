@@ -1,0 +1,259 @@
+/**
+ * The approval step as an extension (P75, D75; until then the kernel's tool preflight: P15,
+ * P26b, P35, P37a, P53c). createToolPermissions hooks `before_tool_execution` — after every
+ * tool_call handler has rewritten and voted and the arguments validated — and decides as the
+ * kernel did, line for line: the policy's deny, the hooks' votes (an "allow" skips risk-based
+ * asks but not an ask rule; an "ask" forces one), a policy that refuses to ask (ci), then the
+ * host's `ask`, else ctx.ui.confirm, else a denial; an abort while waiting denies. Every
+ * denial text is the kernel's, so the model reads the same tool results. A `context_with_system`
+ * handler takes whole-tool-denied tools off each request's declarations.
+ *
+ * P117: `ask` also gets the call's abort signal, so a host can take back a prompt nobody will
+ * answer; a call cancelled while it waits reads "approval cancelled", apart from the user's "no"
+ * ("approval declined"). Where nobody can be asked the denial says what the host can change.
+ *
+ * P98 (docs/archive/2026-12-15/microkernel.md §5): guards only restrict and the host names the one source that may
+ * loosen (`allowVotesFrom`, createPermissionVoter). Run by an ancestor for a descendant's call
+ * (`event.inherited`), the step denies what its policy denies and hands what it would ask to the
+ * descendant's own step; inheritedApprovalGate denies it when the descendant has none.
+ */
+/** P98: who voted "allow" on a call — a host's voter, or `ANYONE` for the open votePermission. */
+const ANYONE = Object.freeze({});
+const askVotes = new WeakSet();
+const allowVotes = new WeakMap();
+function recordVote(call, decision, voter) {
+    if (decision === "ask") {
+        askVotes.add(call);
+        return;
+    }
+    const voters = allowVotes.get(call) ?? new Set();
+    voters.add(voter);
+    allowVotes.set(call, voters);
+}
+/**
+ * A tool_call handler's say on the approval step (P35, Claude Code's PreToolUse
+ * permissionDecision; was the kernel's ToolCallEventResult.permission): "allow" runs the call
+ * without asking where the policy would ask, "ask" asks where it would allow. The policy's own
+ * denials (read-only mode, deny rules) still deny. Across handlers "ask" wins over "allow".
+ * P98: anyone may vote "ask". Only the voter's own vote, explicitly trusted by the host,
+ * can relax an approval. Open "allow" votes remain visible to permissionVote for diagnostics.
+ */
+export function votePermission(call, decision) {
+    recordVote(call, decision, ANYONE);
+}
+/** The vote the tool_call handlers left on `call`, if any ("ask" wins). */
+export function permissionVote(call) {
+    if (askVotes.has(call))
+        return "ask";
+    return (allowVotes.get(call)?.size ?? 0) > 0 ? "allow" : undefined;
+}
+/** A fresh voter: its "allow" votes count only where an approval step names it in `allowVotesFrom` (P98). */
+export function createPermissionVoter() {
+    const voter = {
+        vote: (call, decision) => recordVote(call, decision, voter),
+    };
+    return Object.freeze(voter);
+}
+/** The vote an approval step reads: "ask" from anyone, "allow" only from the trusted voter when it names one. */
+function trustedVote(call, from) {
+    if (askVotes.has(call))
+        return "ask";
+    const voters = allowVotes.get(call);
+    if (!voters)
+        return undefined;
+    return from && voters.has(from) ? "allow" : undefined;
+}
+/**
+ * P98: approvals an ancestor's policy asked for on a descendant's call (an inherited
+ * before_tool_execution). The descendant's own approval step takes them up and asks; without
+ * one, inheritedApprovalGate denies the call. Keyed by the call's tool_call event.
+ */
+const deferredAsks = new WeakMap();
+/**
+ * P98: the last before_tool_execution handler of a child whose parent has an approval step
+ * (@yophon/tau-ext-subagents adds it after the host's child extensions): a call an ancestor's policy
+ * wanted approved, that no approval step of the child's own took up, is denied — never run unasked.
+ */
+export function inheritedApprovalGate() {
+    return (api) => {
+        api.on("before_tool_execution", (event) => {
+            if (event.inherited)
+                return undefined;
+            const pending = deferredAsks.get(event.call);
+            if (!pending)
+                return undefined;
+            deferredAsks.delete(event.call);
+            return {
+                block: true,
+                reason: `Denied by policy: approval required (${pending[0]}), but no approval handler is available`,
+            };
+        });
+    };
+}
+/**
+ * Ends the denial where a call needs approval and nobody can be asked (P117). The model reads it
+ * and so does the developer whose embedding has no approval UI yet: it names the three ways out.
+ */
+const NO_HANDLER_ADVICE = 'Only the host can change this: give the approval step an ask handler, declare the tool risk: "low", or use a more permissive mode.';
+/** The approval step: before_tool_execution decides and asks; context_with_system drops whole-tool-denied declarations. */
+export function createToolPermissions(options) {
+    const policyNow = (ctx) => typeof options.policy === "function" ? options.policy(ctx) : options.policy;
+    const marks = {
+        ...(options.marks?.subagent !== undefined ? { subagent: options.marks.subagent } : {}),
+        ...(options.marks?.detached ? { detached: true } : {}),
+    };
+    return (api) => {
+        api.on("before_tool_execution", async (event, ctx) => {
+            const reason = await decide(policyNow(ctx), event, ctx, options.ask, marks, options.allowVotesFrom);
+            return reason === undefined ? undefined : { block: true, reason };
+        });
+        // context_with_system: plain context handlers never see the system messages that declare tools.
+        api.on("context_with_system", (event, ctx) => {
+            const policy = policyNow(ctx);
+            if (!policy.deniesTool)
+                return undefined;
+            const messages = withoutDeniedDeclarations(event.messages, (name) => policy.deniesTool?.(name) === true);
+            return messages === event.messages ? undefined : { messages };
+        });
+    };
+}
+/** The denial text for a call, or undefined when it may run. */
+async function decide(policy, event, ctx, ask, marks, allowVotesFrom) {
+    const cwd = ctx.capabilities?.fs?.cwd;
+    const args = event.input;
+    const decision = policy.assess({
+        toolName: event.toolName,
+        args,
+        declaredRisk: event.tool.risk,
+        toolCallId: event.toolCallId,
+        ...(cwd !== undefined ? { cwd } : {}),
+    });
+    const ownRiskText = decision.reason ?? decision.riskText ?? `${decision.risk}-risk tool call`;
+    if (decision.action === "deny")
+        return `Denied by policy: ${ownRiskText}`;
+    // A hook's "allow" skips risk-based approvals but not an ask rule (Claude Code, P37a).
+    const vote = trustedVote(event.call, allowVotesFrom);
+    const askRule = decision.rule?.kind === "ask";
+    const ownAsk = askRule || (vote === undefined ? decision.action === "ask" : vote === "ask");
+    // P98: an ancestor's policy on a descendant's call only restricts. Its denials stand; an approval it
+    // wants is left to the descendant's own step (with its marks), which no "allow" vote can skip.
+    if (event.inherited) {
+        if (!ownAsk)
+            return undefined;
+        const refusal = policy.deniesAsks?.();
+        if (refusal !== undefined)
+            return `Denied by policy: approval required (${ownRiskText}), and ${refusal}`;
+        deferredAsks.set(event.call, [...(deferredAsks.get(event.call) ?? []), ownRiskText]);
+        return undefined;
+    }
+    const inherited = deferredAsks.get(event.call);
+    deferredAsks.delete(event.call);
+    const asks = ownAsk || inherited !== undefined;
+    if (!asks)
+        return undefined;
+    const riskText = ownAsk ? ownRiskText : (inherited?.[0] ?? ownRiskText);
+    // P53c (yo-agent's ci, Claude Code's dontAsk): a policy may refuse to ask; what would ask is denied.
+    const refusal = policy.deniesAsks?.();
+    if (refusal !== undefined)
+        return `Denied by policy: approval required (${riskText}), and ${refusal}`;
+    const handler = ask ?? uiApprovalHandler(ctx);
+    if (!handler) {
+        return `Denied by policy: approval required (${riskText}), but no approval handler is available. ${NO_HANDLER_ADVICE}`;
+    }
+    const request = {
+        toolCallId: event.toolCallId,
+        toolName: event.toolName,
+        args,
+        risk: decision.risk,
+        reason: ownAsk ? decision.reason : (decision.reason ?? riskText),
+        ...(decision.rule ? { rule: decision.rule } : {}),
+        ...(decision.protectedPath ? { protectedPath: decision.protectedPath } : {}),
+        ...(event.parentToolCallId !== undefined ? { parentToolCallId: event.parentToolCallId } : {}),
+        ...marks,
+    };
+    let answer;
+    try {
+        answer = await awaitApproval(handler, request, event.signal);
+    }
+    catch (cause) {
+        return `Denied by policy: approval failed (${cause instanceof Error ? cause.message : String(cause)})`;
+    }
+    if (answer === "approved")
+        return undefined;
+    // P117: nobody said no to a cancelled call — it was aborted before an answer came.
+    return answer === "cancelled"
+        ? `Denied by policy: approval cancelled (${riskText})`
+        : `Denied by policy: approval declined (${riskText})`;
+}
+/** The approval prompt over ctx.ui; no UI means no handler (an ask is denied). ctx.ui.confirm takes no signal. */
+function uiApprovalHandler(ctx) {
+    const ui = ctx.ui;
+    if (!ui)
+        return undefined;
+    return (request) => {
+        const summary = JSON.stringify(request.args) ?? "{}";
+        const detail = summary.length > 400 ? `${summary.slice(0, 400)}…` : summary;
+        return ui.confirm(`Allow ${request.toolName}? (${request.risk} risk${request.parentToolCallId === undefined ? "" : ", called by another tool"})`, request.reason ? `${request.reason}\n${detail}` : detail);
+    };
+}
+/**
+ * Wait for an approval decision. An abort — before asking, while the handler runs or while it
+ * waits — cancels: the handler has the signal to close its prompt, and whatever it answers
+ * afterwards is ignored.
+ */
+function awaitApproval(handler, request, signal) {
+    const answered = (approved) => (approved ? "approved" : "declined");
+    if (signal?.aborted)
+        return Promise.resolve("cancelled");
+    const decision = handler(request, signal);
+    if (!signal)
+        return decision.then(answered);
+    return new Promise((resolve, reject) => {
+        let settled = false;
+        const onAbort = () => {
+            if (settled)
+                return;
+            settled = true;
+            resolve("cancelled");
+        };
+        // Subscribed either way: a handler that failed because of the abort has its rejection taken here.
+        decision.then((value) => {
+            if (settled)
+                return;
+            settled = true;
+            signal.removeEventListener("abort", onAbort);
+            resolve(answered(value));
+        }, (cause) => {
+            if (settled)
+                return;
+            settled = true;
+            signal.removeEventListener("abort", onAbort);
+            reject(cause);
+        });
+        // Aborted inside the handler's own call: no event will follow.
+        if (signal.aborted)
+            onAbort();
+        else
+            signal.addEventListener("abort", onAbort, { once: true });
+    });
+}
+/** Each system message's tool declarations without the denied tools (as the kernel hides `hidden` tools). */
+function withoutDeniedDeclarations(messages, denied) {
+    let changed = false;
+    const next = messages.map((message) => {
+        if (message.role !== "system" || (!message.toolsAdded && !message.toolsRemoved))
+            return message;
+        const { toolsAdded, toolsRemoved, ...rest } = message;
+        const added = toolsAdded?.filter((tool) => !denied(tool.name)) ?? [];
+        const removed = toolsRemoved?.filter((tool) => !denied(tool.name)) ?? [];
+        if (added.length === (toolsAdded?.length ?? 0) && removed.length === (toolsRemoved?.length ?? 0))
+            return message;
+        changed = true;
+        return {
+            ...rest,
+            ...(added.length > 0 ? { toolsAdded: added } : {}),
+            ...(removed.length > 0 ? { toolsRemoved: removed } : {}),
+        };
+    });
+    return changed ? next : messages;
+}

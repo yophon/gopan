@@ -1,4 +1,5 @@
-import { cleanReadPath, createCodingTools, errorResult, NON_VISION_IMAGE_NOTE, requireString, type Tool, type ToolResult } from '@yophon/tau-kernel'
+import { errorResult, requireString, type Tool, type ToolResult } from '@yophon/tau-kernel'
+import { cleanReadPath, createCodingTools, NON_VISION_IMAGE_NOTE } from '@yophon/tau-tools'
 
 import { isDocument, isVisual, type GopanFs } from './gopan-fs'
 import type { ToolMeta } from './policy'

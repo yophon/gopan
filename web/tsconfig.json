@@ -19,11 +19,17 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
+      "@yophon/tau-kernel/testing": ["src/vendor/tau/kernel/testing.d.ts"],
+      "@yophon/tau-host-ext/commands": ["src/vendor/tau/host-ext/commands.d.ts"],
       "@yophon/tau-kernel": ["src/vendor/tau/kernel/index.d.ts"],
+      "@yophon/tau-host-ext": ["src/vendor/tau/host-ext/index.d.ts"],
+      "@yophon/tau-providers": ["src/vendor/tau/providers/index.d.ts"],
+      "@yophon/tau-tools": ["src/vendor/tau/tools/index.d.ts"],
+      "@yophon/tau-sessions": ["src/vendor/tau/sessions/index.d.ts"],
+      "@yophon/tau-permissions": ["src/vendor/tau/permissions/index.d.ts"],
+      "@yophon/tau-ext-compaction": ["src/vendor/tau/ext-compaction/index.d.ts"],
+      "@yophon/tau-ext-retry": ["src/vendor/tau/ext-retry/index.d.ts"],
       "@yophon/tau-ext-mcp-http": ["src/vendor/tau/ext-mcp-http/index.d.ts"],
-      "@yophon/tau-ext-provider-anthropic": ["src/vendor/tau/ext-provider-anthropic/index.d.ts"],
-      "@yophon/tau-ext-provider-google": ["src/vendor/tau/ext-provider-google/index.d.ts"],
-      "@yophon/tau-ext-provider-openai-responses": ["src/vendor/tau/ext-provider-openai-responses/index.d.ts"],
       "@yophon/tau-ext-memory": ["src/vendor/tau/ext-memory/index.d.ts"]
     }
   },

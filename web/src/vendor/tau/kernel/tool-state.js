@@ -59,14 +59,12 @@ export class ToolState {
     }
     /**
      * The active tools (declared to the model, in registration order); `hidden` tools
-     * never are (pi), nor tools a whole-tool deny rule removes (Claude Code, P37a).
+     * never are (pi).
      */
     activeTools() {
         const active = new Map();
         for (const [name, tool] of this.syncRegistrations()) {
             if (!this.activeNames.has(name) || toolExposure(tool) === "hidden")
-                continue;
-            if (this.host.policy.deniesTool?.(name))
                 continue;
             active.set(name, tool);
         }
@@ -104,7 +102,7 @@ export class ToolState {
     /**
      * Set the active tools by name (pi setActiveTools): unknown and `hidden` tools are
      * ignored, and the change applies from the next request. Only registered tools can
-     * be activated, so a permission mode that never registered a tool keeps it out
+     * be activated, so a host that never registered a tool keeps it out
      * (D20). Deactivating any tool drops the names still pending from the transcript;
      * a change that only adds tools (tool_search loading some) keeps them (pi).
      */
