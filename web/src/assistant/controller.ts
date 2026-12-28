@@ -6,6 +6,7 @@ import {
   AiConversationDocument,
   AiEntriesDocument,
   AiMemoryDocument,
+  AiPromptDocument,
   AiProviderKeyDocument,
   AiRunDocument,
   AnswerAiRunDocument,
@@ -26,7 +27,6 @@ import { useAuthStore } from '@/stores/auth'
 import { createAssistant, type ApprovalAnswer, type ApprovalView, type AssistantHandle, type ProviderView } from './agent'
 import { describeCall, type CallDescription } from './describe'
 import { modelInfoKey, type ModelInfo } from './models'
-import { SYSTEM_PROMPT } from './prompt'
 import type { AccessGroup, Permission } from './policy'
 import { ConflictError, GopanSessionStore } from './session'
 import { assistantAttached, assistantContext, describeContext, type ConnectionMode } from './state'
@@ -340,7 +340,7 @@ async function ensureAgent(setup: ChatSetup, firstText: string): Promise<Assista
       conversationId: chat.conversation.id,
       store,
       groups: toGroups(access.assistantAccess.groups),
-      systemPrompt: SYSTEM_PROMPT,
+      loadPrompt: async () => (await request(AiPromptDocument)).aiPrompt,
       memory: memoryStore,
       onApproval: (view) =>
         new Promise<ApprovalAnswer>((resolve) => {

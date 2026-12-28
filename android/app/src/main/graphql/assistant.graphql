@@ -163,6 +163,18 @@ mutation SetAiConversationRunner($id: ID!, $runner: AiRunner!) {
   setAiConversationRunner(id: $id, runner: $runner)
 }
 
+query AiPrompt {
+  aiPrompt {
+    content
+    toolGuideEnabled
+    toolGuide
+  }
+}
+
+mutation SetAiPrompt($content: String!, $toolGuideEnabled: Boolean!) {
+  setAiPrompt(content: $content, toolGuideEnabled: $toolGuideEnabled)
+}
+
 # 助手的长期记忆(doc/38)
 query AiMemory {
   aiMemory

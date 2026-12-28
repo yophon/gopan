@@ -10,8 +10,10 @@ import xyz.yophon.gopan.graphql.AiConversationsQuery
 import xyz.yophon.gopan.graphql.AiRunAvailableQuery
 import xyz.yophon.gopan.graphql.AiRunQuery
 import xyz.yophon.gopan.graphql.AiMemoryQuery
+import xyz.yophon.gopan.graphql.AiPromptQuery
 import xyz.yophon.gopan.graphql.AnswerAiRunMutation
 import xyz.yophon.gopan.graphql.SetAiMemoryMutation
+import xyz.yophon.gopan.graphql.SetAiPromptMutation
 import xyz.yophon.gopan.graphql.NodesByIdsQuery
 import xyz.yophon.gopan.graphql.NodesByPathsQuery
 import xyz.yophon.gopan.graphql.SetAiConversationRunnerMutation
@@ -218,6 +220,10 @@ data class AssistantGroup(val key: String, val label: String, val permission: St
 @Immutable
 data class AssistantAccess(val disabled: Boolean, val groups: List<AssistantGroup>)
 
+/** 系统提示词按账号保存。工具说明由服务端提供,和实际发给模型的原文一致。 */
+@Immutable
+data class AiPrompt(val content: String, val toolGuideEnabled: Boolean, val toolGuide: String)
+
 /** 新建 / 修改模型服务;[key] 为 null 时修改不动 key */
 /** [models]:新建时是手填的模型(都启用);修改时为 null,模型在模型页里管 */
 /** [balanceAlert]:余额低于多少提醒(doc/41);null = 不变,0 = 不提醒 */
@@ -265,6 +271,9 @@ interface AssistantRepository {
 
     /** 按网盘路径查(引用里写的是路径时) */
     suspend fun nodesByPaths(paths: List<String>): List<RefNode>
+
+    suspend fun prompt(): AiPrompt
+    suspend fun setPrompt(content: String, toolGuideEnabled: Boolean)
 
     // 长期记忆(doc/38):一份 Markdown,助手自己记,这里看、改、清空
     suspend fun memory(): String
@@ -411,6 +420,14 @@ class ApolloAssistantRepository @Inject constructor(private val apollo: ApolloCl
         apollo.query(NodesByIdsQuery(ids)).execute().requireData().nodesByIds.map {
             RefNode(it.id, it.name, it.kind.rawValue, it.size, it.path, it.preview.kind.rawValue, it.preview.thumbUrl, it.preview.largeUrl)
         }
+
+    override suspend fun prompt(): AiPrompt = apollo.query(AiPromptQuery()).execute().requireData().aiPrompt.let {
+        AiPrompt(it.content, it.toolGuideEnabled, it.toolGuide)
+    }
+
+    override suspend fun setPrompt(content: String, toolGuideEnabled: Boolean) {
+        check(apollo.mutation(SetAiPromptMutation(content, toolGuideEnabled)).execute().requireData().setAiPrompt)
+    }
 
     override suspend fun memory(): String = apollo.query(AiMemoryQuery()).execute().requireData().aiMemory
 

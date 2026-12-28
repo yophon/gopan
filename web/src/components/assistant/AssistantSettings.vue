@@ -9,6 +9,8 @@ import { getErrorMessage, request } from '@/api/client'
 import { errorText } from '@/api/errors'
 import {
   AiMemoryDocument,
+  AiPromptDocument,
+  SetAiPromptDocument,
   AiProvidersDocument,
   AiVisionMineDocument,
   SetAiVisionMineDocument,
@@ -108,6 +110,53 @@ function openPermissions() {
   void router.replace({ query: { ...router.currentRoute.value.query, panel: 'mcp' } })
 }
 
+const prompt = ref('')
+const guideEnabled = ref(true)
+const guideOpen = ref(false)
+const promptSaving = ref(false)
+const savedPrompt = ref<{ content: string; toolGuideEnabled: boolean; toolGuide: string }>()
+const promptDirty = computed(() => savedPrompt.value && (
+  prompt.value !== savedPrompt.value.content || guideEnabled.value !== savedPrompt.value.toolGuideEnabled
+))
+const promptError = ref('')
+watch(visible, async (open, _, onCleanup) => {
+  if (!open) return
+  let active = true
+  onCleanup(() => { active = false })
+  savedPrompt.value = undefined
+  guideOpen.value = false
+  promptError.value = ''
+  try {
+    const { aiPrompt } = await request(AiPromptDocument)
+    if (!active) return
+    savedPrompt.value = aiPrompt
+    prompt.value = aiPrompt.content
+    guideEnabled.value = aiPrompt.toolGuideEnabled
+  } catch (err) {
+    if (active) promptError.value = errorText(err, '读取系统提示词失败，请重新打开设置')
+  }
+}, { immediate: true })
+
+function resetPrompt() {
+  prompt.value = ''
+  guideEnabled.value = true
+}
+async function savePrompt() {
+  const previous = savedPrompt.value
+  if (!previous || promptSaving.value) return
+  promptSaving.value = true
+  const input = { content: prompt.value, toolGuideEnabled: guideEnabled.value }
+  try {
+    await request(SetAiPromptDocument, input)
+    if (previous === savedPrompt.value) savedPrompt.value = { ...previous, ...input }
+    ElMessage.success('已保存，下一条消息起生效')
+  } catch (err) {
+    ElMessage.error(getErrorMessage(err) ?? errorText(err, '系统提示词保存失败'))
+  } finally {
+    promptSaving.value = false
+  }
+}
+
 // ---------- 助手记得的(doc/38):就是那份 Markdown,改完存下,下一段对话起生效 ----------
 const memory = ref('')
 const memorySaved = ref('')
@@ -180,6 +229,35 @@ function openConversation(id: string) {
 
 <template>
   <el-dialog v-model="visible" title="助手设置" width="min(560px, 94vw)" append-to-body>
+    <section class="block">
+      <h4>系统提示词</h4>
+      <p v-if="promptError" class="note">{{ promptError }}</p>
+      <template v-else-if="savedPrompt">
+        <el-input
+          v-model="prompt"
+          type="textarea"
+          aria-label="系统提示词"
+          :disabled="promptSaving"
+          :autosize="{ minRows: 4, maxRows: 12 }"
+          placeholder="写下你希望助手扮演的角色、做的事或回答风格。留空时不预设身份。"
+          class="memory"
+        />
+        <p class="note">支持 Markdown。保存后各端同步，下一条消息起生效。</p>
+        <div class="guide-options">
+          <el-checkbox v-model="guideEnabled" :disabled="promptSaving">附加网盘工具使用说明</el-checkbox>
+          <el-button link type="primary" :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">
+            {{ guideOpen ? '收起原文' : '查看原文' }}
+          </el-button>
+        </div>
+        <pre v-if="guideOpen" class="guide">{{ savedPrompt.toolGuide }}</pre>
+        <div class="memory-actions">
+          <el-button size="small" :disabled="!promptDirty" :loading="promptSaving" @click="savePrompt">保存</el-button>
+          <el-button size="small" text :disabled="promptSaving || (!prompt && guideEnabled)" @click="resetPrompt">恢复默认</el-button>
+        </div>
+      </template>
+      <p v-else class="note">读取中…</p>
+    </section>
+
     <section class="block">
       <h4>助手记得的</h4>
       <el-input
@@ -311,6 +389,24 @@ h4 {
   margin: 6px 0 0;
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+.guide-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+}
+.guide {
+  margin: 4px 0;
+  padding: 12px;
+  max-height: 14rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.6;
+  background: var(--el-fill-color-light);
+  border-radius: 6px;
 }
 .row {
   position: relative;

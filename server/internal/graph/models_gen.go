@@ -288,6 +288,12 @@ type AiPrice struct {
 	Currency  string   `json:"currency"`
 }
 
+type AiPrompt struct {
+	Content          string `json:"content"`
+	ToolGuideEnabled bool   `json:"toolGuideEnabled"`
+	ToolGuide        string `json:"toolGuide"`
+}
+
 type AiProvider struct {
 	ID          string          `json:"id"`
 	Name        string          `json:"name"`

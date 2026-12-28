@@ -1195,6 +1195,12 @@ input ClipPrefsInput {
 
 enum NodeOrder { NAME, SIZE, UPDATED_AT }
 
+type AiPrompt {
+  content: String!
+  toolGuideEnabled: Boolean!
+  toolGuide: String!
+}
+
 type Query {
   mcpAccessRoots: [MCPAccessRoot!]!
   mcpAudit(beforeId: Int64 = 0, limit: Int = 50): [MCPAuditEvent!]!
@@ -1899,6 +1905,8 @@ extend type Query {
   # 选模型的收藏,「服务 id|模型 id」,跟账号走
   aiFavorites: [String!]!
   assistantAccess: AssistantAccess!
+  # 个人系统提示词，空白时不预设身份
+  aiPrompt: AiPrompt!
   # 助手的长期记忆(doc/38):一份 Markdown,没有就是空串;name 这一版只有 USER.md
   aiMemory(name: String = "USER.md"): String!
   # 最近的在前;before 是上一页最后一个的 updatedAt
@@ -1953,6 +1961,7 @@ extend type Mutation {
   runAiScheduleNow(id: ID!): AiSchedule!
   # groups 只需给要改的组
   setAssistantAccess(disabled: Boolean!, groups: [AssistantGroupInput!]!): AssistantAccess!
+  setAiPrompt(content: String!, toolGuideEnabled: Boolean!): Boolean!
   # 整份替换(空串 = 清空),最多 64 KB
   setAiMemory(name: String = "USER.md", content: String!): Boolean!
   createAiConversation(title: String!, providerId: ID, model: String): AiConversation!

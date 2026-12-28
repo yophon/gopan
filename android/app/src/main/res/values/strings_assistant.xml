@@ -91,6 +91,15 @@
     <string name="assistant_on_server">在服务器上运行</string>
     <string name="assistant_run_running">运行中</string>
     <string name="assistant_run_waiting">等你确认</string>
+    <!-- 系统提示词 -->
+    <string name="assistant_prompt_title">系统提示词</string>
+    <string name="assistant_prompt_hint">写下你希望助手扮演的角色、做的事或回答风格，也可以留空</string>
+    <string name="assistant_prompt_note">支持 Markdown。保存后在所有设备的下一轮对话生效。</string>
+    <string name="assistant_prompt_guide">附加网盘工具使用说明</string>
+    <string name="assistant_prompt_preview">查看原文</string>
+    <string name="assistant_prompt_hide">收起原文</string>
+    <string name="assistant_prompt_reset">恢复默认</string>
+    <string name="assistant_prompt_saved">已保存，下一轮对话生效</string>
     <!-- 长期记忆(doc/38) -->
     <string name="assistant_memory_title">助手记得的</string>
     <string name="assistant_memory_hint">还没记什么。对助手说「记住……」,或者直接写在这里,一行一条</string>

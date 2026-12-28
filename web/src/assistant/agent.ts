@@ -22,6 +22,7 @@ import {
   createOpenAIResponsesTransport,
 } from '@yophon/tau-providers'
 
+import { personalPrompt, type PromptSettings } from './prompt'
 import { FILE_TOOL_METAS, fileTools } from './files'
 import { tauModelConfig, type ModelInfo, type TauModelConfig } from './models'
 import { GopanFs, mcpCaller } from './gopan-fs'
@@ -95,7 +96,7 @@ export interface AssistantOptions {
   conversationId: string
   store: GopanSessionStore
   groups: readonly AccessGroup[]
-  systemPrompt: string
+  loadPrompt(): Promise<PromptSettings>
   /** 长期记忆存在哪(gopan 服务器上,经 GraphQL);不给就没有记忆 */
   memory?: MemoryStore
   onApproval(view: ApprovalView): Promise<ApprovalAnswer>
@@ -248,7 +249,7 @@ export async function createAssistant(o: AssistantOptions, deps: AssistantDeps):
   })
   // 模型资料(doc/40 四):上下文长度打开自动压缩,输出上限给总结请求,看不了图的不发图,默认思考档位
   const mc = tauModelConfig(o.modelInfo)
-  const own = [mcp.extension, ...(o.memory ? [createMemoryExtension({ store: o.memory, getScope: () => MEMORY_SCOPE })] : [])]
+  const own = [personalPrompt(o.loadPrompt), mcp.extension, ...(o.memory ? [createMemoryExtension({ store: o.memory, getScope: () => MEMORY_SCOPE })] : [])]
   const extensions = await ExtensionRegistry.load(assistantExtensions({ own, policy, ask }))
   await mcp.connect()
 
@@ -263,7 +264,6 @@ export async function createAssistant(o: AssistantOptions, deps: AssistantDeps):
     transport: transportFor(o, baseUrl, apiKey, platform, mc),
     ...(mc.thinkingLevel ? { thinkingLevel: mc.thinkingLevel } : {}),
     platform,
-    systemPrompt: o.systemPrompt,
     tools: files,
     extensions,
     session,

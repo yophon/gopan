@@ -5,6 +5,8 @@ import { createRetry } from '@yophon/tau-ext-retry'
 
 import { assistantApprovals, assistantExtensions, type ApprovalAnswer, type ApprovalView } from './agent'
 import { mcpToolName, scopePermissions, toolMetas } from './policy'
+import { resolveTranscript } from '@yophon/tau-providers'
+import { personalPrompt } from './prompt'
 import { buildTranscript } from './transcript'
 
 /**
@@ -41,6 +43,26 @@ const lastText = (messages: readonly AgentMessage[]) => {
   const m = [...messages].reverse().find((x) => x.role === 'assistant')
   return m?.role === 'assistant' ? m.content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('') : ''
 }
+
+it('同一对话只使用最新提示，关闭说明和清空设置也会移除旧提示', async () => {
+  const settings = { content: '', toolGuideEnabled: true, toolGuide: '工具说明' }
+  const transport = scriptedTransport(['好', '好', '好', '好', '好'])
+  const agent = new Agent({
+    model: { id: 'fake' },
+    transport,
+    platform: testPlatform(),
+    initialMessages: [{ role: 'system', content: '', sections: { prompt: '旧身份' }, timestamp: 1 }],
+    extensions: await ExtensionRegistry.load([personalPrompt(async () => settings)]),
+  })
+  for (const content of ['', '老师', '老师', '编辑', '']) {
+    settings.content = content
+    if (content === '编辑') settings.toolGuideEnabled = false
+    await run(agent, '继续')
+  }
+  expect(transport.requests.map((r) => resolveTranscript(r.messages, false).systemPrompt))
+    .toEqual(['工具说明', '老师\n\n工具说明', '老师\n\n工具说明', '编辑', ''])
+  expect(agent.messages.filter((m) => m.role === 'system')).toHaveLength(5)
+})
 
 const move = mcpToolName('move_nodes')
 const trash = mcpToolName('trash_nodes')

@@ -49,6 +49,8 @@ func (f *fakeGopan) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(`{"data":{"aiConversation":` + fmt.Sprintf(conv, 0) + `}}`)
 		case strings.Contains(req.Query, "aiEntries"):
 			writeJSON(`{"data":{"aiEntries":[]}}`)
+		case strings.Contains(req.Query, "aiPrompt"):
+			writeJSON(`{"data":{"aiPrompt":{"content":"自定义角色","toolGuideEnabled":false,"toolGuide":"关闭的工具说明"}}}`)
 		case strings.Contains(req.Query, "assistantAccess"):
 			writeJSON(`{"data":{"assistantAccess":{"disabled":false,"groups":[{"key":"files:read","scopes":["files:read"],"permission":"ALLOW"},{"key":"files:write","scopes":["files:write"],"permission":"ASK"}]}}}`)
 		case strings.Contains(req.Query, "appendAiEntries"):
@@ -198,6 +200,9 @@ func TestRunWithApproval(t *testing.T) {
 		t.Fatalf("tool=%d model=%d appended=%d", f.toolCalls.Load(), f.modelCalls.Load(), f.appended.Load())
 	}
 	// 新对话的第一句带着「你在看什么」(请求体是 JSON,换行是 \n)
+	if !strings.Contains(f.firstModel, "自定义角色") || strings.Contains(f.firstModel, "关闭的工具说明") {
+		t.Fatalf("系统提示词未生效: %s", f.firstModel)
+	}
 	if !strings.Contains(f.firstModel, `"<gopan-context>\n用户正在看:/\n</gopan-context>\n在根目录建个叫报销的文件夹"`) {
 		t.Fatalf("first model request: %s", f.firstModel)
 	}

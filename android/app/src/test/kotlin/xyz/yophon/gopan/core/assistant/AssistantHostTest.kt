@@ -63,6 +63,7 @@ class AssistantHostTest {
         val q = json.parseToJsonElement(body).jsonObject["query"]!!.jsonPrimitive.content
         val data = when {
             "createAiConversation" in q -> """{"createAiConversation":{"id":"c1","title":"建个文件夹","providerId":"p1","model":"m","entries":0,"createdAt":"2026-10-29T00:00:00Z","updatedAt":"2026-10-29T00:00:00Z"}}"""
+            "aiPrompt" in q -> """{"aiPrompt":{"content":"自定义角色","toolGuideEnabled":false,"toolGuide":"关闭的工具说明"}}"""
             "assistantAccess" in q -> """{"assistantAccess":{"disabled":false,"groups":[{"key":"files:read","scopes":["files:read","files:download"],"permission":"ALLOW"},{"key":"files:write","scopes":["files:write"],"permission":"ASK"}]}}"""
             "appendAiEntries" in q -> {
                 val vars = json.parseToJsonElement(body).jsonObject["variables"]!!.jsonObject

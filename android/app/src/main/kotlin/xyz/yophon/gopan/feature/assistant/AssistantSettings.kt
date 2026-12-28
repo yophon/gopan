@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,12 +59,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +83,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import xyz.yophon.gopan.R
 import xyz.yophon.gopan.core.assistant.AiModelRow
+import xyz.yophon.gopan.core.assistant.AiPrompt
 import xyz.yophon.gopan.core.assistant.AiProvider
 import xyz.yophon.gopan.core.assistant.AiProviderDraft
 import xyz.yophon.gopan.core.assistant.AiSchedule
@@ -100,6 +105,9 @@ data class AssistantSettingsUi(
     val providers: List<AiProvider>? = null,
     val access: AssistantAccess? = null,
     val message: String? = null,
+    val prompt: AiPrompt? = null,
+    val promptError: String? = null,
+    val promptSaving: Boolean = false,
     /** 助手记得的(doc/38):服务器上存的那份;null = 还在取 */
     val memory: String? = null,
     /** 打开着模型页的那家(doc/40);null = 没开 */
@@ -128,6 +136,7 @@ class AssistantSettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { prefs.assistantDirect.collect { d -> _ui.update { it.copy(direct = d) } } }
+        loadPrompt()
         load()
     }
 
@@ -208,6 +217,33 @@ class AssistantSettingsViewModel @Inject constructor(
             runCatching { repo.runScheduleNow(s.id) }
                 .onSuccess { n -> replaceSchedule(n); _ui.update { it.copy(message = context.getString(R.string.assistant_schedule_started)) } }
                 .onFailure(::fail)
+        }
+    }
+
+    fun loadPrompt() {
+        _ui.update { it.copy(promptError = null) }
+        viewModelScope.launch {
+            runCatching { repo.prompt() }
+                .onSuccess { prompt -> _ui.update { it.copy(prompt = prompt) } }
+                .onFailure { e -> _ui.update { it.copy(promptError = e.userText()) } }
+        }
+    }
+
+    fun savePrompt(content: String, toolGuideEnabled: Boolean) {
+        if (_ui.value.promptSaving) return
+        _ui.update { it.copy(promptSaving = true) }
+        viewModelScope.launch {
+            runCatching { repo.setPrompt(content, toolGuideEnabled) }
+                .onSuccess {
+                    _ui.update { u ->
+                        u.copy(
+                            prompt = u.prompt?.copy(content = content, toolGuideEnabled = toolGuideEnabled),
+                            promptSaving = false,
+                            message = context.getString(R.string.assistant_prompt_saved),
+                        )
+                    }
+                }
+                .onFailure { e -> _ui.update { it.copy(promptSaving = false, message = e.userText()) } }
         }
     }
 
@@ -350,6 +386,19 @@ fun AssistantSettingsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item(key = "prompt") {
+                Section(stringResource(R.string.assistant_prompt_title))
+                val prompt = ui.prompt
+                val error = ui.promptError
+                when {
+                    prompt != null -> PromptEditor(prompt, ui.promptSaving, onSave = viewModel::savePrompt)
+                    error != null -> ListItem(
+                        headlineContent = { Text(error, style = MaterialTheme.typography.bodyMedium) },
+                        trailingContent = { TextButton(onClick = viewModel::loadPrompt) { Text(stringResource(R.string.action_retry)) } },
+                    )
+                    else -> CircularProgressIndicator(Modifier.padding(16.dp).size(20.dp))
+                }
+            }
             ui.memory?.let { saved ->
                 item { Section(stringResource(R.string.assistant_memory_title)) }
                 item(key = "memory") { MemoryEditor(saved, onSave = viewModel::saveMemory) }
@@ -592,6 +641,50 @@ fun AssistantSettingsScreen(
             onConfirm = { viewModel.setPermission(key, value); outbound = null },
             onDismiss = { outbound = null },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PromptEditor(saved: AiPrompt, saving: Boolean, onSave: (String, Boolean) -> Unit) {
+    var text by rememberSaveable(saved.content) { mutableStateOf(saved.content) }
+    var guide by rememberSaveable(saved.toolGuideEnabled) { mutableStateOf(saved.toolGuideEnabled) }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            readOnly = saving,
+            placeholder = { Text(stringResource(R.string.assistant_prompt_hint)) },
+            supportingText = { Text(stringResource(R.string.assistant_prompt_note)) },
+            minLines = 3,
+            maxLines = 10,
+            textStyle = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth().testTag("assistant_prompt"),
+        )
+        Row(
+            Modifier.fillMaxWidth().toggleable(guide, enabled = !saving, role = Role.Switch) { guide = it },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.assistant_prompt_guide), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Switch(checked = guide, onCheckedChange = null, enabled = !saving)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedButton(onClick = { onSave(text, guide) }, enabled = !saving && (text != saved.content || guide != saved.toolGuideEnabled)) {
+                Text(stringResource(R.string.assistant_save))
+            }
+            TextButton(onClick = { text = ""; guide = true }, enabled = !saving && (text.isNotEmpty() || !guide)) {
+                Text(stringResource(R.string.assistant_prompt_reset))
+            }
+            TextButton(onClick = { preview = !preview }) {
+                Text(stringResource(if (preview) R.string.assistant_prompt_hide else R.string.assistant_prompt_preview))
+            }
+        }
+        if (preview) {
+            SelectionContainer {
+                Text(saved.toolGuide, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

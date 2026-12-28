@@ -361,6 +361,13 @@ export type AiPrice = {
   output?: Maybe<Scalars['Float']['output']>;
 };
 
+export type AiPrompt = {
+  __typename?: 'AiPrompt';
+  content: Scalars['String']['output'];
+  toolGuide: Scalars['String']['output'];
+  toolGuideEnabled: Scalars['Boolean']['output'];
+};
+
 export type AiProvider = {
   __typename?: 'AiProvider';
   balance?: Maybe<AiBalance>;
@@ -1435,6 +1442,7 @@ export type Mutation = {
   setAiDefaultModel: AiModelRef;
   setAiFavorites: Array<Scalars['String']['output']>;
   setAiMemory: Scalars['Boolean']['output'];
+  setAiPrompt: Scalars['Boolean']['output'];
   setAiProviderState: AiProvider;
   setAiScheduleEnabled: AiSchedule;
   setAiVisionMine: AiVisionMine;
@@ -2013,6 +2021,12 @@ export type MutationSetAiMemoryArgs = {
 };
 
 
+export type MutationSetAiPromptArgs = {
+  content: Scalars['String']['input'];
+  toolGuideEnabled: Scalars['Boolean']['input'];
+};
+
+
 export type MutationSetAiProviderStateArgs = {
   id: Scalars['ID']['input'];
   on: Scalars['Boolean']['input'];
@@ -2494,6 +2508,7 @@ export type Query = {
   aiEntries: Array<Scalars['String']['output']>;
   aiFavorites: Array<Scalars['String']['output']>;
   aiMemory: Scalars['String']['output'];
+  aiPrompt: AiPrompt;
   aiProvider: AiProvider;
   aiProviderKey: Scalars['String']['output'];
   aiProviders: Array<AiProvider>;
@@ -3761,6 +3776,19 @@ export type NodesByPathsQueryVariables = Exact<{
 
 
 export type NodesByPathsQuery = { __typename?: 'Query', nodesByPaths: Array<{ __typename?: 'Node', id: string, parentId?: string | null, name: string, kind: NodeKind, size?: number | null, mime?: string | null, path?: string | null, preview: { __typename?: 'PreviewInfo', kind: PreviewKind, thumbUrl?: string | null, largeUrl?: string | null } }> };
+
+export type AiPromptQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type AiPromptQuery = { __typename?: 'Query', aiPrompt: { __typename?: 'AiPrompt', content: string, toolGuideEnabled: boolean, toolGuide: string } };
+
+export type SetAiPromptMutationVariables = Exact<{
+  content: Scalars['String']['input'];
+  toolGuideEnabled: Scalars['Boolean']['input'];
+}>;
+
+
+export type SetAiPromptMutation = { __typename?: 'Mutation', setAiPrompt: boolean };
 
 export type AiMemoryQueryVariables = Exact<{
   name?: InputMaybe<Scalars['String']['input']>;
@@ -7670,6 +7698,20 @@ export const NodesByPathsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<NodesByPathsQuery, NodesByPathsQueryVariables>;
+export const AiPromptDocument = new TypedDocumentString(`
+    query AiPrompt {
+  aiPrompt {
+    content
+    toolGuideEnabled
+    toolGuide
+  }
+}
+    `) as unknown as TypedDocumentString<AiPromptQuery, AiPromptQueryVariables>;
+export const SetAiPromptDocument = new TypedDocumentString(`
+    mutation SetAiPrompt($content: String!, $toolGuideEnabled: Boolean!) {
+  setAiPrompt(content: $content, toolGuideEnabled: $toolGuideEnabled)
+}
+    `) as unknown as TypedDocumentString<SetAiPromptMutation, SetAiPromptMutationVariables>;
 export const AiMemoryDocument = new TypedDocumentString(`
     query AiMemory($name: String) {
   aiMemory(name: $name)

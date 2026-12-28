@@ -47,8 +47,8 @@ android {
         applicationId = "xyz.yophon.gopan"
         minSdk = 26
         targetSdk = 36
-        versionCode = 33700
-        versionName = "3.37.0"
+        versionCode = 33800
+        versionName = "3.38.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 助手的 QuickJS 带原生库(doc/33 八之 2):只打 64 位真机与模拟器,不要 32 位

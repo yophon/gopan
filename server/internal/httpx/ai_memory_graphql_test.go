@@ -112,3 +112,52 @@ func TestAIMemoryLockedForTemplateConversations(t *testing.T) {
 		t.Fatalf("第一轮不是模板的对话:%v", codes)
 	}
 }
+
+func TestAIPrompt(t *testing.T) {
+	pool := setupPool(t)
+	ctx := t.Context()
+	auth := newTestAuth(pool)
+	assistant := service.NewAssistant(pool)
+	es := graph.NewExecutableSchema(graph.Config{Resolvers: &graph.Resolver{Cfg: &config.Config{}, Auth: auth, Assistant: assistant}})
+	h := httpx.WithAuth(httpx.NewGraphQLHandler(es, false), auth, nil)
+	login := func(name string) (uuid.UUID, string) {
+		t.Helper()
+		res, err := auth.Register(ctx, name, "password123", "1.1.1.1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tok, err := auth.IssueAccess(res.User.ID, service.ScopeUser, uuid.Nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.User.ID, tok
+	}
+	user, owner := login("prompt_owner")
+	_, other := login("prompt_other")
+	run, err := auth.IssueAccessFor(user, service.ScopeAIRunPrefix+uuid.NewString(), uuid.Nil, 10*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(tok, want string, enabled bool) {
+		t.Helper()
+		r := gqlAuthed(t, h, tok, `{ aiPrompt { content toolGuideEnabled toolGuide } }`, nil)
+		var got struct{ AiPrompt graph.AiPrompt }
+		if len(r.Errors) > 0 || json.Unmarshal(r.Data, &got) != nil || got.AiPrompt.Content != want || got.AiPrompt.ToolGuideEnabled != enabled || got.AiPrompt.ToolGuide == "" {
+			t.Fatalf("读取提示词: %s %v", r.Data, r.Errors)
+		}
+	}
+	check(owner, "", true)
+	const set = `mutation { setAiPrompt(content:"老师", toolGuideEnabled:false) }`
+	if r := gqlAuthed(t, h, owner, set, nil); len(r.Errors) != 0 {
+		t.Fatal(r.Errors)
+	}
+	check(run, "老师", false)
+	check(other, "", true)
+	if r := gqlAuthed(t, h, run, set, nil); len(r.Errors) != 1 || r.Errors[0].Extensions["code"] != "FORBIDDEN" {
+		t.Fatalf("运行凭证写入: %v", r.Errors)
+	}
+	if r := gqlAuthed(t, h, run, `mutation { setAiMemory(name:"prompt.json", content:"其他身份") }`, nil); len(r.Errors) == 0 {
+		t.Fatal("记忆工具能改提示词")
+	}
+	check(owner, "老师", false)
+}

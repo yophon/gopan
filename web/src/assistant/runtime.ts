@@ -4,7 +4,7 @@ import { createAssistant, type ApprovalAnswer, type AssistantHandle, type Connec
 import { describeCall, toolLabel } from './describe'
 import { modelInfoKey, type ModelInfo } from './models'
 import type { AccessGroup, Permission } from './policy'
-import { SYSTEM_PROMPT } from './prompt'
+import type { PromptSettings } from './prompt'
 import { ConflictError, GopanSessionStore } from './session'
 import { buildTranscript, changedContext, friendlyError, shortToolName, titleFrom, userContent, type TranscriptItem } from './transcript'
 
@@ -210,7 +210,9 @@ export class AssistantRuntime {
         conversationId: this.conversation.id,
         store: this.store,
         groups,
-        systemPrompt: SYSTEM_PROMPT,
+        loadPrompt: async () => (await this.gql<{ aiPrompt: PromptSettings }>(
+          '{ aiPrompt { content toolGuideEnabled toolGuide } }',
+        )).aiPrompt,
         // 长期记忆存在服务器上(doc/38)
         memory: {
           read: async (file) => (await this.gql<{ aiMemory: string }>('query($n: String) { aiMemory(name: $n) }', { n: file })).aiMemory,
